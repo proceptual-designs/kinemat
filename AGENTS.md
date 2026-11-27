@@ -208,6 +208,14 @@ and choose between `fake-indexeddb` (a dev dependency; ask first) and a Playwrig
 ## 9. Working style
 
 - Small commits with clear imperative messages that reference SRS IDs. Do not push or deploy unless asked.
+- **Every commit Claude makes is reviewed first.** A PreToolUse hook (`.claude/settings.json`,
+  `.claude/hooks/require-review.mjs`) blocks `git commit` until a review is recorded for the exact pending changes:
+  run `/code-review` on the diff (use `git add -N` on new files so the reviewer sees them), fix real findings (or say
+  why not), run the checks, then, as a separate command,
+  `node .claude/hooks/require-review.mjs --mark "<what was reviewed, findings, fixes>"`, and commit without editing
+  in between. Staging after the review is fine; editing is not. One commit per command; no `cd ~`, `GIT_DIR` or
+  `--git-dir` around a commit (use `git -C`). The hook fails closed when unsure. Review notes are kept in
+  `.git/claude-reviews/` (not in the repository). Commits made by hand are not gated.
 - When a requirement is ambiguous, pick the simplest reading, state it, and flag it in the summary. Ask first if it
   is costly to undo (schema shape, storage layout, dependencies, anything user-visible in a file format).
 - Record new decisions in `docs/DECISIONS.md` (one line per decision, with the date and the reason).
