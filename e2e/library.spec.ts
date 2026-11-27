@@ -1,33 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-
-/** Record a short WebM in the page itself, so the test needs no video fixture in the repo. */
-async function makeVideo(page: Page): Promise<Buffer> {
-  const b64 = await page.evaluate(async () => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 160;
-    canvas.height = 90;
-    const ctx = canvas.getContext('2d')!;
-    const rec = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/webm' });
-    const chunks: Blob[] = [];
-    rec.ondataavailable = (e) => chunks.push(e.data);
-    let frame = 0;
-    const timer = setInterval(() => {
-      ctx.fillStyle = `hsl(${(frame++ * 25) % 360} 80% 50%)`;
-      ctx.fillRect(0, 0, 160, 90);
-    }, 33);
-    rec.start();
-    await new Promise((r) => setTimeout(r, 700));
-    const stopped = new Promise((r) => (rec.onstop = r));
-    rec.stop();
-    await stopped;
-    clearInterval(timer);
-    const bytes = new Uint8Array(await new Blob(chunks, { type: 'video/webm' }).arrayBuffer());
-    let s = '';
-    for (const b of bytes) s += String.fromCharCode(b);
-    return btoa(s);
-  });
-  return Buffer.from(b64, 'base64');
-}
+import { expect, test } from '@playwright/test';
+import { makeWebm } from './support/media';
 
 test.describe('project library (IndexedDB and OPFS)', () => {
   // MediaRecorder WebM and OPFS createWritable are exercised in Chromium only; other engines
@@ -38,7 +10,7 @@ test.describe('project library (IndexedDB and OPFS)', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
 
-    const video = await makeVideo(page);
+    const video = await makeWebm(page);
     await page.locator('input[type=file]').setInputFiles({ name: 'ball toss.webm', mimeType: 'video/webm', buffer: video });
 
     // Creating a project opens it.

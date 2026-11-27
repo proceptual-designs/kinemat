@@ -1,0 +1,154 @@
+/** FrameSource over WebCodecs in a worker, with a byte-capped frame cache on this side. */
+import { codecName } from './codecs';
+import { FrameCache, frameBytes, windowFrames } from './frameCache';
+import type { FromWorker, OpenedInfo, ToWorker } from './protocol';
+import { VideoOpenError, type FrameSource } from './types';
+
+/** Default cache cap. 192 MB holds about 23 frames at 1080p (NFR-PERF-03 allows 400 MB in total). */
+export const DEFAULT_CACHE_BYTES = 192 * 1024 * 1024;
+
+interface Waiter {
+  resolve: (b: ImageBitmap) => void;
+  reject: (e: Error) => void;
+}
+
+export class WebCodecsSource implements FrameSource {
+  readonly width: number;
+  readonly height: number;
+  readonly rotation: 0 | 90 | 180 | 270;
+  readonly ptsUs: readonly number[];
+  readonly approximateTiming = false;
+  readonly codecLabel: string;
+
+  private cache: FrameCache<ImageBitmap>;
+  private waiters = new Map<number, Waiter[]>();
+  private requests = new Map<number, { from: number; to: number }>();
+  private nextId = 1;
+  private window: number;
+  private closed = false;
+
+  private constructor(
+    private worker: Worker,
+    info: OpenedInfo,
+    capBytes: number,
+  ) {
+    this.width = info.width;
+    this.height = info.height;
+    this.rotation = info.rotation;
+    this.ptsUs = info.ptsUs;
+    this.codecLabel = codecName(info.codec);
+    this.cache = new FrameCache<ImageBitmap>(capBytes);
+    this.window = windowFrames(capBytes, info.width, info.height);
+    worker.onmessage = (e: MessageEvent<FromWorker>) => this.onMessage(e.data);
+  }
+
+  static open(file: File, capBytes = DEFAULT_CACHE_BYTES): Promise<WebCodecsSource> {
+    const worker = new Worker(new URL('./video.worker.ts', import.meta.url), { type: 'module' });
+    return new Promise((resolve, reject) => {
+      worker.onerror = (e) => {
+        worker.terminate();
+        reject(new VideoOpenError(e.message || 'The video worker failed to start.', 'no-decoder'));
+      };
+      worker.onmessage = (e: MessageEvent<FromWorker>) => {
+        const m = e.data;
+        if (m.type === 'opened') resolve(new WebCodecsSource(worker, m.info, capBytes));
+        else if (m.type === 'open-failed') {
+          worker.terminate();
+          reject(new VideoOpenError(m.message, m.kind, m.codec ? codecName(m.codec) : undefined));
+        }
+      };
+      const msg: ToWorker = { type: 'open', id: 0, file };
+      worker.postMessage(msg);
+    });
+  }
+
+  getFrame(index: number): Promise<ImageBitmap> {
+    if (this.closed) return Promise.reject(new Error('The video is closed.'));
+    const i = Math.max(0, Math.min(this.ptsUs.length - 1, Math.round(index)));
+    const hit = this.cache.get(i);
+    if (hit) {
+      this.cache.pin(i);
+      this.prefetch(i);
+      return Promise.resolve(hit);
+    }
+    const promise = new Promise<ImageBitmap>((resolve, reject) => {
+      const list = this.waiters.get(i) ?? [];
+      list.push({
+        resolve: (b) => {
+          this.cache.pin(i);
+          resolve(b);
+        },
+        reject,
+      });
+      this.waiters.set(i, list);
+    });
+    if (!this.isRequested(i)) {
+      // Mostly ahead of the frame, since students step forwards far more than back.
+      const back = Math.floor(this.window / 4);
+      this.request(i - back, i - back + this.window - 1);
+    }
+    return promise;
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    const msg: ToWorker = { type: 'close' };
+    this.worker.postMessage(msg);
+    this.worker.terminate();
+    this.cache.clear();
+    for (const list of this.waiters.values()) list.forEach((w) => w.reject(new Error('The video is closed.')));
+    this.waiters.clear();
+  }
+
+  private prefetch(i: number): void {
+    const ahead = Math.min(this.ptsUs.length - 1, i + Math.floor(this.window / 2));
+    if (!this.cache.has(ahead) && !this.isRequested(ahead)) {
+      let from = i + 1;
+      while (from <= ahead && this.cache.has(from)) from++;
+      this.request(from, from + this.window - 1);
+    }
+  }
+
+  private isRequested(i: number): boolean {
+    for (const r of this.requests.values()) if (i >= r.from && i <= r.to) return true;
+    return false;
+  }
+
+  private request(from: number, to: number): void {
+    const last = this.ptsUs.length - 1;
+    const range = { from: Math.max(0, from), to: Math.min(last, to) };
+    if (range.from > range.to) return;
+    const id = this.nextId++;
+    this.requests.set(id, range);
+    const msg: ToWorker = { type: 'decode', id, ...range };
+    this.worker.postMessage(msg);
+  }
+
+  private onMessage(m: FromWorker): void {
+    if (this.closed) {
+      if (m.type === 'frame') m.bitmap.close();
+      return;
+    }
+    if (m.type === 'frame') {
+      this.cache.put(m.index, m.bitmap, frameBytes(this.width, this.height));
+      const list = this.waiters.get(m.index);
+      if (list) {
+        this.waiters.delete(m.index);
+        list.forEach((w) => w.resolve(m.bitmap));
+      }
+    } else if (m.type === 'decoded' || m.type === 'decode-failed') {
+      const range = this.requests.get(m.id);
+      this.requests.delete(m.id);
+      if (!range) return;
+      for (let i = range.from; i <= range.to; i++) {
+        const list = this.waiters.get(i);
+        if (list && !this.isRequested(i)) {
+          this.waiters.delete(i);
+          const err = new Error(m.type === 'decode-failed' ? m.message : `Frame ${i} could not be decoded.`);
+          list.forEach((w) => w.reject(err));
+        }
+      }
+    }
+  }
+}

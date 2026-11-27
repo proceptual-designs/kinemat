@@ -110,8 +110,9 @@ Workers live next to their module as `*.worker.ts` and are loaded with
 
 ## 6. Current state (updated 2026-11-28)
 
-**Build step 1 (storage and project list) is done.** On 2026-11-28 `check` (0 errors), `test` (38 passed),
-`build` (35 kB JS gzip) and `test:e2e` (7 passed, 3 skipped by design) were green.
+**Build steps 1 (storage and project list) and 2 (video layer) are done.** On 2026-11-28 `check` (0 errors),
+`test` (59 passed), `build` (39 kB main JS gzip; mp4box only in the video worker) and `test:e2e` (13 passed,
+12 skipped by design) were green.
 
 | Area | State |
 |---|---|
@@ -124,17 +125,22 @@ Workers live next to their module as `*.worker.ts` and are loaded with
 | i18n | Typed en-AU string table (`src/lib/i18n/`); all new UI text goes through `t()` |
 | Themes | Colour tokens for light, dark and high contrast in `src/app.css`; no theme switch UI yet (Settings is not built) |
 | PWA | Ready-offline badge and update detection (`src/lib/app/pwa.svelte.ts`); no update banner or first-load progress screen yet |
-| Video layer | Interface only (step 2) |
+| Video layer | `src/lib/video/`: demux (`demux.ts`, mp4box, reads only ftyp and moov), frame table with B-frame reordering (`frameTable.ts`), byte-capped LRU cache (`frameCache.ts`), WebCodecs worker (`video.worker.ts`, `webcodecsSource.ts`), element fallback with approximate timing (`elementSource.ts`), chooser with plain-English errors (`open.ts`). Pure parts unit tested; `e2e/video.spec.ts` checks every frame of a burned-in-counter H.264 clip in Chromium (AT-02 style), the WebM fallback badge and a non-video file (AT-11) |
+| Workspace | Opens the video and steps frame by frame (`src/components/FrameViewer.svelte`: canvas, 56 px previous and next, arrow keys, timing badge). The six step panels are not built yet |
 | Git | `main` tracks `origin` (github.com/proceptual-designs/kinemat, private) |
 
 **Not verified:** real iPhone, iPad and Chromebook behaviour; Safari's OPFS writable streams (Playwright's
 WebKit on Windows cannot open OPFS at all, so the app shows its "cannot store videos" message there); quota
-errors on a genuinely full device; persistent-storage prompts.
+errors on a genuinely full device; persistent-storage prompts; WebCodecs on Safari and Firefox (including the
+B-frame order bug in AT-13); HEVC phone video; real 1080p and 240 fps clips against NFR-PERF-01 and -03; the
+fallback path's frame accuracy on real devices.
 
 ### Known gaps to fix in the step that touches them
 
 - **Step 1 leftovers:** the S2 New project screen (sample projects, Open a project file), the first-load progress
   screen, Settings, and the theme switch. Samples need sample projects (step 7); opening files needs import (step 7).
+- **Video layer gaps:** WebM and fragmented MP4 use the approximate fallback (a WebM demuxer, or Mediabunny, could
+  give them exact times); edit lists are ignored; hold-to-repeat stepping and the scrubber come with step 3.
 - **Thumbnails** come from about 0.1 s into the video, not yet from the clip's start frame (needs the clip, step 3).
 - **Safari OPFS writes:** `mediaStore.put` needs `createWritable`. If an older Safari lacks it, add a worker that
   writes with `createSyncAccessHandle`.

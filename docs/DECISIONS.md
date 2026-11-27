@@ -67,3 +67,14 @@ clean-room implementation, so do not copy code from GPL or AGPL projects such as
 - Section 7 and UX-03: workspace steps have no Next buttons; steps fit 360 x 670 without scrolling.
 - FR-PRJ-01: deleting moves a project to Recently deleted for 30 days.
 - DM-04: the project bundle uses the `.kinemat` extension.
+
+### Build step 2 (video layer), 2026-11-28
+
+- MP4 and MOV: the top-level boxes are walked by their headers and only `ftyp` and `moov` are read and given to mp4box.js, so opening a video never reads the media data, whether `moov` is first or last. Samples are then read one span at a time by offset and decoded with WebCodecs in a worker.
+- Frames are numbered by composition time (B-frames reordered); times are integer microseconds from the first frame. Edit lists are ignored for now.
+- Each decode request starts at the keyframe before a window of frames and runs to the window's last needed sample, then flushes. Only the window's frames come back, as transferred ImageBitmaps; every VideoFrame is closed straight away.
+- Frame cache: 192 MB by default, least recently used first, the frame on screen pinned. The window is sized to half the cap (about 11 frames at 1080p, up to 60 for small video), mostly ahead of the current frame.
+- Fallback (HTMLVideoElement plus requestVideoFrameCallback) for WebM, fragmented MP4, codecs WebCodecs cannot decode but the browser can play, and browsers without WebCodecs. The frame interval is measured from about 15 presented frames; the "Frame timing approximate" badge is always shown. Approximate times are never stored in the project.
+- Exact frame times, size and rotation are stored with the project the first time its video opens (DM-02), and the clip is set to the whole video.
+- When nothing can show the video, the message names the codec (for example HEVC) and the next step (FR-MED-02).
+- A small non-fragmented MP4 writer (`src/lib/video/testing/mp4Writer.ts`) builds test fixtures; it is not in the app bundle.
