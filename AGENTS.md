@@ -1,8 +1,7 @@
 # AGENTS.md: Kinemat
 
 Instructions for AI coding agents (Claude Code, Codex, Cursor, Copilot and others) and for human contributors.
-This is the canonical agent guide. `CLAUDE.md` currently holds an older copy of the same rules; where they differ,
-this file is the more up to date (reviewed 2026-11-27).
+This is the canonical agent guide. `CLAUDE.md` only imports it; edit this file, not that one.
 
 Kinemat (pronounced kin-e-mate) is a free, open-source, offline-first video motion analysis app for high school
 physics and maths. It is a web-first, mobile-first, responsive PWA for phones, tablets and Chromebooks. It
@@ -17,8 +16,8 @@ Owner: Simon Tyler (maths teacher). Australian English in UI text, docs and comm
 3. **This file**: how to work in the repo.
 
 If this file and the SRS disagree, the SRS wins. Tell Simon about the conflict instead of silently picking one.
-Known SRS inconsistency: the abridged project JSON in SRS section 5 leaves out fields that the entity table names
-(created, modified, track colour, overlay switches, graph view window, fit parameters). Follow the entity table.
+The project JSON in SRS section 5 is abridged; the entity table above it is the full field list, and `schema.ts`
+follows the table.
 
 ## 2. Hard rules (never break these)
 
@@ -110,30 +109,23 @@ Workers live next to their module as `*.worker.ts` and are loaded with
 
 ## 6. Current state (reviewed 2026-11-27)
 
-**Scaffold only.** On 2026-11-27 `check` (0 errors), `test` (8 passed), `build` (45 kB JS, 17.8 kB gzip; 53 KiB
-precache) and `test:e2e` (5 of 5 passed) were all green. Build step 1 has not started.
+**Scaffold only.** On 2026-11-27 `check` (0 errors), `test` (9 passed), `build` (45 kB JS, 17.8 kB gzip; 53 KiB
+precache) and `test:e2e` (5 of 5 passed) were all green. Build step 1 has not started. Since then the gap
+handling in the estimators was fixed, a pendulum test was added and `schema.ts` was aligned with the SRS.
 
 | Area | State |
 |---|---|
-| Velocity and acceleration estimators | Done, tested (quadratic, uneven times, NaN propagation) |
+| Velocity and acceleration estimators | Done, tested (quadratic, uneven times, gaps, pendulum) |
 | Polynomial least squares | Coefficients, R squared and residuals done and tested. **No parameter uncertainties yet** (FR-ANL-05, needed in step 6) |
 | App shell | Six step chips, placeholder panels. No Home screen, no routing |
 | PWA | Manifest, icons and precache configured. No update banner yet (FR-SET-05), no offline-ready indicator (FR-SET-04) |
-| Project schema | Types only. No migration, validation or storage |
+| Project schema | Types match the SRS section 5 entity table. No migration, unknown-field preservation (DM-03), validation or storage |
 | Video layer | Interface only |
 | i18n | **None.** Strings are hard-coded in `App.svelte` |
-| Git | **Not a git repository yet.** Run `git init` (with Simon's OK) before the first commit |
+| Git | `main` tracks `origin` (github.com/proceptual-designs/kinemat, private). First commit 2026-11-27 |
 
 ### Known gaps to fix in the step that touches them
 
-- **Gap handling in `velocity`/`acceleration`.** The test "propagates missing marks" expects `v[1] = 1` when
-  `x[1]` is NaN: it reports a velocity at a step that has no mark. FR-ANL-02 computes values only "for every marked
-  step", and FR-TRK-06 forbids computing across a gap, so the expected value is arguably wrong and should be NaN.
-  Confirm with Simon, then fix the code and the test together, saying which was wrong.
-- **No pendulum test** yet (hard rule 8). Add one when smoothing (FR-ANL-03) or sinusoidal fits arrive.
-- **`schema.ts` is behind SRS section 5.** It is missing `created`, `modified`, track `colour` and overlay
-  switches, graph view window, and fit parameters, uncertainties and R squared. DM-03 needs migrations and
-  preservation of unknown fields. Fix this in step 1.
 - **i18n (FR-SET-01, Must, P1).** All UI text must come from translation files, English (Australia) first. Add a
   minimal typed string table in `src/lib/i18n/` in step 1 and route every new string through it. Do not add an i18n
   library without asking.
@@ -150,7 +142,7 @@ P1 first. Do **one step per session** and commit after each. Plan first: list th
 
 1. **Storage and project list.** IndexedDB project store, OPFS media store, `navigator.storage.persist()`, quota
    handling, Home screen with New project and an empty state, autosave (FR-PRJ-01, -02, FR-MED-06, DM-01..03, S1, S2).
-   Also add i18n and bring `schema.ts` up to date.
+   Also add i18n, DM-03 migrations and unknown-field preservation.
 2. **Video layer.** `FrameSource` over WebCodecs in a worker, byte-capped frame cache, codec check with
    `VideoDecoder.isConfigSupported()`, a plain-English error for unsupported video (FR-MED-02, AT-11), rotation
    (FR-MED-04), PTS timing (FR-MED-05), and the fallback path with the timing badge.
@@ -204,5 +196,6 @@ and choose between `fake-indexeddb` (a dev dependency; ask first) and a Playwrig
 - Record new decisions in `docs/DECISIONS.md` (one line per decision, with the date and the reason).
 - Update section 6 of this file when a build step finishes or a known gap is fixed.
 - Test on real devices when you can. When you cannot, say exactly what was not verified.
-- Keep private material out of the repo, commits and PRs: personal notes, email addresses, student data, and real
-  classroom videos.
+- Keep private material out of the repo, commits and PRs: personal notes, email addresses and student data. No student
+  video is ever stored in this repo. Sample clips are Simon's, released as CC0, and committed directly (no Git LFS);
+  keep the CC0 notice next to them.

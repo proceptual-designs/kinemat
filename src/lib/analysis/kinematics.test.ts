@@ -25,11 +25,36 @@ describe('central-difference estimators', () => {
     expect(acceleration(tu, yu)[2]).toBeCloseTo(-8, 9);
   });
 
-  it('leaves end points undefined and propagates missing marks', () => {
-    const v = velocity([0, 1, 2, 3], [0, NaN, 2, 3]);
+  it('leaves end points undefined and never estimates at or across a gap', () => {
+    // A missing mark at step 1 gives no value at step 1 (unmarked) or step 2 (would span the gap).
+    const tg = [0, 1, 2, 3, 4];
+    const xg = [0, NaN, 2, 3, 4];
+    const v = velocity(tg, xg);
+    const a = acceleration(tg, xg);
     expect(v[0]).toBeNaN();
-    expect(v[1]).toBeCloseTo(1, 9);
+    expect(v[1]).toBeNaN();
     expect(v[2]).toBeNaN();
+    expect(v[3]).toBeCloseTo(1, 9);
+    expect(v[4]).toBeNaN();
+    expect(a[1]).toBeNaN();
+    expect(a[2]).toBeNaN();
+    expect(a[3]).toBeCloseTo(0, 9);
+  });
+
+  it('approximate a pendulum to second order in the step size', () => {
+    // x = A cos(w t). Central differences have error of order (w h)^2 relative to the true value.
+    const A = 0.3;
+    const w = (2 * Math.PI) / 1.5; // period 1.5 s
+    const h = 1 / 240;
+    const tp = Array.from({ length: 361 }, (_, i) => i * h);
+    const xp = tp.map((ti) => A * Math.cos(w * ti));
+    const v = velocity(tp, xp);
+    const acc = acceleration(tp, xp);
+    const tol = A * w * (w * h) ** 2; // comfortably above the leading error term A w^3 h^2 / 6
+    for (let i = 1; i < tp.length - 1; i++) {
+      expect(Math.abs(v[i]! - -A * w * Math.sin(w * tp[i]!))).toBeLessThan(tol);
+      expect(Math.abs(acc[i]! - -A * w * w * Math.cos(w * tp[i]!))).toBeLessThan(tol * w);
+    }
   });
 
   it('rejects mismatched lengths', () => {

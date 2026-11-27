@@ -4,11 +4,12 @@
  * missing marks; NaN propagates to any estimate that depends on it.
  */
 
-/** v_i = (x_{i+1} - x_{i-1}) / (t_{i+1} - t_{i-1}). End points are NaN. */
+/** v_i = (x_{i+1} - x_{i-1}) / (t_{i+1} - t_{i-1}). End points are NaN, and so is any step
+ *  without its own mark: values exist only for marked steps (FR-ANL-02, FR-TRK-06). */
 export function velocity(t: readonly number[], x: readonly number[]): number[] {
   assertSameLength(t, x);
-  return x.map((_, i) => {
-    if (i === 0 || i === x.length - 1) return NaN;
+  return x.map((xi, i) => {
+    if (i === 0 || i === x.length - 1 || Number.isNaN(xi)) return NaN;
     return (x[i + 1]! - x[i - 1]!) / (t[i + 1]! - t[i - 1]!);
   });
 }

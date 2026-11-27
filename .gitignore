@@ -1,8 +1,33 @@
+# Dependencies and build output
 node_modules/
 dist/
 dev-dist/
+*.tsbuildinfo
+
+# Test output
+coverage/
 playwright-report/
 test-results/
+blob-report/
+playwright/.cache/
+
+# Environment and local overrides
+.env
+.env.*
 *.local
+.wrangler/
+
+# Claude Code: share settings.json, keep personal settings local
+.claude/settings.local.json
+
+# Logs
+*.log
+
+# Editors (extensions.json stays shared, for recommended extensions)
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# OS
 .DS_Store
 Thumbs.db

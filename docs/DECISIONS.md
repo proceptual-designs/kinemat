@@ -19,5 +19,12 @@ clean-room implementation, so do not copy code from GPL or AGPL projects such as
 
 ## Repository and hosting
 
-- Source: github.com/kinemat-app/kinemat, in the `kinemat-app` organisation (the `kinemat` name on GitHub was already taken). Created private on 2026-11-27 because the licence is not chosen; make it public once a licence is added.
+- Source: github.com/proceptual-designs/kinemat, in the `proceptual-designs` organisation (the `kinemat` org name on GitHub was already taken; a `kinemat-app` org was created and then renamed). Created private on 2026-11-27 because the licence is not chosen; make it public once a licence is added.
 - Hosting: Cloudflare Pages, build `npm run build`, output `dist`. Project name `kinemat` if available.
+
+## Decisions log
+
+- 2026-11-27: `AGENTS.md` is the single agent guide for all coding agents; `CLAUDE.md` only imports it.
+- 2026-11-27: Velocity and acceleration are NaN at any step without its own mark, as well as across a gap (FR-ANL-02, FR-TRK-06).
+- 2026-11-27: `schema.ts` follows the SRS section 5 entity table (created, modified, track colour and overlays, graph view, cached fit results).
+- 2026-11-27: Sample clips are supplied by Simon, released as CC0, and committed directly (no Git LFS). The CC0 notice sits with the clips; it does not choose the app's licence. No student video is ever stored in this repo.
