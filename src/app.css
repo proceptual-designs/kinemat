@@ -1,0 +1,35 @@
+/* Mobile-first: base styles target a 360 px portrait phone (NFR-CMP-03).
+   Wider layouts add space and panels, never features. */
+:root {
+  --ink: #12202b;
+  --muted: #5a6b78;
+  --surface: #ffffff;
+  --page: #f6f8fa;
+  --brand: #0b3d5c;
+  --accent: #e8590c;
+  --line: #d5dde3;
+  --radius: 12px;
+  --tap: 44px; /* minimum primary touch target (NFR-CMP-04) */
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: var(--page);
+  overscroll-behavior: none; /* no pull-to-refresh while marking (NFR-CMP-05) */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+button { font: inherit; min-height: var(--tap); min-width: var(--tap); }
+
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
