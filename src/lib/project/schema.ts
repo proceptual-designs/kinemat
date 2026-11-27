@@ -163,17 +163,28 @@ export function validateProject(p: Project): void {
   if (!isFiniteNonNegative(m.width) || !isFiniteNonNegative(m.height) || !isFiniteNonNegative(m.bytes)) fail('media size');
   if (!Array.isArray(m.ptsUs) || !m.ptsUs.every((v) => Number.isInteger(v))) fail('frame times');
   if (!isObject(p.clip) || !isObject(p.axes)) fail('clip or axes');
+  const ax = p.axes;
+  if (!isPoint(ax.origin) || typeof ax.angleDeg !== 'number' || !Number.isFinite(ax.angleDeg) || typeof ax.grid !== 'boolean') fail('axes');
+  if (p.calibration !== undefined) {
+    const c: unknown = p.calibration;
+    if (!isObject(c) || !isPoint(c.a) || !isPoint(c.b) || !isObject(c.length)) fail('calibration');
+    const len = (c as { length: Record<string, unknown> }).length;
+    if (typeof len.value !== 'number' || !Number.isFinite(len.value) || typeof len.unit !== 'string' || len.unit.length > 16) fail('calibration length');
+  }
   if (!Array.isArray(p.tracks) || !Array.isArray(p.graphs) || !Array.isArray(p.fits)) fail('lists');
   for (const tr of p.tracks) {
     if (!isObject(tr) || typeof tr.id !== 'string' || !isObject(tr.marks)) fail('track');
     for (const [frame, pt] of Object.entries(tr.marks)) {
-      if (!/^\d+$/.test(frame) || !Array.isArray(pt) || pt.length !== 2 || !pt.every(Number.isFinite)) fail('mark');
+      if (!/^\d+$/.test(frame) || !isPoint(pt)) fail('mark');
     }
   }
 }
 
 function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+function isPoint(v: unknown): boolean {
+  return Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === 'number' && Number.isFinite(n));
 }
 function isIsoDate(v: unknown): boolean {
   return typeof v === 'string' && !Number.isNaN(Date.parse(v));

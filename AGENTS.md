@@ -110,12 +110,13 @@ Workers live next to their module as `*.worker.ts` and are loaded with
 
 ## 6. Current state (updated 2026-11-28)
 
-**Build steps 1 (storage and project list), 2 (video layer) and 3 (Clip) are done.** On 2026-11-28 `check`
-(0 errors), `test` (69 passed), `build` (main JS about 43 kB gzip; mp4box only in the video worker) and
-`test:e2e` (15 passed, 15 skipped by design) were green.
+**Build steps 1 (storage and project list), 2 (video layer), 3 (Clip) and 4 (Scale and Axes) are done.** On
+2026-11-28 `check` (0 errors), `test` (92 passed), `build` (main JS about 51 kB gzip; mp4box only in the video
+worker) and `test:e2e` were green.
 
 | Area | State |
 |---|---|
+| Calibration and axes maths | `src/lib/analysis/calibration.ts`: pixels per metre, image to world and back, angles, snap, grid spacing; tested, including AT-04 |
 | Velocity and acceleration estimators | Done, tested (quadratic, uneven times, gaps, pendulum) |
 | Polynomial least squares | Coefficients, R squared and residuals done and tested. **No parameter uncertainties yet** (FR-ANL-05, needed in step 6) |
 | Project schema | Matches the SRS section 5 entity table plus media identity (name, bytes, type, duration, sha256). `migrateProject` keeps unknown fields (DM-03) and validates (NFR-SEC-03); tested |
@@ -126,7 +127,7 @@ Workers live next to their module as `*.worker.ts` and are loaded with
 | Themes | Colour tokens for light, dark and high contrast in `src/app.css`; no theme switch UI yet (Settings is not built) |
 | PWA | Ready-offline badge and update detection (`src/lib/app/pwa.svelte.ts`); no update banner or first-load progress screen yet |
 | Video layer | `src/lib/video/`: demux (`demux.ts`, mp4box, reads only ftyp and moov), frame table with B-frame reordering (`frameTable.ts`), byte-capped LRU cache (`frameCache.ts`), WebCodecs worker (`video.worker.ts`, `webcodecsSource.ts`), element fallback with approximate timing (`elementSource.ts`), chooser with plain-English errors (`open.ts`). Pure parts unit tested; `e2e/video.spec.ts` checks every frame of a burned-in-counter H.264 clip in Chromium (AT-02 style), the WebM fallback badge and a non-video file (AT-11) |
-| Workspace | Header with save status, six-step `Stepper`, `VideoCanvas` (upright frame, timing badge, arrow keys, Space plays), autosave via `createAutosaver` (flushes on pagehide and when hidden). **Clip step** (`src/steps/ClipStep.svelte`): playhead plus start and end handles, hold-to-repeat stepping, playback 0.1x to 1x, clip settings sheet (nudge, type or use the current frame for each end, step size, real frame rate, t = 0, speed). Time model in `src/lib/project/clip.ts`, tested. Scale, Axes, Track, Analyse and Export panels are placeholders |
+| Workspace | Header with save status, six-step `Stepper`, `VideoCanvas` (upright frame, timing badge, arrow keys, Space plays), autosave via `createAutosaver` (flushes on pagehide and when hidden). **Clip step** (`src/steps/ClipStep.svelte`): playhead plus start and end handles, hold-to-repeat stepping, playback 0.1x to 1x, clip settings sheet (nudge, type or use the current frame for each end, step size, real frame rate, t = 0, speed). Time model in `src/lib/project/clip.ts`, tested. **Scale step** (`ScaleStep.svelte`, `ScaleOverlay.svelte`): draggable stick ends, length and unit (m, cm, mm), scale readout, plane-of-motion reminder. **Axes step** (`AxesStep.svelte`, `AxesOverlay.svelte`): draggable origin, round turn handle, typed or nudged angle, snap to 5 degrees, grid. Handles (`Handle.svelte`) drag and move by keyboard. Track, Analyse and Export panels are placeholders |
 | Git | `main` tracks `origin` (github.com/proceptual-designs/kinemat, private) |
 
 **Not verified:** real iPhone, iPad and Chromebook behaviour; Safari's OPFS writable streams (Playwright's
@@ -141,6 +142,9 @@ fallback path's frame accuracy on real devices.
   screen, Settings, and the theme switch. Samples need sample projects (step 7); opening files needs import (step 7).
 - **Video layer gaps:** WebM and fragmented MP4 use the approximate fallback (a WebM demuxer, or Mediabunny, could
   give them exact times); edit lists are ignored; zoom and pan (FR-CLP-06) moves to the Track step; undo of clip changes comes with step 5; wide layouts are not built.
+- **Step 4 leftovers:** grid opacity is fixed (FR-CAL-04 asks for adjustable; needs a schema field, ask first). A
+  finger covers a handle while dragging; the loupe and zoom (step 5) should serve the stick and axes handles too.
+  Scale and Axes have no undo yet (step 5).
 - **Thumbnails** come from about 0.1 s into the video, not yet from the clip's start frame (needs the clip, step 3).
 - **Safari OPFS writes:** `mediaStore.put` needs `createWritable`. If an older Safari lacks it, add a worker that
   writes with `createSyncAccessHandle`.

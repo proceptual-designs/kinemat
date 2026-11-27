@@ -49,4 +49,13 @@ describe('migrateProject', () => {
     expect(() => migrateProject(bad)).toThrow(/mark/);
     expect(() => migrateProject({ ...good(), media: { ...good().media, sha256: '../../etc' } })).toThrow(/hash/);
   });
+
+  it('rejects damaged axes and calibration, and accepts a good calibration', () => {
+    expect(() => migrateProject({ ...good(), axes: {} })).toThrow(/axes/);
+    expect(() => migrateProject({ ...good(), axes: { origin: [1, 2], angleDeg: Number.NaN, grid: false } })).toThrow(/axes/);
+    expect(() => migrateProject({ ...good(), calibration: { length: 1 } })).toThrow(/calibration/);
+    expect(() => migrateProject({ ...good(), calibration: { a: [0, 0], b: [1, 1], length: { value: '1', unit: 'm' } } })).toThrow(/calibration length/);
+    const cal = { a: [0, 0], b: [100, 0], length: { value: 2, unit: 'ft' } }; // an unknown unit is kept (DM-03)
+    expect(migrateProject({ ...good(), calibration: cal }).calibration).toEqual(cal);
+  });
 });

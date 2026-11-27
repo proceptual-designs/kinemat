@@ -118,3 +118,103 @@ test.describe('Clip step', () => {
     expect(fit.bottom).toBeLessThanOrEqual(fit.height);
   });
 });
+
+test.describe('Scale and Axes steps', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'Chromium only');
+
+  test('sets the stick, length and axes by keyboard and drag, saves, and fits a phone', async ({ page }) => {
+    await page.goto('/');
+    const mp4 = await makeCounterMp4(page);
+    test.skip(mp4 === null, 'This browser cannot encode H.264');
+    await page.locator('input[type=file]').setInputFiles({ name: 'counter.mp4', mimeType: 'video/mp4', buffer: mp4! });
+    await expect(page.getByRole('slider', { name: /Video/ })).toBeVisible();
+
+    // Scale: the draft stick spans 40 % of the 320 px frame, but nothing is set until it changes.
+    await page.getByRole('button', { name: /^2\. Scale/ }).click();
+    await expect(page.getByText('Drag the ends onto something of known length')).toBeVisible();
+    await expect(page.getByText('Scale not set yet')).toBeVisible();
+    await page.getByLabel('Length').fill('2');
+    await page.getByLabel('Length').press('Enter');
+    await expect(page.getByText('Scale not set yet')).toBeVisible(); // typing a length alone sets nothing
+    await expect(page.getByRole('button', { name: /^2\. Scale, done/ })).toHaveCount(0);
+    await page.getByLabel('Length').fill('1');
+    await page.getByLabel('Length').press('Enter');
+    await expect(page.getByText('Put the stick the same distance from the camera')).toBeVisible();
+    const endB = page.getByRole('button', { name: /Stick end 2/ });
+    await endB.focus();
+    await page.keyboard.press('Shift+ArrowRight');
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect(page.getByText('Scale: 148.0 px per m')).toBeVisible(); // 128 + 20 px for 1 m
+    // The arrow keys moved the stick end, not the frame.
+    await expect(page.getByRole('slider', { name: /Video/ })).toHaveAttribute('aria-valuenow', '0');
+
+    await page.getByLabel('Length').fill('50');
+    await page.getByLabel('Length').press('Enter');
+    await page.getByLabel('Unit').selectOption('cm');
+    await expect(page.getByText('Scale: 296.0 px per m')).toBeVisible();
+    await expect(page.getByText('50 cm', { exact: true })).toBeVisible(); // the label on the video
+
+    // Dragging an end changes the scale too.
+    const endA = page.getByRole('button', { name: /Stick end 1/ });
+    const a = (await endA.boundingBox())!;
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(a.x + a.width / 2 - 30, a.y + a.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await expect(page.getByText('Scale: 296.0 px per m')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^2\. Scale, done/ })).toBeVisible();
+
+    await page.setViewportSize({ width: 360, height: 670 });
+    const fits = (sel: string) =>
+      page.evaluate((s) => ({
+        overflowsX: document.documentElement.scrollWidth > window.innerWidth,
+        bottom: document.querySelector(s)!.getBoundingClientRect().bottom,
+        height: window.innerHeight,
+      }), sel);
+    let fit = await fits('aside');
+    expect(fit.overflowsX).toBe(false);
+    expect(fit.bottom).toBeLessThanOrEqual(fit.height);
+
+    // Axes: snap starts off (FR-CAL-02: on request). + turns 1 degree, or to the next 5 with snap on;
+    // a typed angle is kept as typed.
+    await page.getByRole('button', { name: /^3\. Axes/ }).click();
+    await expect(page.getByText('Drag the origin. The round handle turns the axes')).toBeVisible();
+    const angle = page.getByLabel('Angle of +x (degrees, anticlockwise)');
+    await expect(angle).toHaveValue('0.0');
+    await page.getByRole('button', { name: 'Turn 1° anticlockwise' }).click();
+    await expect(angle).toHaveValue('1.0');
+    await page.getByLabel('Snap to 5°').check();
+    await page.getByRole('button', { name: 'Turn 5° anticlockwise' }).click();
+    await expect(angle).toHaveValue('5.0');
+    await page.getByRole('button', { name: 'Turn 5° clockwise' }).click();
+    await expect(angle).toHaveValue('0.0');
+    await angle.fill('-32.5');
+    await angle.press('Enter');
+    await expect(angle).toHaveValue('-32.5');
+    await expect(page.getByRole('button', { name: /Axis angle -32\.5 degrees/ })).toBeVisible();
+
+    // The origin moves by keyboard; the grid draws lines.
+    const origin = page.getByRole('button', { name: /^Origin/ });
+    const before = (await origin.boundingBox())!;
+    await origin.focus();
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowUp');
+    const after = (await origin.boundingBox())!;
+    expect(after.y).toBeLessThan(before.y - 10);
+    await page.getByLabel('Show grid').check();
+    expect(await page.locator('svg g[stroke-opacity] line').count()).toBeGreaterThan(4);
+
+    fit = await fits('label.chk');
+    expect(fit.overflowsX).toBe(false);
+    expect(fit.bottom).toBeLessThanOrEqual(fit.height);
+
+    // Everything was autosaved.
+    await page.waitForTimeout(800);
+    await page.reload();
+    await page.getByRole('button', { name: /^3\. Axes, done/ }).click();
+    await expect(page.getByLabel('Angle of +x (degrees, anticlockwise)')).toHaveValue('-32.5');
+    await expect(page.getByLabel('Show grid')).toBeChecked();
+    await page.getByRole('button', { name: /^2\. Scale, done/ }).click();
+    await expect(page.getByLabel('Unit')).toHaveValue('cm');
+    await expect(page.getByLabel('Length')).toHaveValue('50');
+  });
+});

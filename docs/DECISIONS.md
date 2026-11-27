@@ -89,3 +89,15 @@ clean-room implementation, so do not copy code from GPL or AGPL projects such as
 - Playback runs at 0.1x, 0.25x, 0.5x or 1x (default 0.5x) by showing the frame due at the elapsed time; frames the decoder cannot keep up with are skipped.
 - Held step buttons repeat after 400 ms, every 80 ms.
 - Deferred: pinch and wheel zoom (FR-CLP-06) moves to the Track step, where it matters most; undo and redo of clip changes come with the undo stack in step 5. The wide layouts (step rail, side panels) are not built yet: on larger screens the workspace is centred (max 760 px) and the video grows while always leaving room for the controls.
+
+### Build step 4 (Scale and Axes), 2026-11-28
+
+- Calibration points, axes origins and (from step 5) marks are in upright image pixels: the frame as shown, after the video's rotation is applied. The default origin is moved to the upright frame's centre the first time a rotated video opens.
+- World coordinates (`src/lib/analysis/calibration.ts`): +x at the axes angle, anticlockwise on screen from the image's rightward direction; +y 90 degrees anticlockwise from +x (FR-CAL-03). Square pixels are assumed. Until a stick is set, world values are in pixels on the student's axes.
+- Stick units: m, cm and mm; the scale readout is always in pixels per metre (FR-CAL-01). Lengths are SI (metres) inside the maths.
+- A new project shows a draft stick (level, across the middle 40 % of the frame, 1 m). It becomes the calibration only once the student moves an end; a length or unit typed before that is kept as an unsaved draft, so an untouched stick never sets the scale. Scale is done only when the saved stick gives a usable scale.
+- Axes count as done once the step has been opened (the centred, level default is a fine choice) or the axes differ from the default.
+- Handles keep a 44 screen-pixel hit area at any video size and keep the grab offset. Arrow keys move a handle 1 image pixel (Shift: 10). On the angle handle, arrow keys turn 1 degree (Shift: 10), or with snap on to the next multiple of 5 (Shift: 15) in that direction. The turn knob sits on +x, or on -x or a shorter arm when +x would leave the frame, and keeps its side for the whole drag.
+- Snap to 5 degrees applies to dragging and the − and + buttons, not to a typed angle. It is a working setting, off by default (FR-CAL-02: "on request") and not saved.
+- The grid is spaced in round world units (1, 2 or 5 times a power of ten), at least 40 screen pixels apart, aligned with the axes. Its opacity is fixed at 25 % for now: adjustable opacity (FR-CAL-04) needs a new schema field and is deferred (ask before adding it).
+- The frame buttons and playback moved to a shared `Transport` component. Scale and Axes show a plain scrubber with the frame buttons (`FrameBar`). The video's focusable slider is now a child of the stage, so overlay handles sit beside it rather than inside it.

@@ -23,6 +23,9 @@
   --ok: #00684c;
   --scrim: rgba(9, 20, 28, 0.5);
   --video-bg: #0e1a22; /* neutral dark surround in every theme */
+  --stick: #56b4e9; /* calibration stick over the video (Okabe-Ito sky blue) */
+  --axes: #cc79a7; /* axes over the video (Okabe-Ito reddish purple) */
+  --axes-label: #f2c6dd; /* +x and +y labels on the dark video */
   --toast-bg: #12202b;
   --toast-ink: #ffffff;
   --toast-action: #9fd0f5;

@@ -15,6 +15,7 @@
     valueText,
     ontoggleplay,
     overlay,
+    hint,
   }: {
     source: FrameSource;
     index?: number;
@@ -22,7 +23,11 @@
     max: number;
     valueText: string;
     ontoggleplay?: () => void;
+    /** Drawn over the frame; it sits beside (not inside) the focusable video, so its handles are
+     *  not nested inside the slider. */
     overlay?: Snippet;
+    /** A short instruction over the bottom of the video (Scale, Axes, Track). */
+    hint?: string;
   } = $props();
 
   let canvas: HTMLCanvasElement | undefined = $state();
@@ -81,28 +86,38 @@
   }
 </script>
 
-<div
-  class="stage"
-  tabindex="0"
-  role="slider"
-  aria-label={t('video.region')}
-  aria-valuemin={min}
-  aria-valuemax={max}
-  aria-valuenow={index}
-  aria-valuetext={valueText}
-  onkeydown={onKey}
->
-  <canvas bind:this={canvas} width={up.width} height={up.height} aria-hidden="true"></canvas>
+<div class="stage">
+  <div
+    class="frame"
+    tabindex="0"
+    role="slider"
+    aria-label={t('video.region')}
+    aria-valuemin={min}
+    aria-valuemax={max}
+    aria-valuenow={index}
+    aria-valuetext={valueText}
+    onkeydown={onKey}
+  >
+    <canvas bind:this={canvas} width={up.width} height={up.height} aria-hidden="true"></canvas>
+  </div>
   <span class="badge" class:approx={source.approximateTiming} title={source.approximateTiming ? t('video.approxExplain') : undefined}>
     {source.approximateTiming ? t('video.approx') : t('video.exact', { fps })}
   </span>
   {@render overlay?.()}
+  {#if hint && !problem}<p class="hint">{hint}</p>{/if}
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 </div>
 
 <style>
-  .stage { position: relative; height: 240px; background: var(--video-bg); display: grid; place-items: center; overflow: hidden; }
+  .stage { position: relative; height: 240px; background: var(--video-bg); overflow: hidden; }
+  .frame { position: absolute; inset: 0; }
+  .frame:focus-visible { outline-offset: -3px; }
   canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .hint {
+    position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); max-width: calc(100% - 24px); margin: 0;
+    padding: 5px 12px; border-radius: 14px; background: rgba(0, 0, 0, 0.65); color: #fff;
+    font-size: 13px; line-height: 1.3; text-align: center; pointer-events: none; width: max-content;
+  }
   .badge {
     position: absolute; top: 8px; left: 8px; padding: 3px 10px; border-radius: 12px;
     background: rgba(0, 0, 0, 0.6); color: #e8eef2; font-size: 12px;
