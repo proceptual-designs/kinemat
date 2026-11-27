@@ -11,6 +11,7 @@
   import type { Project } from '../lib/project/schema';
   import { createAutosaver } from '../lib/storage/autosave';
   import { routeHref } from '../lib/ui/route';
+  import { alignToTimes } from '../lib/video/align';
   import { openVideo } from '../lib/video/open';
   import type { FrameSource } from '../lib/video/types';
   import ClipStep from '../steps/ClipStep.svelte';
@@ -19,7 +20,8 @@
 
   const record = $derived(library.find(id));
   let project = $state<Project | null>(null);
-  let source = $state<FrameSource | null>(null);
+  // Raw, not deep: the source and its frame times never need to be reactive proxies.
+  let source = $state.raw<FrameSource | null>(null);
   let openError = $state('');
   let index = $state(0);
   let playing = $state(false);
@@ -27,14 +29,16 @@
   let saveState = $state<'saved' | 'saving' | 'failed'>('saved');
   let clipStep: ClipStep | undefined = $state();
   let started = false;
+  let destroyed = false;
 
   const saver = createAutosaver<Project>((p) => library.saveProject(p), {
     onSaved: () => (saveState = saver.pending ? 'saving' : 'saved'),
     onError: () => (saveState = 'failed'),
   });
 
-  /** Ptsus to use for timing: exact ones once stored, else the open source's (approximate) ones. */
-  const ptsUs = $derived(project && project.media.ptsUs.length > 0 ? project.media.ptsUs : (source?.ptsUs ?? []));
+  /** One frame table for counting, limits and timing: the source is aligned to the stored exact
+   *  times when there are some, so its ptsUs are those times. */
+  const ptsUs = $derived(source?.ptsUs ?? []);
 
   $effect(() => {
     if (library.status === 'ready' && !record) location.hash = routeHref({ name: 'home' });
@@ -51,18 +55,29 @@
     if (!project) return;
     try {
       const file = await library.mediaFile(project.media.sha256);
-      const s = await openVideo(file);
+      const opened = await openVideo(file);
+      if (destroyed) {
+        opened.close(); // left before the video finished opening
+        return;
+      }
+      const stored = project.media.ptsUs;
+      let dirty = false;
+      if (stored.length === 0 && !opened.approximateTiming) {
+        // Store exact frame times the first time (DM-02); approximate ones are never stored as if exact.
+        project.media = { ...project.media, ptsUs: [...opened.ptsUs], width: opened.width, height: opened.height, rotation: opened.rotation };
+        dirty = true;
+      }
+      // Exact stored times rule, even if this browser opened the video through the fallback.
+      const s = alignToTimes(opened, project.media.ptsUs);
       source = s;
       const n = s.ptsUs.length;
-      const firstOpen = project.media.ptsUs.length === 0;
-      // Store exact frame times the first time (DM-02); approximate ones are never stored as if exact.
-      if (firstOpen && !s.approximateTiming) {
-        project.media = { ...project.media, ptsUs: [...s.ptsUs], width: s.width, height: s.height, rotation: s.rotation };
-      }
-      const clip = firstOpen && project.clip.end === 0 ? { ...project.clip, start: 0, end: n - 1 } : project.clip;
+      const before = JSON.stringify(project.clip);
+      const clip = project.clip.end === 0 ? { ...project.clip, start: 0, end: n - 1 } : project.clip;
       project.clip = normaliseClip(clip, n);
+      dirty ||= JSON.stringify(project.clip) !== before;
       index = project.clip.start;
-      changed();
+      // Only save when something changed: just looking at a project must not mark it as edited.
+      if (dirty) changed();
     } catch (err) {
       openError = err instanceof Error ? err.message : String(err);
     }
@@ -79,6 +94,7 @@
   addEventListener('pagehide', flush);
   document.addEventListener('visibilitychange', onVisibility);
   onDestroy(() => {
+    destroyed = true;
     removeEventListener('pagehide', flush);
     document.removeEventListener('visibilitychange', onVisibility);
     flush();

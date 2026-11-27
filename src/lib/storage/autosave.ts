@@ -34,13 +34,13 @@ export function createAutosaver<T>(
     if (!latest) return;
     const { value } = latest;
     latest = null;
+    let failure: { err: unknown } | null = null;
     running = (async () => {
       try {
         await save(value);
-        opts.onSaved?.();
       } catch (err) {
         if (!latest) latest = { value };
-        opts.onError?.(err);
+        failure = { err };
       }
     })();
     try {
@@ -48,6 +48,9 @@ export function createAutosaver<T>(
     } finally {
       running = null;
     }
+    // Report only once the save has fully finished, so `pending` is accurate inside the callbacks.
+    if (failure) opts.onError?.((failure as { err: unknown }).err);
+    else opts.onSaved?.();
   };
 
   return {

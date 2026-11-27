@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createAutosaver } from './autosave';
+import { createAutosaver, type Autosaver } from './autosave';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -49,6 +49,16 @@ describe('createAutosaver', () => {
     await first;
     await second;
     expect(saved).toEqual([1, 2]);
+  });
+
+  it('is no longer pending when it reports a save (the header can say "All changes saved")', async () => {
+    const seen: boolean[] = [];
+    const a: Autosaver<number> = createAutosaver<number>(async () => undefined, {
+      onSaved: (): void => void seen.push(a.pending),
+    });
+    a.change(1);
+    await a.flush();
+    expect(seen).toEqual([false]);
   });
 
   it('keeps the change pending and reports errors', async () => {

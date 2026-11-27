@@ -15,11 +15,30 @@ export function normaliseClip(clip: Clip, frameCount: number): Clip {
   let start = clamp(Math.round(clip.start), 0, Math.max(0, last - minSpan));
   let end = clamp(Math.round(clip.end), start + minSpan, last);
   if (end < start) [start, end] = [end, start];
-  const step = clamp(Math.round(clip.step) || 1, 1, Math.max(1, end - start));
+  // At most half the span, so there are always at least 3 steps and acceleration exists.
+  const step = clamp(Math.round(clip.step) || 1, 1, Math.max(1, Math.floor((end - start) / 2)));
   const steps = Math.floor((end - start) / step) + 1;
   const t0Step = clamp(Math.round(clip.t0Step), 0, steps - 1);
   const fps = clip.fps !== null && Number.isFinite(clip.fps) && clip.fps > 0 ? clip.fps : null;
   return { start, end, step, fps, t0Step };
+}
+
+/** The frame that t = 0 is at. */
+export function zeroFrame(clip: Clip): number {
+  return clip.start + clip.t0Step * clip.step;
+}
+
+/**
+ * Apply a change to the clip and keep it valid. t = 0 stays on the same frame when the start or
+ * step size changes (it is stored as a step number, so it would otherwise move), or on the
+ * nearest step to it; if that frame leaves the clip, t = 0 goes to the clip's first step.
+ */
+export function changeClip(old: Clip, patch: Partial<Clip>, frameCount: number): Clip {
+  const next = normaliseClip({ ...old, ...patch }, frameCount);
+  if (patch.t0Step !== undefined) return next;
+  const zero = zeroFrame(old);
+  const t0Step = zero >= next.start && zero <= next.end ? Math.round((zero - next.start) / next.step) : 0;
+  return normaliseClip({ ...next, t0Step }, frameCount);
 }
 
 /** Frame indices of the clip's steps, in order. */
@@ -48,8 +67,7 @@ export function timeScale(ptsUs: readonly number[], fpsOverride: number | null):
 
 /** Real time in seconds of any frame, measured from the t = 0 step. */
 export function frameTime(ptsUs: readonly number[], clip: Clip, frame: number): number {
-  const zeroFrame = clip.start + clip.t0Step * clip.step;
-  const t0 = ptsUs[zeroFrame] ?? 0;
+  const t0 = ptsUs[zeroFrame(clip)] ?? 0;
   const t = ptsUs[frame] ?? 0;
   return ((t - t0) / 1e6) * timeScale(ptsUs, clip.fps);
 }

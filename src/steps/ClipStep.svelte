@@ -3,7 +3,7 @@
    *  repeats when held, playback at 0.1x to 1x, and a sheet for exact settings. */
   import Sheet from '../components/Sheet.svelte';
   import { t } from '../lib/i18n';
-  import { clipFrames, frameTime, normaliseClip, recordedFps } from '../lib/project/clip';
+  import { changeClip, clipFrames, frameTime, recordedFps } from '../lib/project/clip';
   import type { Clip } from '../lib/project/schema';
   import { holdRepeat } from '../lib/ui/holdRepeat';
 
@@ -18,12 +18,13 @@
   const videoFps = $derived(Math.round(recordedFps(ptsUs) * 100) / 100);
   const fps = $derived(clip.fps ?? videoFps);
   const steps = $derived(clipFrames(clip).length);
-  const lengthS = $derived(frameTime(ptsUs, clip, clip.end) - frameTime(ptsUs, clip, clip.start));
+  const lastStepFrame = $derived(clip.start + (clipFrames(clip).length - 1) * clip.step);
+  const lengthS = $derived(frameTime(ptsUs, clip, lastStepFrame) - frameTime(ptsUs, clip, clip.start));
   const ends = $derived([
     { which: 'start' as const, value: clip.start },
     { which: 'end' as const, value: clip.end },
   ]);
-  const pos = (v: number) => `calc(14px + (100% - 28px) * ${last > 0 ? v / last : 0})`;
+  const pos = (v: number) => `calc(22px + (100% - 44px) * ${last > 0 ? v / last : 0})`;
 
   let sheetOpen = $state(false);
   let speed = $state(0.5);
@@ -33,7 +34,9 @@
   });
 
   function setClip(patch: Partial<Clip>) {
-    clip = normaliseClip({ ...clip, ...patch }, ptsUs.length);
+    const next = changeClip(clip, patch, ptsUs.length); // keeps t = 0 on its frame
+    // A change that changes nothing must not save (and mark the project as edited).
+    if (JSON.stringify(next) !== JSON.stringify(clip)) clip = next;
   }
   const setStart = (v: number) => setClip({ start: Math.min(v, clip.end - 2) });
   const setEnd = (v: number) => setClip({ end: Math.max(v, clip.start + 2) });
@@ -44,32 +47,51 @@
     setClip({ fps: fpsText.trim() === '' || !Number.isFinite(v) || v <= 0 ? null : Math.min(100_000, v) });
   }
 
-  // Playback: show the frame due at (elapsed real time x speed); frames the decoder cannot keep up with are skipped.
+  // Playback: show the frame due at (elapsed real time x speed); frames the decoder cannot keep up
+  // with are skipped. Each run has its own token, so a quick pause and play never leaves two loops
+  // running. If the student moves the playhead or changes the speed mid-play, timing restarts from
+  // there instead of jumping.
   let raf = 0;
+  let run = 0;
+  function stopPlaying() {
+    run++;
+    cancelAnimationFrame(raf);
+    playing = false;
+  }
   export function togglePlay() {
     if (playing) {
-      playing = false;
+      stopPlaying();
       return;
     }
-    if (index >= clip.end) index = clip.start;
+    stopPlaying();
+    if (index < clip.start || index >= clip.end) index = clip.start;
     playing = true;
-    const startPts = ptsUs[index]!;
-    const t0 = performance.now();
+    const mine = run;
+    let startPts = ptsUs[index]!;
+    let t0 = performance.now();
+    let shown = index;
+    let rate = speed;
     const tick = (now: number) => {
-      if (!playing) return;
-      const target = startPts + (now - t0) * 1000 * speed;
+      if (mine !== run) return;
+      if (index !== shown || speed !== rate) {
+        startPts = ptsUs[index]!;
+        t0 = now;
+        rate = speed;
+      }
+      const target = startPts + (now - t0) * 1000 * rate;
       let f = index;
       while (f < clip.end && ptsUs[f + 1]! <= target) f++;
-      index = f;
+      index = shown = f;
       if (f >= clip.end) {
-        playing = false;
+        stopPlaying();
         return;
       }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
   }
-  $effect(() => () => cancelAnimationFrame(raf));
+  // Leaving the step stops playback, so coming back never shows Pause on a still video.
+  $effect(() => () => stopPlaying());
 </script>
 
 <section class="controls" aria-label={t('clip.settings')}>
@@ -85,14 +107,15 @@
   </div>
 
   <div class="scrub">
-    <svg class="scbg" viewBox="0 0 {Math.max(1, last)} 76" preserveAspectRatio="none" aria-hidden="true">
-      <rect x={clip.start} y="4" width={clip.end - clip.start} height="70" fill="var(--brand)" fill-opacity="0.09" />
-      <rect x="0" y="14" width={Math.max(1, last)} height="4" fill="var(--line)" />
-      <rect x={clip.start} y="13" width={clip.end - clip.start} height="6" fill="var(--brand)" />
+    <svg class="scbg" viewBox="0 0 {Math.max(1, last)} 88" preserveAspectRatio="none" aria-hidden="true">
+      <rect x={clip.start} y="4" width={clip.end - clip.start} height="82" fill="var(--brand)" fill-opacity="0.09" />
+      <rect x="0" y="20" width={Math.max(1, last)} height="4" fill="var(--line)" />
+      <rect x={clip.start} y="19" width={clip.end - clip.start} height="6" fill="var(--brand)" />
     </svg>
     <input class="ph" type="range" min="0" max={last} bind:value={index} aria-label={t('video.scrubber')} aria-valuetext={t('video.frame', { n: index })} />
-    <input class="ch" type="range" min="0" max={last} value={clip.start} aria-label={t('clip.startHandle')} oninput={(e) => setStart(+e.currentTarget.value)} />
-    <input class="ch" type="range" min="0" max={last} value={clip.end} aria-label={t('clip.endHandle')} oninput={(e) => setEnd(+e.currentTarget.value)} />
+    <!-- After clamping, put the thumb back where the clip really is (Svelte will not, if nothing changed). -->
+    <input class="ch" type="range" min="0" max={last} value={clip.start} aria-label={t('clip.startHandle')} oninput={(e) => { setStart(+e.currentTarget.value); e.currentTarget.value = String(clip.start); }} />
+    <input class="ch" type="range" min="0" max={last} value={clip.end} aria-label={t('clip.endHandle')} oninput={(e) => { setEnd(+e.currentTarget.value); e.currentTarget.value = String(clip.end); }} />
   </div>
   <div class="labels" aria-hidden="true">
     <span style:left={pos(clip.start)}>{t('clip.start')}</span>
@@ -103,7 +126,7 @@
     <button type="button" class="fb" aria-label={t('video.toStart')} onclick={() => (index = clip.start)}>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v14" /><path d="M18 6l-9 6 9 6z" /></svg>
     </button>
-    <button type="button" class="fb big" aria-label={t('video.prev')} disabled={index <= 0} use:holdRepeat={() => step(-1)}>
+    <button type="button" class="fb big" aria-label={t('video.prev')} aria-disabled={index <= 0} use:holdRepeat={() => step(-1)}>
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
     </button>
     <button type="button" class="fb" aria-label={playing ? t('video.pause') : t('video.play')} onclick={togglePlay}>
@@ -113,7 +136,7 @@
         <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5l11 7-11 7z" /></svg>
       {/if}
     </button>
-    <button type="button" class="fb big" aria-label={t('video.next')} disabled={index >= last} use:holdRepeat={() => step(1)}>
+    <button type="button" class="fb big" aria-label={t('video.next')} aria-disabled={index >= last} use:holdRepeat={() => step(1)}>
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
     </button>
     <button type="button" class="fb" aria-label={t('video.toEnd')} onclick={() => (index = clip.end)}>
@@ -200,12 +223,14 @@
   .muted { color: var(--muted); }
   .small { font-size: 13px; }
   .chip {
+    min-height: var(--tap);
     display: flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 22px;
     border: 1px solid var(--line-strong); background: var(--surface); color: var(--brand); font-size: 14px; font-weight: 600; white-space: nowrap;
   }
 
-  .scrub { position: relative; height: 76px; }
-  .scbg { position: absolute; left: 14px; top: 0; width: calc(100% - 28px); height: 76px; }
+  /* Thumbs have 44 px hit areas (hard rule 2), drawn smaller inside them. */
+  .scrub { position: relative; height: 88px; }
+  .scbg { position: absolute; left: 22px; top: 0; width: calc(100% - 44px); height: 88px; }
   .scrub input {
     position: absolute; left: 0; width: 100%; margin: 0; padding: 0; background: transparent;
     pointer-events: none; -webkit-appearance: none; appearance: none;
@@ -213,18 +238,26 @@
   .scrub input::-webkit-slider-runnable-track { background: transparent; height: 100%; }
   .scrub input::-moz-range-track { background: transparent; }
   .scrub input:focus-visible { outline: none; }
-  .ph { top: 0; height: 32px; }
+  .ph { top: 0; height: 44px; }
+  .ch { top: 44px; height: 44px; }
   .ph::-webkit-slider-thumb {
-    pointer-events: auto; -webkit-appearance: none; appearance: none; width: 28px; height: 28px; margin-top: 2px;
-    border-radius: 50%; background: var(--surface); border: 3px solid var(--brand); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); box-sizing: border-box;
+    pointer-events: auto; -webkit-appearance: none; appearance: none; width: 44px; height: 44px; margin-top: 0;
+    border: 0; border-radius: 50%; box-sizing: border-box;
+    background: radial-gradient(circle, var(--surface) 0 9px, var(--brand) 9.5px 13px, transparent 13.5px);
   }
-  .ph::-moz-range-thumb { pointer-events: auto; width: 22px; height: 22px; border-radius: 50%; background: var(--surface); border: 3px solid var(--brand); }
-  .ch { top: 32px; height: 44px; }
+  .ph::-moz-range-thumb {
+    pointer-events: auto; width: 44px; height: 44px; border: 0; border-radius: 50%;
+    background: radial-gradient(circle, var(--surface) 0 9px, var(--brand) 9.5px 13px, transparent 13.5px);
+  }
   .ch::-webkit-slider-thumb {
-    pointer-events: auto; -webkit-appearance: none; appearance: none; width: 28px; height: 40px; margin-top: 2px;
-    border-radius: 4px 4px 12px 12px; background: var(--brand); border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); box-sizing: border-box; cursor: ew-resize;
+    pointer-events: auto; -webkit-appearance: none; appearance: none; width: 44px; height: 44px; margin-top: 0;
+    border: 0; box-sizing: border-box; cursor: ew-resize;
+    background: linear-gradient(var(--brand), var(--brand)) center / 24px 38px no-repeat;
   }
-  .ch::-moz-range-thumb { pointer-events: auto; width: 24px; height: 36px; border-radius: 4px 4px 12px 12px; background: var(--brand); border: 2px solid #fff; cursor: ew-resize; }
+  .ch::-moz-range-thumb {
+    pointer-events: auto; width: 44px; height: 44px; border: 0; cursor: ew-resize;
+    background: linear-gradient(var(--brand), var(--brand)) center / 24px 38px no-repeat;
+  }
   .ph:focus-visible::-webkit-slider-thumb, .ch:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--accent); outline-offset: 2px; }
   .ph:focus-visible::-moz-range-thumb, .ch:focus-visible::-moz-range-thumb { outline: 3px solid var(--accent); outline-offset: 2px; }
 
@@ -238,7 +271,8 @@
     touch-action: manipulation; user-select: none; -webkit-user-select: none;
   }
   .fb.big { width: 76px; height: 56px; background: var(--surface-2); }
-  .fb:disabled { opacity: 0.4; }
+  /* aria-disabled, not disabled: a disabled button would drop keyboard focus at the first or last frame. */
+  .fb[aria-disabled='true'] { opacity: 0.4; }
 
   .summary { margin: 0; padding: 12px 16px; font-size: 14px; color: var(--ink-2); }
 
@@ -263,7 +297,7 @@
   .between .use { flex: none; }
   .text { height: 44px; border: 1px solid var(--line-strong); border-radius: 10px; padding: 0 10px; font-size: 16px; background: var(--surface); color: var(--ink); }
   .seg { display: flex; }
-  .seg button { min-width: 44px; height: 40px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); margin-left: -1px; font-size: 14px; }
+  .seg button { min-width: 44px; height: 44px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); margin-left: -1px; font-size: 14px; }
   .seg button:first-child { border-radius: 10px 0 0 10px; margin-left: 0; }
   .seg button:last-child { border-radius: 0 10px 10px 0; }
   .seg button[aria-pressed='true'] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); font-weight: 600; }
