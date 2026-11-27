@@ -176,7 +176,8 @@ P1 first. Do **one step per session** and commit after each. Plan first: list th
    an iPhone (AT-12), Safari B-frame order (AT-13).
 
 **P2 and later: do not start without asking.** That covers image sequences, the autotracker, sinusoidal and
-exponential fits, custom columns, model overlays, camera capture, mass and momentum, and TRZ import.
+exponential fits, custom columns, model overlays, camera capture, mass and momentum, TRZ import, and video
+stabilisation (automatic or from user-marked fixed points).
 
 ## 8. Conventions
 

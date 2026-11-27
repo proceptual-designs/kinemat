@@ -61,6 +61,8 @@ clean-room implementation, so do not copy code from GPL or AGPL projects such as
 
 ### SRS changes to make (agreed in design, not yet in the SRS)
 
+- Future feature (not P1; phase to be decided, likely P2 or P3 alongside the SRS's "time-varying origin and other reference frames" for moving cameras): **video stabilisation**, either automatic or from fixed points the user marks in the background (reusing the autotracker's template matching to follow them). Marks would stay in image pixels (DM-01), with a per-frame transform from the fixed points applied when deriving world coordinates.
+
 - UX-08: replace "each step shows a one-sentence prompt" with the video hints plus the six-step guide.
 - Section 7, Medium layout: in Analyse the graph is on the left and the video on the right; in Analyse on phones the graph is the main view with a video thumbnail.
 - Section 7, Step prompts table: the sentences now live in the six-step guide.
