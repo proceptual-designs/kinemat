@@ -80,3 +80,12 @@ clean-room implementation, so do not copy code from GPL or AGPL projects such as
 - Exact frame times, size and rotation are stored with the project the first time its video opens (DM-02), and the clip is set to the whole video.
 - When nothing can show the video, the message names the codec (for example HEVC) and the next step (FR-MED-02).
 - A small non-fragmented MP4 writer (`src/lib/video/testing/mp4Writer.ts`) builds test fixtures; it is not in the app bundle.
+
+### Build step 3 (Clip), 2026-11-28
+
+- Time model (`src/lib/project/clip.ts`): times come from the stored timestamps, measured from the t = 0 step (default: the clip's first step). A real-frame-rate override scales them by recorded fps / real fps and is stored separately in `clip.fps`, so clearing it undoes it (DM-02). Recorded fps is the mean rate over the whole video, which averages away the rounding of timestamps to whole microseconds.
+- A clip is always at least 3 frames, so velocity and acceleration exist; start, end, step and t = 0 are kept valid by `normaliseClip`.
+- Home and End on the video go to the first and last frame of the video (not the clip), so students can look outside the clip while choosing it; the transport's outer buttons go to the clip's start and end.
+- Playback runs at 0.1x, 0.25x, 0.5x or 1x (default 0.5x) by showing the frame due at the elapsed time; frames the decoder cannot keep up with are skipped.
+- Held step buttons repeat after 400 ms, every 80 ms.
+- Deferred: pinch and wheel zoom (FR-CLP-06) moves to the Track step, where it matters most; undo and redo of clip changes come with the undo stack in step 5. The wide layouts (step rail, side panels) are not built yet: on larger screens the workspace is centred (max 760 px) and the video grows while always leaving room for the controls.

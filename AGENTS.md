@@ -110,9 +110,9 @@ Workers live next to their module as `*.worker.ts` and are loaded with
 
 ## 6. Current state (updated 2026-11-28)
 
-**Build steps 1 (storage and project list) and 2 (video layer) are done.** On 2026-11-28 `check` (0 errors),
-`test` (59 passed), `build` (39 kB main JS gzip; mp4box only in the video worker) and `test:e2e` (13 passed,
-12 skipped by design) were green.
+**Build steps 1 (storage and project list), 2 (video layer) and 3 (Clip) are done.** On 2026-11-28 `check`
+(0 errors), `test` (69 passed), `build` (main JS about 43 kB gzip; mp4box only in the video worker) and
+`test:e2e` (15 passed, 15 skipped by design) were green.
 
 | Area | State |
 |---|---|
@@ -126,7 +126,7 @@ Workers live next to their module as `*.worker.ts` and are loaded with
 | Themes | Colour tokens for light, dark and high contrast in `src/app.css`; no theme switch UI yet (Settings is not built) |
 | PWA | Ready-offline badge and update detection (`src/lib/app/pwa.svelte.ts`); no update banner or first-load progress screen yet |
 | Video layer | `src/lib/video/`: demux (`demux.ts`, mp4box, reads only ftyp and moov), frame table with B-frame reordering (`frameTable.ts`), byte-capped LRU cache (`frameCache.ts`), WebCodecs worker (`video.worker.ts`, `webcodecsSource.ts`), element fallback with approximate timing (`elementSource.ts`), chooser with plain-English errors (`open.ts`). Pure parts unit tested; `e2e/video.spec.ts` checks every frame of a burned-in-counter H.264 clip in Chromium (AT-02 style), the WebM fallback badge and a non-video file (AT-11) |
-| Workspace | Opens the video and steps frame by frame (`src/components/FrameViewer.svelte`: canvas, 56 px previous and next, arrow keys, timing badge). The six step panels are not built yet |
+| Workspace | Header with save status, six-step `Stepper`, `VideoCanvas` (upright frame, timing badge, arrow keys, Space plays), autosave via `createAutosaver` (flushes on pagehide and when hidden). **Clip step** (`src/steps/ClipStep.svelte`): playhead plus start and end handles, hold-to-repeat stepping, playback 0.1x to 1x, clip settings sheet (nudge, type or use the current frame for each end, step size, real frame rate, t = 0, speed). Time model in `src/lib/project/clip.ts`, tested. Scale, Axes, Track, Analyse and Export panels are placeholders |
 | Git | `main` tracks `origin` (github.com/proceptual-designs/kinemat, private) |
 
 **Not verified:** real iPhone, iPad and Chromebook behaviour; Safari's OPFS writable streams (Playwright's
@@ -140,7 +140,7 @@ fallback path's frame accuracy on real devices.
 - **Step 1 leftovers:** the S2 New project screen (sample projects, Open a project file), the first-load progress
   screen, Settings, and the theme switch. Samples need sample projects (step 7); opening files needs import (step 7).
 - **Video layer gaps:** WebM and fragmented MP4 use the approximate fallback (a WebM demuxer, or Mediabunny, could
-  give them exact times); edit lists are ignored; hold-to-repeat stepping and the scrubber come with step 3.
+  give them exact times); edit lists are ignored; zoom and pan (FR-CLP-06) moves to the Track step; undo of clip changes comes with step 5; wide layouts are not built.
 - **Thumbnails** come from about 0.1 s into the video, not yet from the clip's start frame (needs the clip, step 3).
 - **Safari OPFS writes:** `mediaStore.put` needs `createWritable`. If an older Safari lacks it, add a worker that
   writes with `createSyncAccessHandle`.

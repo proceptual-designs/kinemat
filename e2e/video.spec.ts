@@ -56,3 +56,65 @@ test.describe('video layer', () => {
     await expect(page.getByRole('alert')).toContainText(/cannot play this video/);
   });
 });
+
+test.describe('Clip step', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'Chromium only');
+
+  test('sets start and end, slow-motion rate, saves, and repeats a held step button', async ({ page }) => {
+    await page.goto('/');
+    const mp4 = await makeCounterMp4(page);
+    test.skip(mp4 === null, 'This browser cannot encode H.264');
+    await page.locator('input[type=file]').setInputFiles({ name: 'counter.mp4', mimeType: 'video/mp4', buffer: mp4! });
+    const stage = page.getByRole('slider', { name: /Video/ });
+    await expect(stage).toBeVisible();
+    await expect(page.getByRole('button', { name: /Clip frames 0 to 59/ })).toBeVisible();
+
+    // Step to frame 5 and make it the start; nudge the end down to 50.
+    await stage.focus();
+    for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+    await page.getByRole('button', { name: /Change clip settings/ }).click();
+    await page.getByRole('group', { name: 'Start' }).getByRole('button', { name: 'Use frame 5' }).click();
+    for (let i = 0; i < 9; i++) await page.getByRole('button', { name: 'End one frame earlier' }).click();
+    await expect(page.getByRole('textbox', { name: 'End frame', exact: true })).toHaveValue('50');
+
+    // Slow motion: 240 real fps; time is measured from the clip start.
+    await page.getByLabel('Real frame rate (fps)').fill('240');
+    await page.getByLabel('Real frame rate (fps)').press('Enter');
+    await expect(page.getByText('Times use 240 fps')).toBeVisible();
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(page.getByRole('button', { name: /Clip frames 5 to 50, 240 frames/ })).toBeVisible();
+    await expect(page.getByText('(set by you)')).toBeVisible();
+
+    await stage.focus();
+    await page.keyboard.press('Home'); // frame 0 of the video
+    for (let i = 0; i < 35; i++) await page.keyboard.press('ArrowRight');
+    await expect(page.getByText('t = 0.125 s')).toBeVisible(); // (35 - 5) frames at 240 fps
+
+    // Everything was autosaved: reload and the clip is still 5 to 50 at 240 fps.
+    await page.waitForTimeout(800);
+    await page.reload();
+    await expect(page.getByRole('button', { name: /Clip frames 5 to 50, 240 frames/ })).toBeVisible();
+
+    // Holding Next repeats (UX-03).
+    const next = page.getByRole('button', { name: 'Next frame' });
+    const before = Number(await stage.getAttribute('aria-valuenow'));
+    await next.scrollIntoViewIfNeeded();
+    const box = (await next.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(1000);
+    await page.mouse.up();
+    const after = Number(await stage.getAttribute('aria-valuenow'));
+    expect(after - before).toBeGreaterThan(5);
+
+    // No horizontal scroll, and at the 360 x 670 target the step controls fit without scrolling.
+    await page.setViewportSize({ width: 360, height: 670 });
+    const fit = await page.evaluate(() => ({
+      overflowsX: document.documentElement.scrollWidth > window.innerWidth,
+      bottom: document.querySelector('[aria-label="Go to clip end"]')!.getBoundingClientRect().bottom,
+      height: window.innerHeight,
+    }));
+    expect(fit.overflowsX).toBe(false);
+    expect(fit.bottom).toBeLessThanOrEqual(fit.height);
+  });
+});
