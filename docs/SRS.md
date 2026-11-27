@@ -4,7 +4,7 @@ Nov 27, 2026 · @Simon Tyler
 
 ## 1. Introduction
 
-This SRS specifies a browser-based, offline-first video motion-analysis app for high school physics, with maths modelling built in. It rebuilds the core Tracker workflow as a free, open-source, web-first and mobile-first app: designed for a phone-sized screen first, then scaled up to Chromebooks and laptops with one responsive interface. Name: Kinemat (pronounced kin-e-mate), published on GitHub as kinemat-app/kinemat and hosted on Cloudflare Pages.
+This SRS specifies a browser-based, offline-first video motion-analysis app for high school physics, with maths modelling built in. It rebuilds the core Tracker workflow as a free, open-source, web-first and mobile-first app: designed for a phone-sized screen first, then scaled up to Chromebooks and laptops with one responsive interface. Name: Kinemat (pronounced kin-e-mate), published on GitHub as proceptual-designs/kinemat and hosted on Cloudflare Pages.
 
 **Purpose.** One source of truth for the product owner, designers (Claude Design) and developers: what to build, in what order, and how to tell it is done.
 

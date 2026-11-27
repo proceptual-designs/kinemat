@@ -38,4 +38,4 @@ Not chosen yet (proposed: MIT or Apache-2.0). Add a LICENSE file before publishi
 
 ## Home
 
-Source: https://github.com/kinemat-app/kinemat
+Source: https://github.com/proceptual-designs/kinemat
