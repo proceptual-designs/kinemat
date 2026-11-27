@@ -143,7 +143,8 @@ P1 first. Do **one step per session** and commit after each. Plan first: list th
 
 1. **Storage and project list.** IndexedDB project store, OPFS media store, `navigator.storage.persist()`, quota
    handling, Home screen with New project and an empty state, autosave (FR-PRJ-01, -02, FR-MED-06, DM-01..03, S1, S2).
-   Also add i18n, DM-03 migrations and unknown-field preservation.
+   Also add i18n, DM-03 migrations and unknown-field preservation. Follow the step 1 decisions in
+   `docs/DECISIONS.md` (recently deleted bin, media shared by content hash, samples open as copies).
 2. **Video layer.** `FrameSource` over WebCodecs in a worker, byte-capped frame cache, codec check with
    `VideoDecoder.isConfigSupported()`, a plain-English error for unsupported video (FR-MED-02, AT-11), rotation
    (FR-MED-04), PTS timing (FR-MED-05), and the fallback path with the timing badge.

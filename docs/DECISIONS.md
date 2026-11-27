@@ -35,3 +35,35 @@ clean-room implementation, so do not copy code from GPL or AGPL projects such as
 - 2026-11-27: Revisiting steps: a mark strip under the scrubber shows marked frames and gaps; Track has Delete mark and Go to gap; tapping a graph point offers Adjust this mark (loupe on that frame, without leaving Analyse); undo names what it undid; Analyse warns when values are in pixels because Scale is not set.
 - 2026-11-27: In Analyse the graph replaces the video as the main view. The video shrinks to a thumbnail of the current frame (tap to open it full size), keeping the graph-video link (UX-04). The frame buttons and scrubber become one two-handle fit-range slider under the time axis, whose ticks double as the mark strip. Tapping a graph point changes the frame.
 - 2026-11-27: In Analyse the model to fit (No fit, Linear, Quadratic, Cubic, Quartic) is a dropdown, not a row of chips, to save space.
+
+### Build step 1 (storage and project list), agreed 2026-11-27
+
+- Delete: deleted projects go to a "Recently deleted" bin for 30 days, then are removed for good. Restore and "Delete now" are available from the bin. Binned projects still use storage; the storage-full message offers to empty the bin.
+- Media is stored once and shared: OPFS files are named by the SHA-256 of their bytes. Duplicating a project, or opening a sample, adds a reference, not a copy. A media file is removed only when no project (including binned ones) refers to it. References are worked out from the project records, not kept as a separate counter.
+- Opening a sample creates an editable copy in Your projects; the sample itself never changes.
+- Undo history is not saved. After a reload or crash the project comes back exactly, with empty undo and redo.
+- Defaults taken (simplest reading, change on request):
+  - Persistent storage (`navigator.storage.persist()`) is requested when the first project is created, not on first load.
+  - Autosave writes to IndexedDB about 500 ms after a change and flushes on `visibilitychange` and `pagehide` (FR-PRJ-02: within 2 s).
+  - A new project is named after the video file, without its extension, and can be renamed.
+  - The thumbnail is the clip's start frame, stored as a small JPEG with the project and redrawn when the clip changes.
+  - "Open project file" (a `.kinemat` file) sits on Home and on New project. Imports are validated against the schema, size-limited, and checked for unsafe paths (NFR-SEC-03).
+  - Storage full (`QuotaExceededError`): keep the work in memory, show a message offering "Export this project" and "Empty the bin". The storage meter turns to a warning at 80 % of the quota.
+  - UI text goes through a small typed string table in `src/lib/i18n/` (en-AU).
+- 2026-11-27: Clip start and end are set with two handles on a row just under the frame scrubber (same time scale, clip shaded between them), matching the Analyse fit-range slider. A "Clip 12–96" chip beside the frame readout opens a sheet for exact setting: −/+ one frame, a typable frame number, and "Use frame N" (the current frame) for each end. No always-visible Start/End fields.
+- 2026-11-27: Step prompts are dropped where the design is self-explanatory (first: Clip). This departs from SRS UX-08 ("each step shows a one-sentence prompt"); the SRS needs updating to match. Open: whether prompts move into the six-step guide (FR-SET-03) instead.
+- 2026-11-27: Every workspace step fits a 360 x 670 CSS px viewport (a phone browser with its bars showing) without scrolling. Home may scroll once the project list is long. To fit: no Next buttons (the stepper moves between steps); rarely used settings live in sheets (Clip: step size and real frame rate; Track: overlays and auto-advance); step guidance is a short hint over the video, not a paragraph; Analyse folds residuals and significant figures into a Residuals section; Export has no video.
+- 2026-11-27: Expanded layout (1024 px and up), drawn for a Chromebook at 1366 x 650 visible: header, a left step rail (with a keyboard shortcut card), the video in the centre with frame controls and a track bar under it, and a right panel with a live graph above the table. The table is the text alternative to the graph (NFR-A11Y-05); the current frame's row is highlighted and gap rows are shown. With a mouse, the loupe becomes a fixed 4x magnifier in the corner of the video and the cursor is a crosshair.
+- 2026-11-27: Medium layout (600 to 1023 px), drawn for Analyse on a tablet in portrait (820 x 1180): the stepper stays on top; the graph, fit-range slider and full fit card (residuals and significant figures open) take the left 60 %; the video with frame buttons and the table take the right 40 %. This swaps SRS section 7's "video on the left" for Analyse only, because the graph is the main view in that step.
+- 2026-11-27: Settings (S7): theme (light, dark, high contrast), text size (4 steps), language, length unit, table rounding (2 dp, 3 dp, 3 sf), storage with persistence status and Recently deleted, version, update status and Check now. An update is announced in Settings and installs on the next launch (FR-SET-05). Credits Open Source Physics (SRS Q1).
+- 2026-11-27: Step guidance: short hints over the video where the step needs an action on the video (Scale, Axes, Track), plus the dismissible six-step guide (FR-SET-03), which shows each step's sentence to first-time users. No prompt paragraphs in the step panels.
+- 2026-11-27: Themes: step 1 sets up colour tokens (CSS custom properties) for light, dark and high contrast, so no colour is hard-coded. Dark and high-contrast screens are checked in step 8 (hardening).
+
+### SRS changes to make (agreed in design, not yet in the SRS)
+
+- UX-08: replace "each step shows a one-sentence prompt" with the video hints plus the six-step guide.
+- Section 7, Medium layout: in Analyse the graph is on the left and the video on the right; in Analyse on phones the graph is the main view with a video thumbnail.
+- Section 7, Step prompts table: the sentences now live in the six-step guide.
+- Section 7 and UX-03: workspace steps have no Next buttons; steps fit 360 x 670 without scrolling.
+- FR-PRJ-01: deleting moves a project to Recently deleted for 30 days.
+- DM-04: the project bundle uses the `.kinemat` extension.
