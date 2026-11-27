@@ -1,0 +1,257 @@
+<script lang="ts">
+  import ProjectCard from '../components/ProjectCard.svelte';
+  import Sheet from '../components/Sheet.svelte';
+  import StorageMeter from '../components/StorageMeter.svelte';
+  import type { Library } from '../lib/app/library.svelte';
+  import { pwa } from '../lib/app/pwa.svelte';
+  import { t } from '../lib/i18n';
+  import type { ProjectRecord } from '../lib/storage/rules';
+  import { routeHref } from '../lib/ui/route';
+  import { VideoUnplayableError } from '../lib/video/probe';
+
+  let {
+    library,
+    toast,
+  }: { library: Library; toast: (text: string, undo?: () => void | Promise<void>) => void } = $props();
+
+  let now = $state(Date.now());
+  let menuFor = $state<ProjectRecord | null>(null);
+  let renaming = $state<ProjectRecord | null>(null);
+  let renameValue = $state('');
+  let busy = $state<{ name: string; fraction: number } | null>(null);
+  let problem = $state('');
+
+  const isIos =
+    /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone =
+    matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  let showIosHint = $state(isIos && !standalone && localStorage.getItem('kinemat.iosHintDismissed') !== '1');
+
+  async function chooseVideo(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    problem = '';
+    busy = { name: file.name, fraction: 0 };
+    try {
+      const id = await library.createFromFile(file, (f) => busy && (busy.fraction = f));
+      location.hash = routeHref({ name: 'project', id });
+    } catch (err) {
+      problem = err instanceof VideoUnplayableError ? t('new.cannotPlay') : err instanceof Error ? err.message : String(err);
+    } finally {
+      busy = null;
+      now = Date.now();
+    }
+  }
+
+  /** Run a library action; a failure shows a message instead of failing silently. */
+  async function attempt(fn: () => Promise<void>) {
+    problem = '';
+    try {
+      await fn();
+    } catch (err) {
+      if (!library.storageFull) problem = t('error.generic', { detail: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  function del(r: ProjectRecord) {
+    menuFor = null;
+    return attempt(async () => {
+      await library.moveToBin(r.project.id);
+      toast(t('toast.deleted', { name: r.project.name }), () => attempt(() => library.restore(r.project.id)));
+    });
+  }
+
+  function dup(r: ProjectRecord) {
+    menuFor = null;
+    return attempt(async () => {
+      const name = await library.duplicate(r.project.id);
+      if (name) toast(t('toast.duplicated', { name }));
+    });
+  }
+
+  function startRename(r: ProjectRecord) {
+    menuFor = null;
+    renameValue = r.project.name;
+    renaming = r;
+  }
+
+  async function saveRename(e: SubmitEvent) {
+    e.preventDefault();
+    const r = renaming;
+    renaming = null;
+    if (r) await attempt(() => library.rename(r.project.id, renameValue));
+  }
+</script>
+
+<div class="screen">
+  <header class="bar">
+    <h1>{t('app.name')}</h1>
+    <span class="badge" class:pending={!pwa.offlineReady}>
+      {#if pwa.offlineReady}
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+        {t('app.readyOffline')}
+      {:else}
+        {t('app.gettingReady')}
+      {/if}
+    </span>
+  </header>
+
+  <main>
+    {#if showIosHint}
+      <aside class="hint">
+        <span>{t('home.iosHint')}</span>
+        <button
+          type="button"
+          class="icon-btn"
+          aria-label={t('home.dismissTip')}
+          onclick={() => {
+            showIosHint = false;
+            localStorage.setItem('kinemat.iosHintDismissed', '1');
+          }}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </aside>
+    {/if}
+
+    {#if library.mediaProblem}
+      <p class="problem" role="alert">{library.mediaProblem}</p>
+    {/if}
+    {#if problem}
+      <p class="problem" role="alert">{problem}</p>
+    {/if}
+
+    {#if library.active.length > 0}
+      <section aria-labelledby="h-proj" class="list">
+        <h2 id="h-proj">{t('home.yourProjects')}</h2>
+        {#each library.active as record (record.project.id)}
+          <ProjectCard {record} {now} onmenu={(r) => (menuFor = r)} />
+        {/each}
+      </section>
+    {:else if library.status === 'ready'}
+      <section class="empty" aria-labelledby="h-empty">
+        <h2 id="h-empty">{t('home.empty.title')}</h2>
+        <p>{t('home.empty.body')}</p>
+      </section>
+    {/if}
+
+    {#if library.binned.length > 0}
+      <a class="bin-row" href={routeHref({ name: 'bin' })}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+        <span class="grow">{t('home.recentlyDeleted')}</span>
+        <span class="count">{library.binned.length}</span>
+      </a>
+    {/if}
+
+    <StorageMeter info={library.storage} />
+  </main>
+
+  <div class="actions">
+    <label class="btn" class:disabled={busy !== null || library.mediaProblem !== '' || library.status !== 'ready'}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+      {t('home.newProject')}
+      <input class="visually-hidden" type="file" accept="video/*,.mov,.mp4,.webm" disabled={busy !== null || library.mediaProblem !== '' || library.status !== 'ready'} onchange={chooseVideo} />
+    </label>
+  </div>
+</div>
+
+<Sheet open={busy !== null} onclose={() => undefined} label={t('new.reading')} variant="dialog">
+  <h2 class="sheet-title">{t('new.reading')}</h2>
+  <div class="file">{busy?.name}</div>
+  <div class="progress" role="progressbar" aria-label={t('new.reading')} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round((busy?.fraction ?? 0) * 100)}>
+    <div style:width={`${Math.round((busy?.fraction ?? 0) * 100)}%`}></div>
+  </div>
+  <p class="small">{t('new.storedLocally')}</p>
+</Sheet>
+
+<Sheet open={menuFor !== null} onclose={() => (menuFor = null)} label={menuFor?.project.name ?? ''}>
+  {#if menuFor}
+    {@const r = menuFor}
+    <h2 class="sheet-title">{r.project.name}</h2>
+    <a class="mi" href={routeHref({ name: 'project', id: r.project.id })} onclick={() => (menuFor = null)}>{t('menu.open')}</a>
+    <button type="button" class="mi" onclick={() => startRename(r)}>{t('menu.rename')}</button>
+    <button type="button" class="mi" onclick={() => dup(r)}><span class="grow">{t('menu.duplicate')}</span><span class="note">{t('menu.duplicateNote')}</span></button>
+    <button type="button" class="mi danger" onclick={() => del(r)}><span class="grow">{t('menu.delete')}</span><span class="note">{t('menu.deleteNote')}</span></button>
+    <button type="button" class="btn-2" onclick={() => (menuFor = null)}>{t('menu.cancel')}</button>
+  {/if}
+</Sheet>
+
+<Sheet open={renaming !== null} onclose={() => (renaming = null)} label={t('rename.title')}>
+  <form onsubmit={saveRename} class="rename">
+    <h2 class="sheet-title">{t('rename.title')}</h2>
+    <label for="rename-input" class="small strong">{t('rename.label')}</label>
+    <!-- svelte-ignore a11y_autofocus -->
+    <input id="rename-input" bind:value={renameValue} maxlength="200" autofocus required />
+    <div class="row">
+      <button type="button" class="btn-2 grow" onclick={() => (renaming = null)}>{t('menu.cancel')}</button>
+      <button type="submit" class="btn grow">{t('rename.save')}</button>
+    </div>
+  </form>
+</Sheet>
+
+<style>
+  .screen { min-height: 100dvh; display: flex; flex-direction: column; }
+  .bar {
+    position: sticky; top: 0; z-index: 1;
+    height: 56px; display: flex; align-items: center; gap: 8px; padding: 0 16px;
+    background: var(--brand); color: var(--on-brand);
+  }
+  h1 { margin: 0; font-size: 19px; flex: 1; }
+  .badge {
+    display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px;
+    border-radius: 14px; background: rgba(255, 255, 255, 0.14); font-size: 13px;
+  }
+  .badge.pending { opacity: 0.85; }
+  main { flex: 1; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 14px; }
+  .hint {
+    display: flex; gap: 6px; align-items: flex-start; padding: 8px 4px 8px 12px; border-radius: var(--radius);
+    background: var(--info-bg); border: 1px solid var(--info-line); font-size: 14px; line-height: 1.4;
+  }
+  .hint span { flex: 1; padding-top: 4px; }
+  .problem {
+    margin: 0; padding: 12px; border-radius: var(--radius); border: 2px solid var(--danger);
+    background: var(--surface); font-size: 15px; line-height: 1.45;
+  }
+  h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--muted); }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .empty {
+    display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px;
+    padding: 28px 12px; border-radius: 16px; background: var(--surface); border: 1px dashed var(--line-strong);
+  }
+  .empty h2 { font-size: 18px; color: var(--ink); }
+  .empty p { margin: 0; font-size: 15px; color: var(--muted); }
+  .bin-row {
+    display: flex; align-items: center; gap: 12px; min-height: var(--tap); padding: 0 8px;
+    border-radius: var(--radius); color: var(--ink-2); text-decoration: none; font-size: 15px;
+  }
+  .count { color: var(--muted); font-size: 14px; }
+  .grow { flex: 1; }
+  .actions {
+    position: sticky; bottom: 0; padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
+    background: var(--page); border-top: 1px solid var(--line);
+  }
+  .actions .btn { cursor: pointer; }
+  .actions .btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .disabled { opacity: 0.6; pointer-events: none; }
+  .sheet-title { margin: 0; font-size: 18px; color: var(--ink); }
+  .file { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+  .progress { height: 10px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
+  .progress div { height: 10px; background: var(--brand); border-radius: 5px; }
+  .small { margin: 0; font-size: 13px; color: var(--muted); }
+  .strong { font-weight: 600; color: var(--ink-2); }
+  .mi {
+    display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 0 4px;
+    border: 0; background: transparent; font-size: 16px; color: var(--ink); text-align: left; text-decoration: none;
+  }
+  .mi .note { font-size: 13px; color: var(--muted); }
+  .mi.danger { color: var(--danger-ink); }
+  .rename { display: flex; flex-direction: column; gap: 10px; }
+  .rename input {
+    height: 48px; border: 2px solid var(--brand); border-radius: 10px; padding: 0 12px;
+    font-size: 16px; color: var(--ink); background: var(--surface);
+  }
+  .row { display: flex; gap: 8px; }
+  .row .btn { min-height: var(--tap); }
+</style>

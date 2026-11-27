@@ -1,6 +1,5 @@
 /** Project file shape from SRS section 5 (entity table). Marks are stored in image pixels;
- *  world coordinates are derived and never stored (DM-01). Migration of older versions and
- *  preservation of unknown fields (DM-03) are not implemented yet. */
+ *  world coordinates are derived and never stored (DM-01). */
 
 export const SCHEMA_VERSION = 1;
 
@@ -21,15 +20,28 @@ export interface Project {
   tracks: Track[];
   graphs: Graph[];
   fits: Fit[];
+  /** Fields this version does not know about are kept, so newer files survive a round trip (DM-03). */
+  [unknownField: string]: unknown;
 }
 
 export interface Media {
   kind: 'video' | 'images';
+  /** Path inside the project bundle, for example "media/ball-toss.mp4" (DM-04). */
   file: string;
+  /** Original file name, size, type and duration: an analysis-only export records these so
+   *  import can ask for the matching video (DM-04). */
+  name: string;
+  bytes: number;
+  mimeType: string;
+  durationS: number;
+  /** SHA-256 of the file's bytes, as lowercase hex. Media is stored once on the device under this
+   *  name and shared by every project that uses it. */
+  sha256: string;
   width: number;
   height: number;
   rotation: 0 | 90 | 180 | 270;
-  /** Frame presentation timestamps in integer microseconds, as decoded (DM-02: never rewritten). */
+  /** Frame presentation timestamps in integer microseconds, as decoded (DM-02: never rewritten).
+   *  Empty until the video layer (build step 2) has read the frame times. */
   ptsUs: number[];
 }
 
@@ -82,4 +94,90 @@ export interface Fit {
   parameters?: number[];
   uncertainties?: number[];
   rSquared?: number;
+}
+
+export type MediaInfo = Omit<Media, 'kind' | 'file' | 'rotation' | 'ptsUs'> & Partial<Pick<Media, 'rotation' | 'ptsUs'>>;
+
+/** File name without its extension, as the default project name. */
+export function nameFromFile(fileName: string): string {
+  const base = fileName.replace(/^.*[\\/]/, '');
+  const dot = base.lastIndexOf('.');
+  const stem = (dot > 0 ? base.slice(0, dot) : base).trim();
+  return stem || 'Untitled project';
+}
+
+/** A new, empty project for a video that has just been stored. */
+export function newProject(id: string, media: MediaInfo, nowIso: string): Project {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    id,
+    name: nameFromFile(media.name),
+    created: nowIso,
+    modified: nowIso,
+    media: {
+      kind: 'video',
+      file: `media/${media.name.replace(/^.*[\\/]/, '')}`,
+      rotation: 0,
+      ptsUs: [],
+      ...media,
+    },
+    clip: { start: 0, end: 0, step: 1, fps: null, t0Step: 0 },
+    axes: { origin: [media.width / 2, media.height / 2], angleDeg: 0, grid: false },
+    tracks: [],
+    graphs: [],
+    fits: [],
+  };
+}
+
+export class ProjectFormatError extends Error {}
+
+/** Bring a stored or imported project up to the current schema (DM-03). Unknown fields are kept.
+ *  Throws ProjectFormatError, with a plain-English message, if the data is not a usable project. */
+export function migrateProject(raw: unknown): Project {
+  if (!isObject(raw)) throw new ProjectFormatError('This is not a Kinemat project.');
+  const version = raw.schemaVersion;
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
+    throw new ProjectFormatError('This project has no valid version number.');
+  }
+  if (version > SCHEMA_VERSION) {
+    throw new ProjectFormatError('This project was made with a newer Kinemat. Update Kinemat to open it.');
+  }
+  // Version 1 is current: nothing to migrate yet. Later versions add steps here, oldest first.
+  const project = { ...raw } as Project;
+  validateProject(project);
+  return project;
+}
+
+/** Structural checks on a project (NFR-SEC-03). Throws ProjectFormatError on the first problem. */
+export function validateProject(p: Project): void {
+  const fail = (what: string): never => {
+    throw new ProjectFormatError(`This project file is damaged (${what}).`);
+  };
+  if (typeof p.id !== 'string' || p.id.length === 0 || p.id.length > 64) fail('id');
+  if (typeof p.name !== 'string' || p.name.length > 200) fail('name');
+  if (!isIsoDate(p.created) || !isIsoDate(p.modified)) fail('dates');
+  if (!isObject(p.media)) fail('media');
+  const m = p.media;
+  if (m.kind !== 'video' && m.kind !== 'images') fail('media kind');
+  if (typeof m.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(m.sha256)) fail('media hash');
+  if (!isFiniteNonNegative(m.width) || !isFiniteNonNegative(m.height) || !isFiniteNonNegative(m.bytes)) fail('media size');
+  if (!Array.isArray(m.ptsUs) || !m.ptsUs.every((v) => Number.isInteger(v))) fail('frame times');
+  if (!isObject(p.clip) || !isObject(p.axes)) fail('clip or axes');
+  if (!Array.isArray(p.tracks) || !Array.isArray(p.graphs) || !Array.isArray(p.fits)) fail('lists');
+  for (const tr of p.tracks) {
+    if (!isObject(tr) || typeof tr.id !== 'string' || !isObject(tr.marks)) fail('track');
+    for (const [frame, pt] of Object.entries(tr.marks)) {
+      if (!/^\d+$/.test(frame) || !Array.isArray(pt) || pt.length !== 2 || !pt.every(Number.isFinite)) fail('mark');
+    }
+  }
+}
+
+function isObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+function isIsoDate(v: unknown): boolean {
+  return typeof v === 'string' && !Number.isNaN(Date.parse(v));
+}
+function isFiniteNonNegative(v: unknown): boolean {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0;
 }

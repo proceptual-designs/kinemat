@@ -1,56 +1,61 @@
 <script lang="ts">
-  // The six visible steps from the SRS (section 7). Placeholder shell only.
-  const steps = ['Clip', 'Scale', 'Axes', 'Track', 'Analyse', 'Export'] as const;
-  let current = $state(0);
+  import Sheet from './components/Sheet.svelte';
+  import Toast, { type ToastMessage } from './components/Toast.svelte';
+  import { Library } from './lib/app/library.svelte';
+  import { formatBytes, t } from './lib/i18n';
+  import { parseRoute } from './lib/ui/route';
+  import Bin from './screens/Bin.svelte';
+  import Home from './screens/Home.svelte';
+  import Workspace from './screens/Workspace.svelte';
+
+  const library = new Library();
+  void library.init();
+
+  let route = $state(parseRoute(location.hash));
+  $effect(() => {
+    const onHash = () => (route = parseRoute(location.hash));
+    addEventListener('hashchange', onHash);
+    return () => removeEventListener('hashchange', onHash);
+  });
+
+  let message = $state<ToastMessage | null>(null);
+  let nextId = 0;
+  function toast(text: string, undo?: () => void | Promise<void>) {
+    message = { id: ++nextId, text, undo };
+  }
 </script>
 
-<div class="app">
-  <header>
-    <h1>Kinemat</h1>
-  </header>
-
-  <nav aria-label="Steps">
-    {#each steps as step, i}
-      <button
-        type="button"
-        class:active={i === current}
-        aria-current={i === current ? 'step' : undefined}
-        onclick={() => (current = i)}
-      >
-        {i + 1}. {step}
-      </button>
-    {/each}
-  </nav>
-
-  <main>
-    <section class="video" aria-label="Video">
-      <p>Open a video to begin.</p>
-    </section>
-    <section class="panel" aria-label={steps[current]}>
-      <h2>{steps[current]}</h2>
-      <p>Step content goes here.</p>
-    </section>
+{#if library.status === 'error'}
+  <main class="fatal" role="alert">
+    <h1>{t('app.name')}</h1>
+    <p>{library.errorText}</p>
   </main>
-</div>
+{:else if route.name === 'bin'}
+  <Bin {library} {toast} />
+{:else if route.name === 'project'}
+  <Workspace {library} id={route.id} />
+{:else}
+  <Home {library} {toast} />
+{/if}
+
+<Toast {message} ondismiss={() => (message = null)} />
+
+<Sheet open={library.storageFull !== null} onclose={() => (library.storageFull = null)} label={t('storage.full.title')} variant="dialog" role="alertdialog">
+  <h2 class="title">{t('storage.full.title')}</h2>
+  <p class="body">{t('storage.full.body', { name: library.storageFull?.name ?? '' })}</p>
+  {#if library.binned.length > 0}
+    <a class="btn-2" href="#/bin" onclick={() => (library.storageFull = null)}>
+      <span class="grow">{t('storage.full.emptyBin')}</span><span class="note">{formatBytes(library.binBytes)}</span>
+    </a>
+  {/if}
+  <button type="button" class="btn-2 plain" onclick={() => (library.storageFull = null)}>{t('storage.full.notNow')}</button>
+</Sheet>
 
 <style>
-  .app { display: grid; grid-template-rows: auto auto 1fr; min-height: 100dvh; }
-  header { padding: 0.5rem 1rem; background: var(--brand); color: #fff; }
-  h1 { margin: 0; font-size: 1.1rem; }
-  nav { display: flex; gap: 0.5rem; overflow-x: auto; padding: 0.5rem 1rem; background: var(--surface); border-bottom: 1px solid var(--line); }
-  nav button { border: 1px solid var(--line); border-radius: 999px; padding: 0 1rem; background: var(--surface); white-space: nowrap; }
-  nav button.active { background: var(--brand); color: #fff; border-color: var(--brand); }
-  main { display: grid; grid-template-rows: minmax(40vh, 1fr) auto; }
-  .video { display: grid; place-items: center; background: #0e1a22; color: #cfd8de; }
-  .panel { padding: 1rem; background: var(--surface); border-top: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; }
-
-  /* Medium: tablets and small Chromebooks */
-  @media (min-width: 600px) {
-    main { grid-template-rows: none; grid-template-columns: 3fr 2fr; }
-    .panel { border-top: 0; border-left: 1px solid var(--line); border-radius: 0; }
-  }
-  /* Expanded: laptops */
-  @media (min-width: 1024px) {
-    main { grid-template-columns: 3fr 2fr; }
-  }
+  .fatal { padding: 24px; max-width: 480px; margin: 0 auto; }
+  .title { margin: 0; font-size: 18px; }
+  .body { margin: 0; font-size: 15px; line-height: 1.45; }
+  .grow { flex: 1; text-align: left; }
+  .note { font-weight: 400; color: var(--muted); }
+  .plain { border: 0; color: var(--ink-2); }
 </style>

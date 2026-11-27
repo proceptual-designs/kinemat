@@ -108,28 +108,36 @@ Planned homes for new code: `src/lib/storage/` (IndexedDB, OPFS), `src/lib/video
 Workers live next to their module as `*.worker.ts` and are loaded with
 `new Worker(new URL('./x.worker.ts', import.meta.url), { type: 'module' })`.
 
-## 6. Current state (reviewed 2026-11-27)
+## 6. Current state (updated 2026-11-28)
 
-**Scaffold only.** On 2026-11-27 `check` (0 errors), `test` (9 passed), `build` (45 kB JS, 17.8 kB gzip; 53 KiB
-precache) and `test:e2e` (5 of 5 passed) were all green. Build step 1 has not started. Since then the gap
-handling in the estimators was fixed, a pendulum test was added and `schema.ts` was aligned with the SRS.
+**Build step 1 (storage and project list) is done.** On 2026-11-28 `check` (0 errors), `test` (38 passed),
+`build` (35 kB JS gzip) and `test:e2e` (7 passed, 3 skipped by design) were green.
 
 | Area | State |
 |---|---|
 | Velocity and acceleration estimators | Done, tested (quadratic, uneven times, gaps, pendulum) |
 | Polynomial least squares | Coefficients, R squared and residuals done and tested. **No parameter uncertainties yet** (FR-ANL-05, needed in step 6) |
-| App shell | Six step chips, placeholder panels. No Home screen, no routing |
-| PWA | Manifest, icons and precache configured. No update banner yet (FR-SET-05), no offline-ready indicator (FR-SET-04) |
-| Project schema | Types match the SRS section 5 entity table. No migration, unknown-field preservation (DM-03), validation or storage |
-| Video layer | Interface only |
-| i18n | **None.** Strings are hard-coded in `App.svelte` |
-| Git | `main` tracks `origin` (github.com/proceptual-designs/kinemat, private). First commit 2026-11-27 |
+| Project schema | Matches the SRS section 5 entity table plus media identity (name, bytes, type, duration, sha256). `migrateProject` keeps unknown fields (DM-03) and validates (NFR-SEC-03); tested |
+| Storage | IndexedDB project store (`src/lib/storage/projectStore.ts`), OPFS media store by SHA-256 (`mediaStore.ts`, streaming hash in `sha256.ts`), bin and shared-media rules (`rules.ts`), autosave debouncer (`autosave.ts`), persistence and quota (`persist.ts`). Pure parts unit tested; IndexedDB and OPFS covered by `e2e/library.spec.ts` in Chromium |
+| Screens | Home (project list, menu: open, rename, duplicate, delete with Undo; storage meter; iOS hint; offline badge), Recently deleted (restore, delete now, empty with confirm), storage-full dialog, placeholder workspace. Hash router (`src/lib/ui/route.ts`) |
+| New project | Choosing a video on Home probes it with an HTMLVideoElement (`src/lib/video/probe.ts`: size, duration, thumbnail), stores it and opens the project. The S2 New project screen (samples, open a file) is not built yet |
+| i18n | Typed en-AU string table (`src/lib/i18n/`); all new UI text goes through `t()` |
+| Themes | Colour tokens for light, dark and high contrast in `src/app.css`; no theme switch UI yet (Settings is not built) |
+| PWA | Ready-offline badge and update detection (`src/lib/app/pwa.svelte.ts`); no update banner or first-load progress screen yet |
+| Video layer | Interface only (step 2) |
+| Git | `main` tracks `origin` (github.com/proceptual-designs/kinemat, private) |
+
+**Not verified:** real iPhone, iPad and Chromebook behaviour; Safari's OPFS writable streams (Playwright's
+WebKit on Windows cannot open OPFS at all, so the app shows its "cannot store videos" message there); quota
+errors on a genuinely full device; persistent-storage prompts.
 
 ### Known gaps to fix in the step that touches them
 
-- **i18n (FR-SET-01, Must, P1).** All UI text must come from translation files, English (Australia) first. Add a
-  minimal typed string table in `src/lib/i18n/` in step 1 and route every new string through it. Do not add an i18n
-  library without asking.
+- **Step 1 leftovers:** the S2 New project screen (sample projects, Open a project file), the first-load progress
+  screen, Settings, and the theme switch. Samples need sample projects (step 7); opening files needs import (step 7).
+- **Thumbnails** come from about 0.1 s into the video, not yet from the clip's start frame (needs the clip, step 3).
+- **Safari OPFS writes:** `mediaStore.put` needs `createWritable`. If an older Safari lacks it, add a worker that
+  writes with `createSyncAccessHandle`.
 - **Fit conditioning.** `polyfit` centres x but does not scale it, and it solves the normal equations. That is fine
   for degree 4 or less on t in seconds. If a test shows poor conditioning, scale too or switch to QR.
 - **CSP.** `style-src 'unsafe-inline'` may be removable, because Svelte emits component CSS to a file. Check this

@@ -3,8 +3,8 @@
 Free, open-source video motion analysis for the classroom. Web and mobile first, works offline
 on phones, tablets and Chromebooks. Pronounced "kin-e-mate".
 
-Status: scaffold. The app shell, the kinematics estimators and polynomial fitting exist with tests;
-video decoding, calibration, tracking and storage are not built yet.
+Status: build step 1 done (storage and project list). Video decoding, calibration, tracking and analysis
+are not built yet.
 
 ## Develop
 
@@ -21,8 +21,13 @@ npm run test:e2e   # needs: npx playwright install, then npm run build first
 
 ```
 src/lib/analysis   velocity, acceleration and polynomial fitting (tested)
-src/lib/project    project file types (schema version 1)
-src/lib/video      video-layer contract (not implemented)
+src/lib/project    project file types, migration and validation (schema version 1)
+src/lib/storage    IndexedDB projects, OPFS media by SHA-256, bin rules, autosave
+src/lib/i18n       UI strings (en-AU)
+src/lib/app        app state (project library, service worker status)
+src/lib/video      video probe now; WebCodecs video layer next
+src/screens        Home, Recently deleted, workspace
+src/components     shared UI (sheet, toast, project card, storage meter)
 public/_headers    Cloudflare Pages security headers and cache rules
 e2e/               Playwright smoke test
 docs/              decisions summary
