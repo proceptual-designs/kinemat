@@ -13,6 +13,7 @@ Owner: Simon Tyler (maths teacher). Australian English in UI text, docs and comm
 1. **`docs/SRS.md`**: the requirements. IDs such as FR-TRK-03, NFR-OFF-01, UX-01, DM-04 and AT-05 refer to it.
    The live copy is the claude.ai artifact `XWs32rm8S1yyZJmEy7oBic`. If the two differ, ask Simon to re-export it.
 2. **`docs/DECISIONS.md`**: the agreed stack and every later technical decision. Do not change the stack without asking.
+   UI work follows the phone-first mockups linked there; where a mockup and the SRS differ, the SRS wins.
 3. **This file**: how to work in the repo.
 
 If this file and the SRS disagree, the SRS wins. Tell Simon about the conflict instead of silently picking one.
@@ -154,8 +155,8 @@ P1 first. Do **one step per session** and commit after each. Plan first: list th
    least 50 steps (FR-PRJ-03, AT-06), track list, overlays (FR-TRK-01..07).
 6. **Analyse.** Table, graphs linked to the video (UX-04), range selection (UX-05), polynomial fits with parameter
    uncertainties from the scaled covariance matrix, R squared and a residual plot (FR-ANL-*). AT-03 test.
-7. **Export.** CSV and clipboard, graph image, frame image, project bundle and analysis-only export (FR-EXP-*,
-   FR-PRJ-04, -05, DM-04), import on another device (AT-05), three offline sample projects (FR-PRJ-06).
+7. **Export.** CSV and clipboard, graph image, frame image, project bundle and analysis-only export, both as
+   `.kinemat` files (FR-EXP-*, FR-PRJ-04, -05, DM-04), import on another device (AT-05), three offline sample projects (FR-PRJ-06).
 8. **Hardening.** Airplane-mode test (AT-01), WCAG 2.2 AA pass (AT-09), NFR-PERF checks on a low-end Chromebook and
    an iPhone (AT-12), Safari B-frame order (AT-13).
 
