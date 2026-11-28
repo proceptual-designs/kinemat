@@ -3,8 +3,11 @@
 Browser emulation cannot reproduce codecs, storage, touch or sharing. These checks need real hardware.
 Reference devices (SRS section 9): a low-end school Chromebook, an iPhone, an iPad and an Android phone.
 
-Open the deployed app (or `npm run build` then `npm run preview -- --host` on the same Wi-Fi) and add
-`?diag=1` to the address to show the performance readout in the bottom-left corner.
+Use the app over HTTPS: the Cloudflare Pages deployment (build `npm run build`, output `dist`). Offline use,
+video storage (OPFS) and exact frame decoding (WebCodecs) all need a secure context, so opening
+`npm run preview -- --host` from a phone by the computer's network address (http://192.168...) will not work;
+only `localhost` on the computer itself counts as secure. Add `?diag=1` to the address to show the performance
+readout in the bottom-left corner.
 
 Use a real class video for most checks: a phone video of a thrown ball, 5 to 20 seconds, filmed at the
 phone's normal settings. Also try one 1080p 60-second clip (NFR-PERF-03) and, on iPhone, a slow-motion clip.
