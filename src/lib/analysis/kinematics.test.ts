@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acceleration, velocity } from './kinematics';
+import { acceleration, localQuadratic5, velocity } from './kinematics';
 
 const g = 9.81;
 const t = Array.from({ length: 11 }, (_, i) => i * 0.1);
@@ -59,5 +59,36 @@ describe('central-difference estimators', () => {
 
   it('rejects mismatched lengths', () => {
     expect(() => velocity([0, 1], [0])).toThrow();
+  });
+});
+
+describe('5-point local quadratic (FR-ANL-03)', () => {
+  it('recovers v and a exactly for a quadratic, even with uneven times', () => {
+    const tu = [0, 0.03, 0.07, 0.1, 0.14, 0.2, 0.23, 0.27];
+    const yu = tu.map((ti) => 2 + 3 * ti - 0.5 * g * ti * ti);
+    const { v, a } = localQuadratic5(tu, yu);
+    for (let i = 2; i < tu.length - 2; i++) {
+      expect(v[i]).toBeCloseTo(3 - g * tu[i]!, 9);
+      expect(a[i]).toBeCloseTo(-g, 9);
+    }
+    expect(v[1]).toBeNaN();
+    expect(a[tu.length - 1]).toBeNaN();
+  });
+
+  it('smooths noise better than the 3-point difference', () => {
+    const tn = Array.from({ length: 40 }, (_, i) => i / 30);
+    const yn = tn.map((ti, i) => 0.5 * ti + 0.002 * Math.sin(i * 2.1)); // 2 mm marking jitter
+    const spread = (arr: number[]) => {
+      const f = arr.filter((v) => !Number.isNaN(v));
+      return Math.max(...f.map((v) => Math.abs(v - 0.5)));
+    };
+    expect(spread(localQuadratic5(tn, yn).v)).toBeLessThan(0.7 * spread(velocity(tn, yn)));
+  });
+
+  it('never estimates across a gap', () => {
+    const tg = [0, 1, 2, 3, 4, 5, 6];
+    const xg = [0, 1, 2, NaN, 4, 5, 6];
+    const { v } = localQuadratic5(tg, xg);
+    expect(v.every(Number.isNaN)).toBe(true); // every 5-step window touches the gap
   });
 });

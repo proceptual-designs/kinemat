@@ -11,11 +11,12 @@
   import TrackOverlay from '../components/TrackOverlay.svelte';
   import VideoCanvas, { type LoupeRequest } from '../components/VideoCanvas.svelte';
   import { defaultCalibration, pixelsPerMetre } from '../lib/analysis/calibration';
+  import { COLUMN_IDS, trackTable, type ColumnId, type Estimator } from '../lib/analysis/columns';
   import type { Library } from '../lib/app/library.svelte';
   import { t } from '../lib/i18n';
   import { frameTime, normaliseClip } from '../lib/project/clip';
   import { History } from '../lib/project/history';
-  import type { Axes, Calibration, Point, Project, Track } from '../lib/project/schema';
+  import type { Axes, Calibration, Fit, Graph, Point, Project, Track } from '../lib/project/schema';
   import { fillGaps, gapFrames, getMark, lastStep, markedSteps, nearestStep, newTrack, removeMark, setMark, trackStyle } from '../lib/project/tracks';
   import { createAutosaver } from '../lib/storage/autosave';
   import { clearRescue, takeRescue, writeRescue } from '../lib/storage/rescue';
@@ -25,6 +26,7 @@
   import { uprightSize } from '../lib/video/codecs';
   import { openVideo } from '../lib/video/open';
   import type { FrameSource } from '../lib/video/types';
+  import AnalyseStep from '../steps/AnalyseStep.svelte';
   import AxesStep from '../steps/AxesStep.svelte';
   import ClipStep from '../steps/ClipStep.svelte';
   import ScaleStep from '../steps/ScaleStep.svelte';
@@ -66,6 +68,8 @@
   // Zoom and pan persist across steps (FR-CLP-06) for this visit.
   let view = $state<View>(NO_ZOOM);
   let hand = $state(false);
+  // Analyse: velocity and acceleration estimator (FR-ANL-03), a working setting for this visit.
+  let estimator = $state<Estimator>('central3');
   let started = false;
   let destroyed = false;
 
@@ -162,6 +166,7 @@
     if (!project) return;
     history.record(editable(), label, { key });
     mutate();
+    rebaseFitRange();
     historyTick++;
     editSeq++;
     changed();
@@ -176,6 +181,13 @@
     p.axes = e.axes;
     p.tracks = e.tracks;
     index = Math.max(0, Math.min(ptsUs.length - 1, index));
+    // Undo and redo can change the time base, scale or axes too: re-base the fit range.
+    lastEditMovedAxis = true;
+    try {
+      rebaseFitRange();
+    } finally {
+      lastEditMovedAxis = false;
+    }
     historyTick++;
     editSeq++;
     changed();
@@ -244,7 +256,7 @@
   const cal = $derived(project?.calibration ?? draft ?? defaultCalibration(up.width, up.height));
   /** A stick end was placed: from now on the stick is the calibration. */
   const placeStick = (c: Calibration) =>
-    edit(
+    editAxis(
       t('edit.stick'),
       () => {
         project!.calibration = c;
@@ -254,11 +266,20 @@
     );
   /** Length or unit changed: saved once the stick has been placed, otherwise kept as a draft. */
   const setLength = (c: Calibration) => {
-    if (project!.calibration) edit(t('edit.length'), () => (project!.calibration = c));
+    if (project!.calibration) editAxis(t('edit.length'), () => (project!.calibration = c));
     else draft = c;
   };
-  const setAxes = (a: Axes) => edit(t('edit.axes'), () => (project!.axes = a), 'axes');
-  const setClip = (c: Project['clip']) => edit(t('edit.clip'), () => (project!.clip = c), 'clip');
+  const setAxes = (a: Axes) => editAxis(t('edit.axes'), () => (project!.axes = a), 'axes');
+  const setClip = (c: Project['clip']) => editAxis(t('edit.clip'), () => (project!.clip = c), 'clip');
+  /** An edit that changes what graph values mean (time base, scale, axes). */
+  function editAxis(label: string, mutate: () => void, key?: string) {
+    lastEditMovedAxis = true;
+    try {
+      edit(label, mutate, key);
+    } finally {
+      lastEditMovedAxis = false;
+    }
+  }
 
   // Track step (FR-TRK-*).
   const clip = $derived(project?.clip ?? { start: 0, end: 0, step: 1, fps: null, t0Step: 0 });
@@ -326,9 +347,7 @@
     const f = index;
     if (id) edit(t('edit.moveMark', { n: f }), () => updateTrack(id, (tr) => setMark(tr, f, p)), `mark:${id}:${f}`);
   };
-  function deleteMark() {
-    const id = selTrack?.id;
-    const f = index;
+  function deleteMark(id = selTrack?.id, f = index) {
     if (!id) return;
     edit(t('edit.deleteMark', { n: f }), () => updateTrack(id, (tr) => removeMark(tr, f)));
     toast(t('toast.markDeleted', { n: f }), undoIfLatest());
@@ -356,6 +375,43 @@
     if (tr) edit(t('edit.overlay'), () => updateTrack(tr.id, (x) => ({ ...x, overlays: { ...x.overlays, [key]: on } })));
   }
 
+  // Analyse: the graph and fit are saved with the project but are not undo steps (FR-PRJ-03 covers
+  // marks, calibration, axes and clip).
+  function setGraph(g: Graph) {
+    project!.graphs = [g, ...project!.graphs.slice(1)];
+    changed();
+  }
+  function setFit(f: Fit) {
+    project!.fits = [f, ...project!.fits.filter((x) => x.graph !== 0)];
+    changed();
+  }
+  /** The fit range is in the graph's horizontal units. Clip, stick, axes and mark changes can
+   *  move what those values mean (t = 0, frame rate, pixels to metres), so after them the range is
+   *  reset to all the points rather than left covering different ones. */
+  function rebaseFitRange() {
+    const p = project;
+    const f = p?.fits.find((x) => x.graph === 0);
+    if (!p || !f) return;
+    const xc = (COLUMN_IDS as readonly string[]).includes(p.graphs[0]?.x ?? '') ? (p.graphs[0]!.x as ColumnId) : 't';
+    const tr = p.tracks.find((x) => x.id === selected) ?? p.tracks[0];
+    if (!tr) return;
+    const yc = (COLUMN_IDS as readonly string[]).includes(p.graphs[0]?.y ?? '') ? (p.graphs[0]!.y as ColumnId) : 'y';
+    const cols = trackTable(tr, p.clip, ptsUs, p.axes, p.calibration, estimator).cols;
+    // Only points that are plotted (x and y both known) count.
+    const vals = cols[xc].filter((v, i) => Number.isFinite(v) && Number.isFinite(cols[yc][i]!));
+    if (!vals.length) return;
+    const full: [number, number] = [Math.min(...vals), Math.max(...vals)];
+    // Marks only: keep the student's range unless it now covers nothing.
+    const inside = vals.some((v) => v >= f.range[0] && v <= f.range[1]);
+    if (!inside || lastEditMovedAxis) p.fits = [{ ...f, range: full }, ...p.fits.filter((x) => x.graph !== 0)];
+  }
+  let lastEditMovedAxis = false;
+
+  function openTrackAt(f: number) {
+    index = f;
+    step = 'track';
+  }
+
   const strip = $derived.by(() => {
     if (!tracking || !selTrack) return undefined;
     const marked = markedSteps(selTrack, clip);
@@ -374,7 +430,7 @@
   const comingIn: Record<StepId, number> = { clip: 3, scale: 4, axes: 4, track: 5, analyse: 6, export: 7 };
 </script>
 
-<div class="app">
+<div class="app" class:fixed={step === 'analyse'}>
   <header>
     <a class="icon-btn" href={routeHref({ name: 'home' })} aria-label={t('app.backToProjects')}>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
@@ -393,7 +449,26 @@
 
   <Stepper current={step} {done} onselect={(s) => (step = s)} />
 
-  {#if source && project}
+  {#if source && project && step === 'analyse'}
+    <AnalyseStep
+      {source}
+      tracks={project.tracks}
+      {clip}
+      {ptsUs}
+      axes={project.axes}
+      cal={project.calibration}
+      graph={project.graphs[0]}
+      fit={project.fits.find((f) => f.graph === 0)}
+      bind:index
+      bind:selected
+      bind:estimator
+      onsetgraph={setGraph}
+      onsetfit={setFit}
+      ongotrack={openTrackAt}
+      ongoscale={() => (step = 'scale')}
+      ondeletemark={(id, f) => deleteMark(id, f)}
+    />
+  {:else if source && project}
     <VideoCanvas
       bind:this={videoCanvas}
       {source}
@@ -460,7 +535,7 @@
           frame={index}
           bind:autoAdvance
           onadd={addTrack}
-          ondeletemark={deleteMark}
+          ondeletemark={() => deleteMark()}
           ongoto={(f) => (index = f)}
           onrename={rename}
           onoverlay={setOverlay}
@@ -480,6 +555,10 @@
 
 <style>
   .app { display: flex; flex-direction: column; min-height: 100dvh; max-width: 760px; margin: 0 auto; background: var(--page); }
+  /* Analyse: the Graph and Table panels scroll inside a workspace one window tall. If the window
+     is too short for the panel's minimum (landscape phone, large text), the workspace scrolls
+     instead, so the results can always be reached. */
+  .app.fixed { height: 100dvh; min-height: 0; overflow-y: auto; }
   header { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 4px; background: var(--brand); color: var(--on-brand); }
   .title { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-left: 2px; }
   h1 { margin: 0; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

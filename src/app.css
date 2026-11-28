@@ -26,6 +26,12 @@
   --stick: #56b4e9; /* calibration stick over the video (Okabe-Ito sky blue) */
   --axes: #cc79a7; /* axes over the video (Okabe-Ito reddish purple) */
   --axes-label: #f2c6dd; /* +x and +y labels on the dark video */
+  --fit: #0072b2; /* fitted curve and residuals (Okabe-Ito blue) */
+  --warn-bg: #fff4e5;
+  --warn-line: #f0c48a;
+  --warn-ink: #12202b;
+  --approx-bg: #fff3dc;
+  --approx-ink: #7a4500;
   --toast-bg: #12202b;
   --toast-ink: #ffffff;
   --toast-action: #9fd0f5;
@@ -36,6 +42,12 @@
 }
 
 :root[data-theme='dark'] {
+  --fit: #56b4e9;
+  --warn-bg: #3a2a12;
+  --warn-line: #7a5a22;
+  --warn-ink: #f5e6cc;
+  --approx-bg: #3a2a12;
+  --approx-ink: #ffd9a0;
   --ink: #e6edf2;
   --ink-2: #c3d0d9;
   --muted: #a3b3bf;
@@ -59,6 +71,10 @@
 }
 
 :root[data-theme='contrast'] {
+  --fit: #003f8a;
+  --warn-bg: #ffffff;
+  --warn-line: #000000;
+  --warn-ink: #000000;
   --ink: #000000;
   --ink-2: #000000;
   --muted: #1a1a1a;

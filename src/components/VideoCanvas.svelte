@@ -19,6 +19,7 @@
   import { t } from '../lib/i18n';
   import { NO_ZOOM, clampView, keepInView, panBy, zoomAbout, type View } from '../lib/ui/view';
   import { uprightSize } from '../lib/video/codecs';
+  import { drawUpright } from '../lib/video/draw';
   import { nominalFps } from '../lib/video/frameTable';
   import type { FrameSource } from '../lib/video/types';
   import Loupe from './Loupe.svelte';
@@ -87,25 +88,7 @@
   });
 
   function draw(c: HTMLCanvasElement, bitmap: ImageBitmap) {
-    if (c.width !== up.width || c.height !== up.height) {
-      c.width = up.width;
-      c.height = up.height;
-    }
-    const ctx = c.getContext('2d');
-    if (!ctx) return;
-    ctx.save();
-    if (source.rotation === 90) {
-      ctx.translate(up.width, 0);
-      ctx.rotate(Math.PI / 2);
-    } else if (source.rotation === 180) {
-      ctx.translate(up.width, up.height);
-      ctx.rotate(Math.PI);
-    } else if (source.rotation === 270) {
-      ctx.translate(0, up.height);
-      ctx.rotate(-Math.PI / 2);
-    }
-    ctx.drawImage(bitmap, 0, 0, source.width, source.height);
-    ctx.restore();
+    drawUpright(c, bitmap, source);
     drawn++;
   }
 

@@ -110,15 +110,15 @@ Workers live next to their module as `*.worker.ts` and are loaded with
 
 ## 6. Current state (updated 2026-11-28)
 
-**Build steps 1 (storage and project list), 2 (video layer), 3 (Clip), 4 (Scale and Axes) and 5 (Track) are
-done.** On 2026-11-28 `check` (0 errors), `test` (117 passed), `build` (main JS about 61 kB gzip; mp4box only in
-the video worker) and `test:e2e` (19 passed, the rest skipped by design) were green.
+**Build steps 1 (storage and project list), 2 (video layer), 3 (Clip), 4 (Scale and Axes), 5 (Track) and 6
+(Analyse) are done.** On 2026-11-28 `check` (0 errors), `test` (140 passed), `build` (main JS about 73 kB gzip;
+mp4box only in the video worker) and `test:e2e` (21 passed, the rest skipped by design) were green.
 
 | Area | State |
 |---|---|
 | Calibration and axes maths | `src/lib/analysis/calibration.ts`: pixels per metre, image to world and back, angles, snap, grid spacing; tested, including AT-04 |
 | Velocity and acceleration estimators | Done, tested (quadratic, uneven times, gaps, pendulum) |
-| Polynomial least squares | Coefficients, R squared and residuals done and tested. **No parameter uncertainties yet** (FR-ANL-05, needed in step 6) |
+| Polynomial least squares | Coefficients, parameter uncertainties (scaled covariance), R squared, residuals, residual runs test and ± formatting, tested (`src/lib/analysis/fit.ts`). Table columns and 5-point estimator in `columns.ts` and `kinematics.ts`; AT-03 tested |
 | Project schema | Matches the SRS section 5 entity table plus media identity (name, bytes, type, duration, sha256). `migrateProject` keeps unknown fields (DM-03) and validates (NFR-SEC-03); tested |
 | Storage | IndexedDB project store (`src/lib/storage/projectStore.ts`), OPFS media store by SHA-256 (`mediaStore.ts`, streaming hash in `sha256.ts`), bin and shared-media rules (`rules.ts`), autosave debouncer (`autosave.ts`), persistence and quota (`persist.ts`). Pure parts unit tested; IndexedDB and OPFS covered by `e2e/library.spec.ts` in Chromium |
 | Screens | Home (project list, menu: open, rename, duplicate, delete with Undo; storage meter; iOS hint; offline badge), Recently deleted (restore, delete now, empty with confirm), storage-full dialog, placeholder workspace. Hash router (`src/lib/ui/route.ts`) |
@@ -127,7 +127,7 @@ the video worker) and `test:e2e` (19 passed, the rest skipped by design) were gr
 | Themes | Colour tokens for light, dark and high contrast in `src/app.css`; no theme switch UI yet (Settings is not built) |
 | PWA | Ready-offline badge and update detection (`src/lib/app/pwa.svelte.ts`); no update banner or first-load progress screen yet |
 | Video layer | `src/lib/video/`: demux (`demux.ts`, mp4box, reads only ftyp and moov), frame table with B-frame reordering (`frameTable.ts`), byte-capped LRU cache (`frameCache.ts`), WebCodecs worker (`video.worker.ts`, `webcodecsSource.ts`), element fallback with approximate timing (`elementSource.ts`), chooser with plain-English errors (`open.ts`). Pure parts unit tested; `e2e/video.spec.ts` checks every frame of a burned-in-counter H.264 clip in Chromium (AT-02 style), the WebM fallback badge and a non-video file (AT-11) |
-| Workspace | Header with save status, six-step `Stepper`, `VideoCanvas` (upright frame, timing badge, arrow keys, Space plays), autosave via `createAutosaver` (flushes on pagehide and when hidden). **Clip step** (`src/steps/ClipStep.svelte`): playhead plus start and end handles, hold-to-repeat stepping, playback 0.1x to 1x, clip settings sheet (nudge, type or use the current frame for each end, step size, real frame rate, t = 0, speed). Time model in `src/lib/project/clip.ts`, tested. **Scale step** (`ScaleStep.svelte`, `ScaleOverlay.svelte`): draggable stick ends, length and unit (m, cm, mm), scale readout, plane-of-motion reminder. **Axes step** (`AxesStep.svelte`, `AxesOverlay.svelte`): draggable origin, round turn handle, typed or nudged angle, snap to 5 degrees, grid. Handles (`Handle.svelte`) drag and move by keyboard. **Track step** (`TrackStep.svelte`, `TrackOverlay.svelte`, `Loupe.svelte`): tap with loupe, click, or keyboard cursor to mark; auto-advance; drag or nudge a mark; up to 8 tracks with colour and shape; trail, velocity and acceleration overlays; mark strip; Delete mark, Go to gap, Fill gaps. Track logic in `src/lib/project/tracks.ts`, tested. **Undo and redo** (`src/lib/project/history.ts`, AT-06 tested) for clip, stick, axes and marks; header buttons and Z / Shift+Z. **Zoom and pan** (`src/lib/ui/view.ts`): pinch, wheel, keys, Hand toggle. **Rescue copy** on page hide (`src/lib/storage/rescue.ts`, AT-07). Analyse and Export panels are placeholders |
+| Workspace | Header with save status, six-step `Stepper`, `VideoCanvas` (upright frame, timing badge, arrow keys, Space plays), autosave via `createAutosaver` (flushes on pagehide and when hidden). **Clip step** (`src/steps/ClipStep.svelte`): playhead plus start and end handles, hold-to-repeat stepping, playback 0.1x to 1x, clip settings sheet (nudge, type or use the current frame for each end, step size, real frame rate, t = 0, speed). Time model in `src/lib/project/clip.ts`, tested. **Scale step** (`ScaleStep.svelte`, `ScaleOverlay.svelte`): draggable stick ends, length and unit (m, cm, mm), scale readout, plane-of-motion reminder. **Axes step** (`AxesStep.svelte`, `AxesOverlay.svelte`): draggable origin, round turn handle, typed or nudged angle, snap to 5 degrees, grid. Handles (`Handle.svelte`) drag and move by keyboard. **Track step** (`TrackStep.svelte`, `TrackOverlay.svelte`, `Loupe.svelte`): tap with loupe, click, or keyboard cursor to mark; auto-advance; drag or nudge a mark; up to 8 tracks with colour and shape; trail, velocity and acceleration overlays; mark strip; Delete mark, Go to gap, Fill gaps. Track logic in `src/lib/project/tracks.ts`, tested. **Undo and redo** (`src/lib/project/history.ts`, AT-06 tested) for clip, stick, axes and marks; header buttons and Z / Shift+Z. **Zoom and pan** (`src/lib/ui/view.ts`): pinch, wheel, keys, Hand toggle. **Rescue copy** on page hide (`src/lib/storage/rescue.ts`, AT-07). **Analyse step** (`AnalyseStep.svelte`, `Graph.svelte`, `FrameThumb.svelte`): any column against any other, tap to seek, drag or handles for the fit range, linear to quartic fits with uncertainties, R squared and residuals, selected-point card, table with columns and estimator. Export panel is a placeholder |
 | Git | `main` tracks `origin` (github.com/proceptual-designs/kinemat, private) |
 
 **Not verified:** real iPhone, iPad and Chromebook behaviour; Safari's OPFS writable streams (Playwright's
@@ -151,8 +151,8 @@ fallback path's frame accuracy on real devices.
 - **Thumbnails** come from about 0.1 s into the video, not yet from the clip's start frame (needs the clip, step 3).
 - **Safari OPFS writes:** `mediaStore.put` needs `createWritable`. If an older Safari lacks it, add a worker that
   writes with `createSyncAccessHandle`.
-- **Fit conditioning.** `polyfit` centres x but does not scale it, and it solves the normal equations. That is fine
-  for degree 4 or less on t in seconds. If a test shows poor conditioning, scale too or switch to QR.
+- **Step 6 leftovers:** graph pan and zoom (FR-ANL-04), the table rounding setting (FR-ANL-10, with Settings), saving
+  the estimator choice, and storing cached fit results in `project.fits` (export should compute them).
 - **CSP.** `style-src 'unsafe-inline'` may be removable, because Svelte emits component CSS to a file. Check this
   before release. Add `'wasm-unsafe-eval'` to `script-src` only if WASM ships.
 - **`npm audit`.** 4 moderate findings, all in build-time `workbox-build` (glob, minimatch). Nothing ships to users.
