@@ -75,6 +75,7 @@ KINEMAT_URL=https://main.kinemat.pages.dev npm run test:e2e   # the same tests a
 KINEMAT_PERF=1 npx playwright test -g AT-12 --workers=1        # emulated performance run (alone; timing-sensitive)
 npm run samples:make # regenerate the animated sample clips in public/sample-clips/ (after npm run build)
 npm run readme:gif   # regenerate docs/images/six-steps.gif (after npm run build; needs Python with Pillow)
+npm run icons:beta   # remake public/beta/ (the testing build's icons) from public/ (needs Python with Pillow)
 npm run wiki:publish # publish docs/wiki/ to the GitHub wiki (commit docs/wiki first)
 ```
 
@@ -111,6 +112,7 @@ src/lib/i18n/             en-AU string table and t()
 src/screens/, src/steps/, src/components/   Svelte UI
 public/sample-clips/      the shipped animated samples and their truth files (CC0 1.0)
 scripts/sample-clips/     the sample-clip generator (npm run samples:make)
+public/beta/              icons for testing builds, with a BETA band (npm run icons:beta; favicon.svg by hand)
 e2e/                      Playwright tests
 public/_headers           Cloudflare Pages CSP and cache headers
 docs/SRS.md               requirements (source of truth)
@@ -240,8 +242,10 @@ and choose between `fake-indexeddb` (a dev dependency; ask first) and a Playwrig
 - No claude.ai links (session links, private artifacts) in commits, PR descriptions or repository files: they are
   private and look like leaks in a public repository. Keep the `Co-Authored-By` trailer.
 - **Deploying.** Every push to `main` is a preview at `main.kinemat.pages.dev` (and a hash address). Production
-  (`kinemat.pages.dev`) is the `release` branch: deploy only when Simon asks, with `git push origin main:release`
-  (fast-forward only; never force). Roll back in the Cloudflare dashboard or by moving `release` back.
+  (`kinemat.pages.dev`) is the `release` branch: deploy only when Simon asks. Bump `version` in `package.json`
+  (semver) on `main` first, then `git push origin main:release` (fast-forward only; never force) and tag
+  `v<version>`. Roll back in the Cloudflare dashboard or by moving `release` back. Builds from any other branch, and
+  local builds, are testing builds: BETA icons and a note in About (`KINEMAT_CHANNEL=release` builds one without).
 - **Every commit Claude makes is reviewed first.** A PreToolUse hook (`.claude/settings.json`,
   `.claude/hooks/require-review.mjs`) blocks `git commit` until a review is recorded for the exact pending changes:
   run `/code-review` on the diff (use `git add -N` on new files so the reviewer sees them), fix real findings (or say

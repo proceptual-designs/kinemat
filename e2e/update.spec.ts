@@ -104,7 +104,7 @@ test.describe('Check for updates on Home', () => {
   test('shows the version, and says when Kinemat is up to date', async ({ page }) => {
     const errors = noErrors(page);
     await installed(page);
-    await expect(page.getByText(/^Version \d{4}-\d{2}-\d{2} · \w+/)).toBeVisible();
+    await expect(page.getByText(/^Version \d+\.\d+\.\d+ · \d{4}-\d{2}-\d{2} · \w+/)).toBeVisible();
     await check(page);
     await expect(status(page)).toHaveText('Kinemat is up to date.');
     expect(errors).toEqual([]);
@@ -187,7 +187,7 @@ test.describe('Check for updates on Home', () => {
 test.describe('Kinemat menu and About', () => {
   test('the menu opens About, links to help, and has Check for updates; Home shows the version', async ({ page }) => {
     await installed(page);
-    await expect(page.getByText(/^Version \d{4}-\d{2}-\d{2} · \w+/)).toBeVisible();
+    await expect(page.getByText(/^Version \d+\.\d+\.\d+ · \d{4}-\d{2}-\d{2} · \w+/)).toBeVisible();
     await page.getByRole('button', { name: 'Kinemat menu' }).click();
     const m = page.getByRole('dialog', { name: 'Kinemat menu' });
     await expect(m.getByRole('link', { name: 'Help and guides' })).toHaveAttribute('href', /github\.com\/proceptual-designs\/kinemat\/wiki/);
@@ -212,6 +212,25 @@ test.describe('Kinemat menu and About', () => {
     const wiki = readFileSync('docs/wiki/Open-source-software.md', 'utf8');
     const rows = [...wiki.matchAll(/^\| ([\w@/.-]+) \| (\d[^ |]*) \|/gm)].map((m) => `${m[1]} ${m[2]}`);
     expect(rows).toEqual(shipped.map((l) => `${l.name} ${l.version}`));
+  });
+
+  test('a testing build says BETA in every icon and in About; a release build in none', async ({ page }) => {
+    await installed(page);
+    // A local build is a testing build unless it was made with KINEMAT_CHANNEL=release (see vite.config.ts).
+    const beta = process.env.KINEMAT_CHANNEL !== 'release';
+    const prefix = beta ? '/beta/' : '/';
+    await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', `${prefix}favicon.svg`);
+    await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', `${prefix}apple-touch-icon.png`);
+    const manifest = (await page.evaluate(async () => {
+      const href = document.querySelector('link[rel="manifest"]')!.getAttribute('href')!;
+      return (await fetch(href)).json();
+    })) as { icons: { src: string }[] };
+    for (const i of manifest.icons) expect(`/${i.src}`.startsWith(prefix) && (beta || !i.src.includes('beta/'))).toBe(true);
+    for (const i of manifest.icons) expect((await page.request.get(`${server.url}/${i.src}`)).status()).toBe(200);
+    await expect(page.locator('header svg[data-beta]')).toHaveCount(beta ? 1 : 0);
+    await page.goto(server.url + '/#/about');
+    await expect(page.getByRole('heading', { name: 'Testing version' })).toHaveCount(beta ? 1 : 0);
+    if (beta) await expect(page.getByRole('link', { name: 'Kinemat (released version)' })).toHaveAttribute('href', 'https://kinemat.pages.dev/');
   });
 
   test('Install appears where the browser offers it, and opens its dialog', async ({ page }) => {

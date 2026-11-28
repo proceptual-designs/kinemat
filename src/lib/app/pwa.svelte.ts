@@ -28,8 +28,10 @@ let installing = false;
 let reloadOnHome = false;
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('kinemat-tabs') : null;
 
-/** The version running: build date and commit (set at build time in vite.config.ts). */
+/** The version running: release number, build date and commit (set at build time in vite.config.ts). */
 export const APP_VERSION = __APP_VERSION__;
+/** A testing build: its icons say BETA and About explains (Simon, 2026-11-29). */
+export const APP_BETA = __APP_BETA__;
 
 /** Home's "Check for updates": ask now, whatever the automatic schedule. Never throws; one at a time. */
 export async function checkNow(): Promise<void> {

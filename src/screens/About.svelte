@@ -1,8 +1,8 @@
 <script lang="ts">
   /** About Kinemat: who made it, the licence, privacy, disclaimers and third-party notices. */
   import AppIcon from '../components/AppIcon.svelte';
-  import { APP_VERSION } from '../lib/app/pwa.svelte';
-  import { HELP_URL, SOURCE_URL, TRACKER_URL } from '../lib/app/links';
+  import { APP_BETA, APP_VERSION } from '../lib/app/pwa.svelte';
+  import { HELP_URL, RELEASE_URL, SOURCE_URL, TRACKER_URL } from '../lib/app/links';
   import { t } from '../lib/i18n';
   import { routeHref } from '../lib/ui/route';
 
@@ -34,6 +34,12 @@
         <p class="muted">{t('update.version', { v: APP_VERSION })}</p>
       </div>
     </div>
+    {#if APP_BETA}
+      <section class="beta" aria-labelledby="h-beta">
+        <h2 id="h-beta">{t('about.betaTitle')}</h2>
+        <p>{t('about.beta')} <a href={RELEASE_URL} target="_blank" rel="noopener noreferrer">{t('about.betaLink')}</a></p>
+      </section>
+    {/if}
     <p>{t('about.what')}</p>
     <p>{t('about.made')}</p>
     <p>{t('about.inspired')} <a href={TRACKER_URL} target="_blank" rel="noopener noreferrer">{t('about.trackerLink')}</a></p>
@@ -86,6 +92,7 @@
   section { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
   h2 { margin: 0; font-size: 16px; }
   main a { color: var(--brand); }
+  .beta { padding: 12px; border: 1px solid var(--warn-line); border-radius: 12px; background: var(--warn-bg); color: var(--warn-ink); }
   .libs { margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 2px; }
   .lib { font-weight: 600; }
 </style>
