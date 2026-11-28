@@ -12,17 +12,17 @@ export interface Sample {
   id: SampleId;
   /** i18n key of its title (also the copy's project name). */
   title: 'sample.projectile' | 'sample.constantVelocity' | 'sample.freeFall' | 'sample.pendulum' | 'sample.collision';
-  /** Icon: a small SVG path drawn at 24 x 24. */
+  /** Icon: a small SVG path drawn at 24 x 24 (stroked, not filled). Circles are written as two arcs. */
   icon: string;
   tint: 'orange' | 'blue' | 'green' | 'purple';
 }
 
 export const SAMPLES: readonly Sample[] = [
   { id: 'projectile', title: 'sample.projectile', icon: 'M3 20 Q12 -4 21 20', tint: 'orange' },
-  { id: 'constant-velocity', title: 'sample.constantVelocity', icon: 'M3 15h18M7 15v-4h8l2 4M8 18.5a1.5 1.5 0 1 0 0-.01M15 18.5a1.5 1.5 0 1 0 0-.01', tint: 'blue' },
-  { id: 'free-fall', title: 'sample.freeFall', icon: 'M12 3v12M8 11l4 4 4-4M12 20.5a1.5 1.5 0 1 0 0-.01', tint: 'purple' },
-  { id: 'pendulum', title: 'sample.pendulum', icon: 'M5 3h14M12 3l-4 13M8 18.5a2.5 2.5 0 1 0 0-.01', tint: 'green' },
-  { id: 'collision', title: 'sample.collision', icon: 'M2 16h20M3 16v-4h6v4M13 16v-5h8v5M10 9l2 2-2 2', tint: 'blue' },
+  { id: 'constant-velocity', title: 'sample.constantVelocity', icon: 'M3 8h18v7H3zM5.5 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M14.5 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', tint: 'blue' },
+  { id: 'free-fall', title: 'sample.freeFall', icon: 'M9.5 5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M11 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M12 5V21M8.5 17.5 12 21l3.5-3.5', tint: 'purple' },
+  { id: 'pendulum', title: 'sample.pendulum', icon: 'M5 3h14M12 3 6.08 15.69M3.58 15.69a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M5.08 15.69a1 1 0 1 0 2 0a1 1 0 1 0 -2 0', tint: 'green' },
+  { id: 'collision', title: 'sample.collision', icon: 'M1.5 11h9v4h-9zM2.5 17.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M7.5 17.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M13.5 10h9v5h-9zM14.5 17.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M19.5 17.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0', tint: 'blue' },
 ];
 
 /** Where a sample's files are served from (the app's base path, so it works under a subfolder). */
