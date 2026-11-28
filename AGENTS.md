@@ -23,8 +23,8 @@ follows the table.
 ## 2. Hard rules (never break these)
 
 1. **Clean-room.** Never copy or adapt code from Tracker, TrackLab, jsTrack or trackTS (GPL or AGPL). Ideas and
-   published formulas are fine. Do not look up their source to "check how they did it". Do not add a LICENSE file;
-   the licence is not chosen yet.
+   published formulas are fine. Do not look up their source to "check how they did it". Kinemat itself is
+   MIT-licensed (`LICENSE`); everything added to the repo (code, dependencies, sample clips) must be compatible.
 2. **Mobile first.** Base CSS targets a 360 px portrait phone; add `min-width` queries at 600 px and 1024 px only.
    Primary touch targets are at least 44 px (`--tap`); frame-step buttons are at least 56 px (UX-03). Nothing
    depends on hover, right-click or a physical keyboard. No horizontal page scroll from 320 px.
