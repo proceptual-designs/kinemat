@@ -129,7 +129,7 @@ describe('autotrack on synthetic video', () => {
   it('stops when the object leaves the view', async () => {
     const pos = (f: number): Point => [500 + 20 * f, 200];
     const { res } = await follow(pos, 40);
-    expect(['left', 'lost']).toContain(res.end);
+    expect(res.end).toBe('left'); // not 'lost': it went out at the edge
     expect(res.frame).toBeLessThan(10);
   });
 
@@ -215,6 +215,46 @@ describe('autotrack on synthetic video', () => {
     const b = await autotrack({ ...base, steps, existing: () => 'none', onmark: () => n++, stopped: () => n >= 3 });
     expect(b.end).toBe('stopped');
     expect(b.marked).toBe(3);
+  });
+
+  it('tracks backward in time from a mark in the middle, as well as forward', async () => {
+    // A thrown ball marked at frame 25: backward to frame 0 and forward to 49.
+    const pos = (f: number): Point => [80.4 + 9 * f, 330.2 - 10 * f + 0.2 * f * f];
+    const frame = async (f: number) => scene([{ x: pos(f)[0], y: pos(f)[1], r: 15, rgb: RED }], { seed: f + 1 });
+    const marks = new Map<number, Point>();
+    const base = { from: 25, at: pos(25), stepSize: 1, frame, existing: () => 'none' as const, stopped: () => false, onmark: (f: number, m: { x: number; y: number }) => marks.set(f, [m.x, m.y]) };
+    const fwd = await autotrack({ ...base, steps: Array.from({ length: 24 }, (_, i) => 26 + i) });
+    const bwd = await autotrack({ ...base, steps: Array.from({ length: 25 }, (_, i) => 24 - i), backward: true });
+    expect([fwd.end, bwd.end]).toEqual(['end', 'end']);
+    expect(marks.size).toBe(49);
+    const errs = [...marks].map(([f, m]) => Math.hypot(m[0] - pos(f)[0], m[1] - pos(f)[1]));
+    expect(Math.max(...errs)).toBeLessThan(0.5);
+  });
+
+  it('going backward, predicts from the marks after the start, not before', async () => {
+    // Fast motion (45 px per frame, beyond 3 radii): without the later marks the first backward step
+    // needs the wider search (and is flagged); with them it is found where expected.
+    const pos = (f: number): Point => [60 + 45 * f, 200];
+    const frame = async (f: number) => scene([{ x: pos(f)[0], y: pos(f)[1], r: 10, rgb: RED }], { seed: f });
+    const got: { f: number; uncertain: boolean }[] = [];
+    const res = await autotrack({
+      from: 8,
+      at: pos(8),
+      steps: [7, 6, 5, 4, 3],
+      backward: true,
+      history: [9, 10, 11].map((f) => [f, ...pos(f)] as [number, number, number]),
+      stepSize: 1,
+      frame,
+      existing: () => 'none',
+      stopped: () => false,
+      onmark: (f, m) => got.push({ f, uncertain: m.uncertain }),
+    });
+    expect(res.end).toBe('end');
+    expect(got.map((g) => g.f)).toEqual([7, 6, 5, 4, 3]);
+    expect(got.every((g) => !g.uncertain)).toBe(true);
+    const alone: boolean[] = [];
+    await autotrack({ from: 8, at: pos(8), steps: [7], backward: true, stepSize: 1, frame, existing: () => 'none', stopped: () => false, onmark: (_, m) => alone.push(m.uncertain) });
+    expect(alone).toEqual([true]);
   });
 
   it('refuses a mark too close to the edge for a template', async () => {

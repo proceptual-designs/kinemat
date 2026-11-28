@@ -152,7 +152,7 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     expect(Math.abs(vx! / num(t.truth.vx0) - 1)).toBeLessThan(0.01);
   });
 
-  test('Thrown ball, autotracked from one mark (FR-TRK-09): g from the flight; one undo takes it back', async ({ page }) => {
+  test('Thrown ball, autotracked both ways from one mark in mid-flight (FR-TRK-09): g from the flight; one undo takes it back', async ({ page }) => {
     test.setTimeout(120_000);
     const { truth: t } = clip('projectile');
     await openSample(page, 'Thrown ball');
@@ -161,12 +161,16 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     // Autotrack needs a mark to start from.
     await page.getByRole('button', { name: /^Autotrack/ }).click();
     await expect(page.getByText('Mark the object on this frame first.')).toBeVisible();
-    // One mark on the resting ball, then autotrack: it follows the launch, the bounce, and stops as the ball leaves.
-    await markFrames(page, t.positions, 0, 1, t);
+    // One mark on the ball in mid-flight, then autotrack: back through the launch to the start, and
+    // forward through the bounce until the ball leaves the view.
+    const mid = Math.round((num(t.truth.launchTime) + num(t.truth.flightTime) / 2) * t.fps);
+    await markFrames(page, t.positions, mid, 1, t);
     await page.getByRole('slider', { name: /Video/ }).focus();
-    await page.keyboard.press('Home');
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByRole('slider', { name: /Video/ })).toHaveAttribute('aria-valuenow', String(mid));
     await page.getByRole('button', { name: /^Autotrack/ }).click();
-    await expect(page.getByText(/^Autotrack marked \d+ frames/)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(/^Autotrack marked \d+ frames, from frame 0 to/)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('slider', { name: /Video/ })).toHaveAttribute('aria-valuenow', String(mid)); // back at the mark
     const inViewCount = inView(t, t.positions, 0);
     const marked = Number(/^Object 1, (\d+)/.exec((await page.getByRole('button', { name: /^Object 1, \d+/ }).getAttribute('aria-label'))!)![1]);
     expect(Math.abs(marked - inViewCount)).toBeLessThanOrEqual(2); // to about where the ball leaves the view

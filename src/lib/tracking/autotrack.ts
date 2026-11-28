@@ -533,16 +533,15 @@ export function createTracker(f: Frame, at: Point, radius?: number): Tracker | n
     const c = meanColour(fr, [p[0] - fromBlob[0], p[1] - fromBlob[1]], 0.6 * r);
     return !!c && Math.hypot(c[0] - col!.c[0], c[1] - col!.c[1], c[2] - col!.c[2]) < col!.thr;
   };
+  /** The better of the current and the original template; `L` is the one that matched (adopted
+   *  only if the step keeps this match). */
   const best = (fr: Frame, pred: Point, rad: number) => {
-    let m = search(fr, current, pred, rad);
+    const m = search(fr, current, pred, rad);
     if (current !== original && m.score < SURE) {
       const o = search(fr, original, pred, rad);
-      if (o.score > m.score) {
-        m = o;
-        current = original; // the object looks as it did at the start again
-      }
+      if (o.score > m.score) return { ...o, L: original }; // the object looks as it did at the start again
     }
-    return m;
+    return { ...m, L: current };
   };
 
   return {
@@ -574,6 +573,7 @@ export function createTracker(f: Frame, at: Point, radius?: number): Tracker | n
         }
       }
       const found = m.score >= FOUND && right;
+      if (found) current = m.L;
       return { x: m.x, y: m.y, score: m.score, found, uncertain: found && again };
     },
   };

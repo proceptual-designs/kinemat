@@ -1,7 +1,7 @@
 /**
- * One autotrack run (FR-TRK-09): from the student's mark, step forward through the clip, marking
- * the object on each step until the clip ends, the object is lost or leaves the view, the run
- * reaches a mark the student placed, or the student stops it.
+ * One autotrack run (FR-TRK-09): from the student's mark, step forward (or backward) through the
+ * clip, marking the object on each step until the clip ends, the object is lost or leaves the view,
+ * the run reaches a mark the student placed, or the student stops it.
  *
  * Independent of the video layer: `frame(f)` supplies pixels, so it runs the same on real video
  * and on the synthetic scenes in the tests.
@@ -20,11 +20,13 @@ export interface RunOptions {
   /** The frame of the student's mark, and the mark. */
   from: number;
   at: Point;
-  /** The clip's steps after `from`, in order. */
+  /** The clip's steps to visit, in order: after `from`, or before it (nearest first) going backward. */
   steps: readonly number[];
+  /** Going backward in time: the prediction runs on reversed time. */
+  backward?: boolean;
   /** Frames between steps, for the prediction's time base. */
   stepSize: number;
-  /** Earlier marks of the track (frame, x, y), for the first predictions. */
+  /** Marks of the track behind the run (frame, x, y), for the first predictions. */
   history?: readonly (readonly [number, number, number])[];
   /** Pixels of a frame. */
   frame(f: number): Promise<Frame>;
@@ -54,8 +56,12 @@ export async function autotrack(o: RunOptions): Promise<RunResult> {
   const tracker = createTracker(first, o.at, o.radius);
   if (!tracker) return { end: 'edge', frame: o.from, marked: 0, uncertain: 0, radius: 0 };
   const r = tracker.radius;
-  const t = (f: number) => f / o.stepSize;
-  const known: [number, number, number][] = (o.history ?? []).filter((h) => h[0] < o.from).map((h) => [t(h[0]), h[1], h[2]]);
+  // Time in steps, reversed going backward, so the prediction always looks at "earlier" marks.
+  const t = (f: number) => (o.backward ? -f : f) / o.stepSize;
+  const known: [number, number, number][] = (o.history ?? [])
+    .map((h) => [t(h[0]), h[1], h[2]] as [number, number, number])
+    .filter((h) => h[0] < t(o.from))
+    .sort((a, b) => a[0] - b[0]);
   known.push([t(o.from), o.at[0], o.at[1]]);
   // Recent scores: a match well below them is flagged for checking. (Absolute scores vary a lot
   // between objects: a turning pendulum bob may match at 0.7 all the way and be right.)
@@ -64,6 +70,8 @@ export async function autotrack(o: RunOptions): Promise<RunResult> {
   let uncertain = 0;
   let misses = 0;
   let firstMiss = o.from;
+  /** The object was predicted at the edge of the view when it was first missed: it is leaving, not lost. */
+  let atEdge = false;
   let last = o.from;
   for (const f of o.steps) {
     if (o.stopped()) return { end: 'stopped', frame: last, marked, uncertain, radius: r };
@@ -93,9 +101,12 @@ export async function autotrack(o: RunOptions): Promise<RunResult> {
       if (m.uncertain) uncertain++;
       o.onmark(f, m);
     } else {
-      if (misses === 0) firstMiss = f;
-      if (++misses >= MAX_MISSES) return { end: 'lost', frame: firstMiss, marked, uncertain, radius: r };
+      if (misses === 0) {
+        firstMiss = f;
+        atEdge = Math.min(p.x, p.y, fr.width - p.x, fr.height - p.y) < 1.5 * r;
+      }
+      if (++misses >= MAX_MISSES) return { end: atEdge ? 'left' : 'lost', frame: atEdge ? last : firstMiss, marked, uncertain, radius: r };
     }
   }
-  return { end: misses ? 'lost' : 'end', frame: misses ? firstMiss : last, marked, uncertain, radius: r };
+  return { end: misses ? (atEdge ? 'left' : 'lost') : 'end', frame: misses ? firstMiss : last, marked, uncertain, radius: r };
 }
