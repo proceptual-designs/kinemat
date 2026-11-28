@@ -10,6 +10,7 @@ import {
   activeProjects, binnedProjects, bytesFreedBy, duplicateRecord, isExpired, referencedMedia, unreferencedMedia, type ProjectRecord,
 } from '../storage/rules';
 import { BundleError, readBundle } from '../export/bundle';
+import { readTruth, SampleError, sampleSetup, sampleUrl, type SampleId } from './samples';
 import { probeVideo } from '../video/probe';
 
 export class Library {
@@ -163,18 +164,65 @@ export class Library {
     return 'ok';
   }
 
-  /** Make a project from a chosen video: check it plays, store it once by hash, then save the project. */
-  async createFromFile(file: File, onProgress?: (fraction: number) => void): Promise<string> {
+  /**
+   * Open a sample (FR-PRJ-06): fetch its clip and description (precached, so this works offline)
+   * and make an editable copy named `name`, with the scale and axes already set. Throws
+   * SampleError: 'missing' (not served, or not what was asked for: a static host may answer a
+   * missing file with the app's own page), 'damaged', or 'mismatch' (the clip is not the size its
+   * description gives).
+   */
+  async createFromSample(id: SampleId, name: string, onProgress?: (fraction: number) => void): Promise<string> {
+    // One abort for both downloads: if either fails, the other stops too.
+    const abort = new AbortController();
+    const get = async (url: string, type: string) => {
+      const r = await fetch(url, { signal: abort.signal }).catch(() => null);
+      if (!r || !r.ok || !(r.headers.get('content-type') ?? '').includes(type)) throw new SampleError('missing');
+      return r;
+    };
+    let video: Blob;
+    let truth: ReturnType<typeof readTruth>;
+    try {
+      const [videoRes, truthRes] = await Promise.all([get(sampleUrl(id, 'mp4'), 'video/'), get(sampleUrl(id, 'json'), 'json')]);
+      truth = readTruth(await truthRes.json().catch(() => null));
+      // The body can still fail after the headers arrived (a dropped connection).
+      video = await videoRes.blob().catch(() => {
+        throw new SampleError('missing');
+      });
+    } catch (err) {
+      abort.abort();
+      throw err;
+    }
+    const setup = sampleSetup(truth);
+    const file = new File([video], `${name}.mp4`, { type: 'video/mp4' });
+    return this.createFromFile(file, onProgress, (p) => ({ ...p, ...setup }), (size) => {
+      // Checked before the video is stored, so a mismatch leaves nothing behind.
+      if (size.width !== truth.width || size.height !== truth.height) throw new SampleError('mismatch');
+    });
+  }
+
+  /**
+   * Make a project from a chosen video: check it plays, store it once by hash, then save the
+   * project. `setup` can adjust the new project before it is saved (a sample's scale and axes);
+   * `check` can refuse the video by throwing, after it is probed and before anything is stored.
+   */
+  async createFromFile(
+    file: File,
+    onProgress?: (fraction: number) => void,
+    setup?: (p: Project) => Project,
+    check?: (size: { width: number; height: number }) => void,
+  ): Promise<string> {
     const media = this.media;
     if (!media) throw new Error(this.mediaProblem);
     const probe = await probeVideo(file);
+    check?.(probe);
     void requestPersistence();
     const name = file.name;
     const sha256 = await this.guard(t('home.newProject'), () => media.put(file, onProgress));
     const now = new Date().toISOString();
-    const project = newProject(crypto.randomUUID(), {
+    const fresh = newProject(crypto.randomUUID(), {
       name, bytes: file.size, mimeType: file.type || 'video/mp4', durationS: probe.durationS, sha256, width: probe.width, height: probe.height,
     }, now);
+    const project = setup ? setup(fresh) : fresh;
     await this.write({ project, deletedAt: null, thumbnail: probe.thumbnail });
     await this.refresh();
     return project.id;

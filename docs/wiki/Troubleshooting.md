@@ -1,0 +1,28 @@
+# Troubleshooting
+
+**"This browser cannot play this video."** The video is in a format the browser cannot decode, often HEVC from an
+iPhone. Film again with Settings, Camera, Formats, *Most Compatible*, or convert the file to MP4 (H.264): see
+[Sample videos and datasets](Sample-videos-and-datasets.md#converting-a-video-to-mp4-h264).
+
+**The badge says "Frame timing approximate".** The browser can play the video but not decode it frame by frame (common
+for WebM and some MOV files, and in some browsers). Times come from the frame rate rather than from each frame, so
+they may be slightly out. For measurements, convert to MP4 (H.264).
+
+**The times are 8 times too slow.** The video was filmed in slow motion. In Clip, open the clip settings and enter the
+real frame rate (for example 240).
+
+**Velocity and acceleration are very noisy.** That is normal: they come from differences between neighbouring marks,
+which magnify small marking errors. Zoom in while marking, use a larger step size, or better, fit a curve to position
+against time and read velocity and acceleration from its coefficients.
+
+**"This device is out of space", or a project disappeared.** Kinemat keeps projects in the browser's storage on this device. Free
+space, delete old projects (and empty *Recently deleted*), and export projects you want to keep. On iPhone and iPad,
+adding Kinemat to the Home Screen makes Safari much less likely to clear its storage.
+
+**"This browser cannot store videos" in a private window.** Private and incognito windows often do not allow the storage Kinemat
+needs. Use a normal window.
+
+**A new version is available.** Updates download in the background and apply once Kinemat is closed and opened again, never in
+the middle of your work.
+
+Still stuck? Tell your teacher, and say which device and browser you used.

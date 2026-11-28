@@ -109,3 +109,9 @@ export async function shownFrameNumber(page: Page): Promise<number> {
     return n;
   }, COUNTER);
 }
+
+/** Start a new project from a video, as a student does: Home, New project, Choose a video. */
+export async function chooseVideo(page: Page, file: { name: string; mimeType: string; buffer: Buffer }): Promise<void> {
+  if (!/#\/new$/.test(page.url())) await page.goto('/#/new');
+  await page.locator('input[type=file][accept^="video"]').setInputFiles(file);
+}

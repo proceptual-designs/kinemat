@@ -52,8 +52,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Precache the app shell. Sample clips get added here once they exist (NFR-OFF-01).
-        globPatterns: ['**/*.{js,css,html,svg,png,wasm,webmanifest}'],
+        // Precache the app shell and the shipped sample clips, so samples open offline (NFR-OFF-01,
+        // FR-PRJ-06). NFR-OFF-04's 5 MB shell limit excludes the samples.
+        globPatterns: ['**/*.{js,css,html,svg,png,wasm,webmanifest}', 'sample-clips/*.{mp4,json}'],
         // Temporary sample clips and their previews are never precached, even in a KINEMAT_SAMPLES=1 build.
         globIgnores: ['samples/**'],
         navigateFallback: '/index.html',

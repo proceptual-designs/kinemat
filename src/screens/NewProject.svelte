@@ -1,0 +1,156 @@
+<script lang="ts">
+  /** New project (S2): choose a video, open a project file, or start from a sample (FR-PRJ-06). */
+  import Sheet from '../components/Sheet.svelte';
+  import type { Library } from '../lib/app/library.svelte';
+  import { SampleError, SAMPLES, type Sample } from '../lib/app/samples';
+  import { t } from '../lib/i18n';
+  import { routeHref } from '../lib/ui/route';
+  import { VideoUnplayableError } from '../lib/video/probe';
+
+  let {
+    library,
+    toast,
+  }: { library: Library; toast: (text: string, undo?: () => void | Promise<void>) => void } = $props();
+
+  let busy = $state<{ name: string; fraction: number } | null>(null);
+  let problem = $state('');
+  const ready = $derived(library.status === 'ready' && busy === null);
+  const canStore = $derived(ready && library.mediaProblem === '');
+
+  async function run(name: string, work: (progress: (f: number) => void) => Promise<string | null>) {
+    problem = '';
+    busy = { name, fraction: 0 };
+    try {
+      const id = await work((f) => busy && (busy.fraction = f));
+      if (id) location.hash = routeHref({ name: 'project', id });
+    } catch (err) {
+      if (!library.storageFull) problem = err instanceof VideoUnplayableError ? t('new.cannotPlay') : err instanceof Error ? err.message : String(err);
+    } finally {
+      busy = null;
+    }
+  }
+
+  function chooseVideo(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) void run(file.name, (p) => library.createFromFile(file, p));
+  }
+
+  function chooseProjectFile(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    void run(file.name, async (p) => {
+      const r = await library.importFile(file, p);
+      if (!r.ok) {
+        problem = r.message;
+        return null;
+      }
+      if (r.needsVideo && !library.mediaProblem) toast(t('import.needsVideo'));
+      return r.id;
+    });
+  }
+
+  function openSample(s: Sample) {
+    const name = t(s.title);
+    void run(name, async (p) => {
+      try {
+        return await library.createFromSample(s.id, name, p);
+      } catch (err) {
+        if (err instanceof SampleError) throw new Error(t(`sample.${err.reason}`));
+        throw err;
+      }
+    });
+  }
+</script>
+
+<div class="page">
+  <header>
+    <a class="icon-btn" href={routeHref({ name: 'home' })} aria-label={t('app.backToProjects')}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+    </a>
+    <h1>{t('new.title')}</h1>
+  </header>
+
+  <main>
+    {#if library.mediaProblem}<p class="problem" role="alert">{library.mediaProblem}</p>{/if}
+    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+
+    <label class="choose" class:disabled={!canStore}>
+      <span class="big" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4" /></svg>
+      </span>
+      <span class="ct">{t('new.choose')}</span>
+      <span class="cs">{t('new.chooseHelp')}</span>
+      <input class="visually-hidden" type="file" accept="video/*,.mov,.mp4,.webm" disabled={!canStore} onchange={chooseVideo} />
+    </label>
+    <p class="tip">{t('new.tip')}</p>
+
+    <label class="row" class:disabled={!ready}>
+      <span class="ico blue" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg></span>
+      <span class="rt"><span class="rtt">{t('import.open')}</span><span class="rts">{t('new.openFileHelp')}</span></span>
+      <input class="visually-hidden" type="file" accept=".kinemat,application/zip,application/vnd.kinemat+zip" disabled={!ready} onchange={chooseProjectFile} />
+    </label>
+
+    <section aria-labelledby="h-samp" class="samples">
+      <h2 id="h-samp">{t('new.samples')}</h2>
+      {#each SAMPLES as s (s.id)}
+        <button type="button" class="row" disabled={!canStore} onclick={() => openSample(s)}>
+          <span class="ico {s.tint}" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={s.icon} /></svg></span>
+          <span class="rt"><span class="rtt">{t(s.title)}</span></span>
+        </button>
+      {/each}
+      <p class="note">{t('sample.note')}</p>
+    </section>
+  </main>
+</div>
+
+<Sheet open={busy !== null} onclose={() => undefined} label={t('new.reading')} variant="dialog">
+  <h2 class="sheet-title">{t('new.reading')}</h2>
+  <div class="file">{busy?.name}</div>
+  <div class="progress" role="progressbar" aria-label={t('new.reading')} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round((busy?.fraction ?? 0) * 100)}>
+    <div style:width={`${Math.round((busy?.fraction ?? 0) * 100)}%`}></div>
+  </div>
+  <p class="small">{t('new.storedLocally')}</p>
+</Sheet>
+
+<style>
+  .page { display: flex; flex-direction: column; min-height: 100dvh; max-width: 760px; margin: 0 auto; background: var(--page); }
+  header { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 4px; background: var(--bar); color: var(--on-bar); }
+  h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  main { flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .problem { margin: 0; padding: 12px; border: 2px solid var(--danger); border-radius: var(--radius); background: var(--surface); font-size: 15px; line-height: 1.45; }
+  .choose {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 170px; padding: 16px;
+    border-radius: 16px; border: 2px dashed var(--line-strong); background: var(--surface); color: var(--ink); cursor: pointer; text-align: center;
+  }
+  .choose:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .big { width: 56px; height: 56px; border-radius: 16px; background: var(--brand); color: var(--on-brand); display: grid; place-items: center; }
+  .ct { font-size: 18px; font-weight: 600; }
+  .cs { font-size: 14px; color: var(--muted); line-height: 1.4; }
+  .tip { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
+  .row {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 10px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; font-size: 15px;
+  }
+  .row:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .row:disabled, .disabled { opacity: 0.55; pointer-events: none; }
+  .ico { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; flex: none; }
+  .ico.blue { background: var(--info-bg); color: var(--brand); }
+  .ico.orange { background: var(--tint-orange-bg); color: var(--tint-orange-ink); }
+  .ico.green { background: var(--tint-green-bg); color: var(--tint-green-ink); }
+  .ico.purple { background: var(--tint-purple-bg); color: var(--tint-purple-ink); }
+  .rt { flex: 1; display: flex; flex-direction: column; }
+  .rtt { font-weight: 600; }
+  .rts { font-size: 13px; color: var(--muted); }
+  .samples { display: flex; flex-direction: column; gap: 8px; }
+  h2 { margin: 6px 0 0; font-size: 15px; font-weight: 600; color: var(--muted); }
+  .note { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.4; }
+  .sheet-title { margin: 0; font-size: 18px; }
+  .file { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+  .progress { height: 10px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
+  .progress div { height: 10px; background: var(--brand); border-radius: 5px; }
+  .small { margin: 0; font-size: 13px; color: var(--muted); }
+</style>

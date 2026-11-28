@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { COUNTER, makeCounterMp4, makeWebm, shownFrameNumber } from './support/media';
+import { COUNTER, makeCounterMp4, makeWebm, shownFrameNumber, chooseVideo } from './support/media';
 
 test.describe('video layer', () => {
   // WebCodecs encoding (to build the clip) and OPFS are exercised in Chromium; other engines
@@ -11,7 +11,7 @@ test.describe('video layer', () => {
     const mp4 = await makeCounterMp4(page);
     test.skip(mp4 === null, 'This browser cannot encode H.264');
 
-    await page.locator('input[type=file]').first().setInputFiles({ name: 'counter.mp4', mimeType: 'video/mp4', buffer: mp4! });
+    await chooseVideo(page, { name: 'counter.mp4', mimeType: 'video/mp4', buffer: mp4! });
     const stage = page.getByRole('slider', { name: /Video/ });
     await expect(stage).toBeVisible();
     await expect(page.getByText(/Exact frame times · 30 fps/)).toBeVisible();
@@ -42,7 +42,7 @@ test.describe('video layer', () => {
   test('WebM opens on the fallback path with the approximate-timing badge', async ({ page }) => {
     await page.goto('/');
     const webm = await makeWebm(page);
-    await page.locator('input[type=file]').first().setInputFiles({ name: 'clip.webm', mimeType: 'video/webm', buffer: webm });
+    await chooseVideo(page, { name: 'clip.webm', mimeType: 'video/webm', buffer: webm });
     const stage = page.getByRole('slider', { name: /Video/ });
     await expect(stage).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText('Frame timing approximate')).toBeVisible();
@@ -52,8 +52,8 @@ test.describe('video layer', () => {
 
   test('a file that is not a video gets a plain message, not a blank frame (AT-11)', async ({ page }) => {
     await page.goto('/');
-    await page.locator('input[type=file]').first().setInputFiles({ name: 'notes.mp4', mimeType: 'video/mp4', buffer: Buffer.from('definitely not a video') });
-    await expect(page.getByRole('alert')).toContainText(/cannot play this video/);
+    await chooseVideo(page, { name: 'notes.mp4', mimeType: 'video/mp4', buffer: Buffer.from('definitely not a video') });
+    await expect(page.getByText(/cannot play this video/)).toBeVisible();
   });
 });
 
@@ -64,7 +64,7 @@ test.describe('Clip step', () => {
     await page.goto('/');
     const mp4 = await makeCounterMp4(page);
     test.skip(mp4 === null, 'This browser cannot encode H.264');
-    await page.locator('input[type=file]').first().setInputFiles({ name: 'counter.mp4', mimeType: 'video/mp4', buffer: mp4! });
+    await chooseVideo(page, { name: 'counter.mp4', mimeType: 'video/mp4', buffer: mp4! });
     const stage = page.getByRole('slider', { name: /Video/ });
     await expect(stage).toBeVisible();
     await expect(page.getByRole('button', { name: /Clip frames 0 to 59/ })).toBeVisible();
@@ -126,7 +126,7 @@ test.describe('Scale and Axes steps', () => {
     await page.goto('/');
     const mp4 = await makeCounterMp4(page);
     test.skip(mp4 === null, 'This browser cannot encode H.264');
-    await page.locator('input[type=file]').first().setInputFiles({ name: 'counter.mp4', mimeType: 'video/mp4', buffer: mp4! });
+    await chooseVideo(page, { name: 'counter.mp4', mimeType: 'video/mp4', buffer: mp4! });
     await expect(page.getByRole('slider', { name: /Video/ })).toBeVisible();
 
     // Scale: the draft stick spans 40 % of the 320 px frame, but nothing is set until it changes.

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { makeCounterMp4 } from './support/media';
+import { makeCounterMp4, chooseVideo } from './support/media';
 
 /** Frame shown, from the video slider. */
 async function frame(page: Page): Promise<number> {
@@ -19,7 +19,7 @@ async function openCounter(page: Page) {
   await page.goto('/');
   const mp4 = await makeCounterMp4(page);
   test.skip(mp4 === null, 'This browser cannot encode H.264');
-  await page.locator('input[type=file]').first().setInputFiles({ name: 'counter.mp4', mimeType: 'video/mp4', buffer: mp4! });
+  await chooseVideo(page, { name: 'counter.mp4', mimeType: 'video/mp4', buffer: mp4! });
   await expect(page.getByRole('slider', { name: /Video/ })).toBeVisible();
   await page.getByRole('button', { name: /^4\. Track/ }).click();
 }

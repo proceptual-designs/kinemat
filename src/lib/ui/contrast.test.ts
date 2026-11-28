@@ -50,6 +50,8 @@ const NON_TEXT: [string, string][] = [
   // The focus ring sits 2 px outside a control, on the panel or, in the top bar, on the bar.
   ['accent', 'surface'], ['accent', 'page'], ['accent', 'bar'],
   ['brand', 'surface'], ['danger', 'surface'], ['fit', 'surface'],
+  // Sample icons on their tinted tiles.
+  ['tint-orange-ink', 'tint-orange-bg'], ['tint-green-ink', 'tint-green-bg'], ['tint-purple-ink', 'tint-purple-bg'],
 ];
 
 describe.each(Object.entries(themes))('%s theme contrast', (_, tokens) => {

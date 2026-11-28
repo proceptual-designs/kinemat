@@ -1,64 +1,203 @@
 import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { chooseVideo } from './support/media';
 
-/** The generated sample clips (public/sample-clips): real H.264 video with known motion. */
+/**
+ * The sample projects (FR-PRJ-06), end to end: open each from the New project screen, mark the
+ * moving object where the clip's truth file says it is (by clicking the decoded video, as a student
+ * would), and check the physics comes back: g, constant speeds, the pendulum's period, momentum.
+ */
+interface Truth {
+  width: number;
+  height: number;
+  fps: number;
+  frames: number;
+  pxPerMetre: number;
+  truth: Record<string, number | string>;
+  positions: [number, number][];
+  positions2?: [number, number][];
+}
 const clip = (name: string) => ({
   mp4: readFileSync(`public/sample-clips/${name}.mp4`),
-  truth: JSON.parse(readFileSync(`public/sample-clips/${name}.json`, 'utf8')) as {
-    width: number;
-    height: number;
-    fps: number;
-    frames: number;
-    pxPerMetre: number;
-    truth: Record<string, number>;
-    positions: [number, number][];
-  },
+  truth: JSON.parse(readFileSync(`public/sample-clips/${name}.json`, 'utf8')) as Truth,
+});
+const num = (v: number | string | undefined) => Number(v);
+
+test.beforeEach(async ({ page }, info) => {
+  test.skip(info.project.name !== 'chromium', 'desktop Chromium only');
+  // Downloads, not a share sheet.
+  await page.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true }));
+  await page.setViewportSize({ width: 1100, height: 900 });
 });
 
-test.describe('animated sample clips', () => {
-  test.beforeEach(({}, info) => test.skip(info.project.name !== 'chromium', 'desktop Chromium only'));
+async function openSample(page: Page, title: string) {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'New project' }).click();
+  await page.getByRole('button', { name: title }).click();
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+  await expect(page.getByText(/Exact frame times/)).toBeVisible();
+  // The copy starts with the scale set from the ruler.
+  await expect(page.getByRole('button', { name: /^2\. Scale, done/ })).toBeVisible();
+}
 
-  test('AT-03 on a real video: marking the projectile where it is recovers g', async ({ page }) => {
-    test.setTimeout(60_000);
-    const { mp4, truth } = clip('projectile');
-    await page.setViewportSize({ width: 1100, height: 900 });
-    await page.goto('/');
-    await page.locator('input[type=file]').first().setInputFiles({ name: 'projectile.mp4', mimeType: 'video/mp4', buffer: mp4 });
-    await expect(page.getByText(/Exact frame times · 60 fps/)).toBeVisible();
+/** How many frames from `from` on have the object's marked point inside the image (a few px in). */
+function inView(t: Truth, positions: [number, number][], from: number): number {
+  let n = 0;
+  while (from + n < positions.length && positions[from + n]![0] > 4 && positions[from + n]![0] < t.width - 4) n++;
+  return n;
+}
+
+/** Go to frame `from` in Track, then click the object's true position on each of `count` frames. */
+async function markFrames(page: Page, positions: [number, number][], from: number, count: number, t: Truth) {
+  const video = page.getByRole('slider', { name: /Video/ });
+  await video.focus();
+  await page.keyboard.press('Home');
+  for (let i = 0; i < from; i++) await page.keyboard.press('ArrowRight');
+  await expect(video).toHaveAttribute('aria-valuenow', String(from));
+  const box = (await page.locator('.frame canvas').boundingBox())!;
+  const s = Math.min(box.width / t.width, box.height / t.height);
+  const x0 = box.x + (box.width - t.width * s) / 2;
+  const y0 = box.y + (box.height - t.height * s) / 2;
+  for (let f = from; f < from + count; f++) {
+    const [x, y] = positions[f]!;
+    await page.mouse.click(x0 + x * s, y0 + y * s);
+  }
+}
+
+/** The fitted parameters shown on the fit card, highest power first. */
+async function fitParams(results: Locator): Promise<number[]> {
+  const texts = await results.locator('.pv').allTextContents();
+  return texts.map((s) => Number(s.split('±')[0]!.replace('−', '-').trim()));
+}
+
+async function fit(page: Page, y: string, x: string, model: string): Promise<number[]> {
+  await page.getByRole('button', { name: /^5\. Analyse/ }).click();
+  await page.getByLabel('Vertical axis').selectOption(y);
+  await page.getByLabel('Horizontal axis').selectOption(x);
+  await page.getByLabel('Model to fit').selectOption(model);
+  const results = page.getByRole('region', { name: 'Fit results' });
+  await expect(results).toBeVisible();
+  return fitParams(results);
+}
+
+async function exportCsv(page: Page): Promise<Record<string, number[]>> {
+  await page.getByRole('button', { name: /^6\. Export/ }).click();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Share or save' }).click()]);
+  const lines = readFileSync((await dl.path())!, 'utf8').replace(/^﻿/, '').trim().split(/\r?\n/);
+  const head = lines[0]!.split(',');
+  const cols: Record<string, number[]> = Object.fromEntries(head.map((h) => [h, []]));
+  for (const line of lines.slice(2)) line.split(',').forEach((v, i) => cols[head[i]!]!.push(v === '' ? NaN : Number(v)));
+  return cols;
+}
+
+/** Least-squares slope of y on x over the points where both are numbers. */
+function slope(x: number[], y: number[]): number {
+  const pts = x.map((v, i) => [v, y[i]!] as const).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b));
+  const mx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+  const my = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+  return pts.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0) / pts.reduce((s, p) => s + (p[0] - mx) ** 2, 0);
+}
+
+test.describe('sample projects (FR-PRJ-06)', () => {
+  test('Thrown ball: g from the quadratic, horizontal speed from the line', async ({ page }) => {
+    test.setTimeout(90_000);
+    const { truth: t } = clip('projectile');
+    await openSample(page, 'Thrown ball');
     await page.getByRole('button', { name: /^4\. Track/ }).click();
-
-    // Click each in-flight frame's true position (auto-advance moves on a frame each time).
-    const flightFrames = Math.floor(truth.truth.flightTime! * truth.fps);
-    const box = (await page.locator('.frame canvas').boundingBox())!;
-    const s = Math.min(box.width / truth.width, box.height / truth.height);
-    const x0 = box.x + (box.width - truth.width * s) / 2;
-    const y0 = box.y + (box.height - truth.height * s) / 2;
-    for (let f = 0; f <= flightFrames; f++) {
-      const [x, y] = truth.positions[f]!;
-      await page.mouse.click(x0 + x * s, y0 + y * s);
-    }
-    await expect(page.getByRole('button', { name: new RegExp(`^Object 1, ${flightFrames + 1}$`) })).toBeVisible();
-
-    await page.getByRole('button', { name: /^5\. Analyse/ }).click();
-    await page.getByLabel('Model to fit').selectOption('quadratic');
-    const results = page.getByRole('region', { name: 'Fit results' });
-    await expect(results).toBeVisible();
-    // y = A t² + B t + C in pixels (y up): A = -g/2 x pixels per metre = -1470 px/s².
-    const a = await results.locator('.pv').first().textContent();
-    const value = Number(a!.split('±')[0]!.replace('−', '-').trim());
-    const expected = -0.5 * truth.truth.g! * truth.pxPerMetre;
-    expect(Math.abs(value / expected - 1)).toBeLessThan(0.02);
-    await expect(results.locator('.r2')).toContainText(/R² 0\.99|R² 1\.000/);
+    const launch = Math.round(num(t.truth.launchTime) * t.fps);
+    const flight = Math.floor(num(t.truth.flightTime) * t.fps);
+    await markFrames(page, t.positions, launch, flight + 1, t);
+    const [a] = await fit(page, 'y', 't', 'quadratic');
+    expect(Math.abs(a! / (-num(t.truth.g) / 2) - 1)).toBeLessThan(0.02); // y = A t² + ...: A = -g/2, in m/s²
+    const [vx] = await fit(page, 'x', 't', 'linear');
+    expect(Math.abs(vx! / num(t.truth.vx0) - 1)).toBeLessThan(0.01);
   });
 
-  for (const name of ['projectile', 'constant-velocity', 'free-fall', 'pendulum']) {
-    test(`${name} opens with exact frame times and the stated frame count`, async ({ page }) => {
+  test('Trolley: a steady 0.6 m/s once it starts', async ({ page }) => {
+    test.setTimeout(90_000);
+    const { truth: t } = clip('constant-velocity');
+    await openSample(page, 'Trolley');
+    await page.getByRole('button', { name: /^4\. Track/ }).click();
+    const start = Math.round(num(t.truth.startTime) * t.fps);
+    await markFrames(page, t.positions, start, inView(t, t.positions, start), t);
+    const [v] = await fit(page, 'x', 't', 'linear');
+    expect(Math.abs(v! / num(t.truth.vx) - 1)).toBeLessThan(0.01);
+  });
+
+  test('Dropped ball: g from the fall before the first bounce', async ({ page }) => {
+    test.setTimeout(90_000);
+    const { truth: t } = clip('free-fall');
+    await openSample(page, 'Dropped ball');
+    await page.getByRole('button', { name: /^4\. Track/ }).click();
+    const fall = Math.floor(num(t.truth.firstImpact) * t.fps);
+    await markFrames(page, t.positions, 0, fall + 1, t);
+    const [a] = await fit(page, 'y', 't', 'quadratic');
+    expect(Math.abs(a! / (-num(t.truth.g) / 2) - 1)).toBeLessThan(0.02);
+  });
+
+  test('Pendulum: the period from the exported x positions', async ({ page }) => {
+    test.setTimeout(120_000);
+    const { truth: t } = clip('pendulum');
+    await openSample(page, 'Pendulum');
+    await page.getByRole('button', { name: /^4\. Track/ }).click();
+    await markFrames(page, t.positions, 0, t.frames, t);
+    const cols = await exportCsv(page);
+    const time = cols['t']!;
+    const x = cols['x']!;
+    const mid = x.reduce((s, v) => s + v, 0) / x.length;
+    // Upward crossings of the middle, interpolated: whole periods apart.
+    const ups: number[] = [];
+    for (let i = 1; i < x.length; i++) {
+      if (x[i - 1]! < mid && x[i]! >= mid) ups.push(time[i - 1]! + ((mid - x[i - 1]!) / (x[i]! - x[i - 1]!)) * (time[i]! - time[i - 1]!));
+    }
+    expect(ups.length).toBeGreaterThanOrEqual(2);
+    const period = (ups.at(-1)! - ups[0]!) / (ups.length - 1);
+    expect(Math.abs(period / num(t.truth.period) - 1)).toBeLessThan(0.005);
+  });
+
+  test('Colliding carts: momentum is the same before and after, from two tracks', async ({ page }) => {
+    test.setTimeout(150_000);
+    const { truth: t } = clip('collision');
+    await openSample(page, 'Colliding carts');
+    await page.getByRole('button', { name: /^4\. Track/ }).click();
+    await markFrames(page, t.positions, 0, inView(t, t.positions, 0), t);
+    await page.getByRole('button', { name: 'Add track' }).click();
+    await markFrames(page, t.positions2!, 0, inView(t, t.positions2!, 0), t);
+    const cols = await exportCsv(page);
+    const time = cols['t']!;
+    const xa = cols['x Object 1']!;
+    const xb = cols['x Object 2']!;
+    const tc = num(t.truth.collisionTime);
+    const pick = (c: number[], keep: (s: number) => boolean) => slope(time.filter(keep), c.filter((_, i) => keep(time[i]!)));
+    const start = num(t.truth.startTime);
+    const before = (c: number[]) => pick(c, (s) => s > start + 0.05 && s < tc - 0.1);
+    const after = (c: number[]) => pick(c, (s) => s > tc + 0.1);
+    const mA = num(t.truth.massA);
+    const mB = num(t.truth.massB);
+    const pBefore = mA * before(xa) + mB * before(xb);
+    const pAfter = mA * after(xa) + mB * after(xb);
+    expect(Math.abs(pBefore / num(t.truth.momentum) - 1)).toBeLessThan(0.01);
+    expect(Math.abs(pAfter / pBefore - 1)).toBeLessThan(0.02);
+    expect(Math.abs(after(xa) / num(t.truth.vAafter) - 1)).toBeLessThan(0.03);
+  });
+
+  test('samples open with no network once the app has loaded (NFR-OFF-01)', async ({ page, context }) => {
+    await page.goto('/');
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    await context.setOffline(true);
+    await page.reload();
+    await openSample(page, 'Pendulum');
+  });
+
+  test('every clip also opens as an ordinary video, with exact frame times and the stated frame count', async ({ page }) => {
+    for (const name of ['projectile', 'constant-velocity', 'free-fall', 'pendulum', 'collision']) {
       const { mp4, truth } = clip(name);
       await page.goto('/');
-      await page.locator('input[type=file]').first().setInputFiles({ name: `${name}.mp4`, mimeType: 'video/mp4', buffer: mp4 });
-      const video = page.getByRole('slider', { name: /Video/ });
+      await chooseVideo(page, { name: `${name}.mp4`, mimeType: 'video/mp4', buffer: mp4 });
       await expect(page.getByText(new RegExp(`Exact frame times · ${truth.fps} fps`))).toBeVisible();
-      await expect(video).toHaveAttribute('aria-valuemax', String(truth.frames - 1));
-    });
-  }
+      await expect(page.getByRole('slider', { name: /Video/ })).toHaveAttribute('aria-valuemax', String(truth.frames - 1));
+    }
+  });
 });

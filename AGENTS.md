@@ -93,17 +93,25 @@ Before finishing any task:
 
 ```
 src/main.ts               mounts App
-src/App.svelte            app shell: header and the six-step stepper (placeholder content)
-src/app.css               global tokens (--tap, --brand, ...) and base mobile-first styles
-src/lib/analysis/         pure maths: kinematics.ts (velocity, acceleration), fit.ts (polyfit), with tests
-src/lib/project/schema.ts project types, SCHEMA_VERSION = 1
-src/lib/video/types.ts    FrameSource interface (no implementation yet)
-e2e/smoke.spec.ts         Playwright smoke test: six steps, no horizontal scroll
+src/App.svelte            app shell and hash router (Home, New project, Recently deleted, Workspace)
+src/app.css               global tokens (--tap, --brand, theme colours) and base mobile-first styles
+src/lib/analysis/         pure maths: calibration, kinematics (estimators), fit (polyfit), columns; with tests
+src/lib/project/          schema.ts (SCHEMA_VERSION = 1), migration, clip, tracks, undo history
+src/lib/storage/          IndexedDB projects, OPFS media, bin rules, autosave, rescue copy
+src/lib/video/            FrameSource: demux, frame table, frame cache, WebCodecs worker, element fallback
+src/lib/export/           CSV, graph and frame images, .kinemat ZIP files
+src/lib/app/              library state, samples, PWA status
+src/lib/ui/               routing, view (zoom and pan), loupe placement, theme
+src/lib/i18n/             en-AU string table and t()
+src/screens/, src/steps/, src/components/   Svelte UI
+public/sample-clips/      the shipped animated samples and their truth files (MIT)
+scripts/sample-clips/     the sample-clip generator (npm run samples:make)
+e2e/                      Playwright tests
 public/_headers           Cloudflare Pages CSP and cache headers
-public/*.png, *.svg       PWA icons
 docs/SRS.md               requirements (source of truth)
 docs/DECISIONS.md         stack and decisions log
-docs/KICKOFF.md           the first-session prompt
+docs/DEVICE-TESTING.md    real-device checklist
+docs/wiki/                user guide, written as wiki pages (the repo wiki needs a public repo or a paid plan)
 ```
 
 Planned homes for new code: `src/lib/storage/` (IndexedDB, OPFS), `src/lib/video/` (FrameSource, workers),
@@ -114,10 +122,10 @@ Workers live next to their module as `*.worker.ts` and are loaded with
 ## 6. Current state (updated 2026-11-28)
 
 **Build steps 1 to 8 are done** (storage and project list, video layer, Clip, Scale and Axes, Track, Analyse,
-Export, hardening), except the sample projects screen (FR-PRJ-06; animated placeholder clips are ready in
-`public/sample-clips/`), and the real-device
-checks in `docs/DEVICE-TESTING.md`. On 2026-11-28 `check` (0 errors), `test` (258 passed), `build` (main JS about
-85 kB gzip; mp4box only in the video worker) and `test:e2e` (33 passed, the rest skipped by design) were green.
+Export, hardening), including the sample projects (FR-PRJ-06: five animated samples on the New project screen),
+except the real-device
+checks in `docs/DEVICE-TESTING.md`. On 2026-11-28 `check` (0 errors), `test` (289 passed), `build` (main JS about
+85 kB gzip; mp4box only in the video worker) and `test:e2e` (38 passed, the rest skipped by design) were green.
 
 | Area | State |
 |---|---|
@@ -127,7 +135,7 @@ checks in `docs/DEVICE-TESTING.md`. On 2026-11-28 `check` (0 errors), `test` (25
 | Project schema | Matches the SRS section 5 entity table plus media identity (name, bytes, type, duration, sha256). `migrateProject` keeps unknown fields (DM-03) and validates (NFR-SEC-03); tested |
 | Storage | IndexedDB project store (`src/lib/storage/projectStore.ts`), OPFS media store by SHA-256 (`mediaStore.ts`, streaming hash in `sha256.ts`), bin and shared-media rules (`rules.ts`), autosave debouncer (`autosave.ts`), persistence and quota (`persist.ts`). Pure parts unit tested; IndexedDB and OPFS covered by `e2e/library.spec.ts` in Chromium |
 | Screens | Home (project list, menu: open, rename, duplicate, delete with Undo; storage meter; iOS hint; offline badge), Recently deleted (restore, delete now, empty with confirm), storage-full dialog, placeholder workspace. Hash router (`src/lib/ui/route.ts`) |
-| New project | Choosing a video on Home probes it with an HTMLVideoElement (`src/lib/video/probe.ts`: size, duration, thumbnail), stores it and opens the project. The S2 New project screen (samples, open a file) is not built yet |
+| New project | The S2 New project screen (`src/screens/NewProject.svelte`, `#/new`): choose a video (probed with an HTMLVideoElement in `src/lib/video/probe.ts`: size, duration, thumbnail; stored and opened), open a project file, or start from one of five samples (`src/lib/app/samples.ts`) |
 | i18n | Typed en-AU string table (`src/lib/i18n/`); all new UI text goes through `t()` |
 | Themes | Colour tokens for light, dark and high contrast in `src/app.css`; no theme switch UI yet (Settings is not built) |
 | PWA | Ready-offline badge and update detection (`src/lib/app/pwa.svelte.ts`); no update banner or first-load progress screen yet |
@@ -143,8 +151,7 @@ fallback path's frame accuracy on real devices.
 
 ### Known gaps to fix in the step that touches them
 
-- **Step 1 leftovers:** the S2 New project screen (sample projects, Open a project file), the first-load progress
-  screen, Settings, and the theme switch. Samples need sample projects (step 7); opening files needs import (step 7).
+- **Step 1 leftovers:** the first-load progress screen, Settings, and the theme switch.
 - **Video layer gaps:** WebM and fragmented MP4 use the approximate fallback (a WebM demuxer, or Mediabunny, could
   give them exact times); edit lists are ignored; wide layouts are not built.
 - **Step 4 leftovers:** grid opacity is fixed (FR-CAL-04 asks for adjustable; needs a schema field, ask first).
@@ -153,15 +160,15 @@ fallback path's frame accuracy on real devices.
   events; check them on a real phone and iPad. A drag that turns into a pinch keeps moving the dragged handle.
 - **Temporary dataset clips** (MIT, gitignored, `public/samples/SOURCES.md`) are not shipped. If Simon chooses to ship
   them, they need their attribution notice; otherwise remove the `.gitignore` line and the `excludeSamples` plugin.
-- **Animated sample clips** (`public/sample-clips/`, MIT, `npm run samples:make`) are placeholders for filmed samples
-  and are not yet offered in the app.
+- **Animated sample clips** (`public/sample-clips/`, MIT, `npm run samples:make`) are the shipped samples (New project
+  screen, precached for offline use). Filmed samples could be added beside them.
 - **Thumbnails** come from about 0.1 s into the video, not yet from the clip's start frame (needs the clip, step 3).
 - **Safari OPFS writes:** `mediaStore.put` needs `createWritable`. If an older Safari lacks it, add a worker that
   writes with `createSyncAccessHandle`.
 - **Step 8 leftovers:** everything in `docs/DEVICE-TESTING.md` (real-device AT-01, AT-09 with screen readers,
   AT-10, AT-12 numbers, AT-13 on Safari, touch, sharing, storage). Settings (theme choice, text size), the update
   banner and the first-load progress screen are still not built.
-- **Step 7 leftovers:** the sample projects screen (FR-PRJ-06), using the animated clips until filmed ones arrive. Allowing a re-encoded copy of the video
+- **Step 7 leftovers:** Allowing a re-encoded copy of the video
   for an analysis-only file (it would need re-timing the marks) is not built. No ZIP64, so project files stay under 4 GB.
 - **Step 6 leftovers:** graph pan and zoom (FR-ANL-04), the table rounding setting (FR-ANL-10, with Settings), saving
   the estimator choice, and storing cached fit results in `project.fits` (export should compute them).
