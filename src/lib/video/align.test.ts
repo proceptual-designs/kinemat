@@ -16,6 +16,7 @@ function fake(ptsUs: number[]): FrameSource & { asked: number[] } {
       asked.push(i);
       return {} as ImageBitmap;
     },
+    hasFrame: (i) => i % 2 === 0,
     close: () => undefined,
   };
 }
@@ -41,6 +42,13 @@ describe('alignToTimes', () => {
     expect(aligned.approximateTiming).toBe(true);
     for (let i = 0; i < stored.length; i++) await aligned.getFrame(i);
     expect(src.asked).toEqual([0, 1, 2, 2, 3, 4]);
+  });
+
+  it('asks the source whether the nearest source frame is ready (playback pacing)', () => {
+    const stored = [0, 33_333, 66_667, 100_000, 133_333, 166_667];
+    const aligned = alignToTimes(fake([0, 40_000, 80_000, 120_000, 160_000]), stored);
+    // Source frames 0, 2 and 4 are ready; stored frames map to 0, 1, 2, 2, 3, 4.
+    expect(stored.map((_, i) => aligned.hasFrame(i))).toEqual([true, false, true, true, false, true]);
   });
 
   it('leaves a source alone when there are no stored times', () => {

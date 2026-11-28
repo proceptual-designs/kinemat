@@ -7,7 +7,6 @@
   import { t } from '../lib/i18n';
   import type { ProjectRecord } from '../lib/storage/rules';
   import { routeHref } from '../lib/ui/route';
-  import { VideoUnplayableError } from '../lib/video/probe';
 
   let {
     library,
@@ -26,24 +25,6 @@
   const standalone =
     matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
   let showIosHint = $state(isIos && !standalone && localStorage.getItem('kinemat.iosHintDismissed') !== '1');
-
-  async function chooseVideo(e: Event) {
-    const input = e.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
-    problem = '';
-    busy = { name: file.name, fraction: 0 };
-    try {
-      const id = await library.createFromFile(file, (f) => busy && (busy.fraction = f));
-      location.hash = routeHref({ name: 'project', id });
-    } catch (err) {
-      problem = err instanceof VideoUnplayableError ? t('new.cannotPlay') : err instanceof Error ? err.message : String(err);
-    } finally {
-      busy = null;
-      now = Date.now();
-    }
-  }
 
   async function chooseProjectFile(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
@@ -173,11 +154,10 @@
   </main>
 
   <div class="actions">
-    <label class="btn" class:disabled={busy !== null || library.mediaProblem !== '' || library.status !== 'ready'}>
+    <a class="btn" href={routeHref({ name: 'new' })}>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
       {t('home.newProject')}
-      <input class="visually-hidden" type="file" accept="video/*,.mov,.mp4,.webm" disabled={busy !== null || library.mediaProblem !== '' || library.status !== 'ready'} onchange={chooseVideo} />
-    </label>
+    </a>
     <label class="btn-2" class:disabled={busy !== null || library.status !== 'ready'}>
       {t('import.open')}
       <input class="visually-hidden" type="file" accept=".kinemat,application/zip,application/vnd.kinemat+zip" disabled={busy !== null || library.status !== 'ready'} onchange={chooseProjectFile} />

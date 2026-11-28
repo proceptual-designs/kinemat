@@ -36,6 +36,10 @@ export function alignToTimes(source: FrameSource, ptsUs: readonly number[]): Fra
       const k = Math.max(0, Math.min(ptsUs.length - 1, Math.round(i)));
       return source.getFrame(nearestIndex(source.ptsUs, ptsUs[k]!), stepping);
     },
+    hasFrame: (i) => {
+      const k = Math.max(0, Math.min(ptsUs.length - 1, Math.round(i)));
+      return source.hasFrame(nearestIndex(source.ptsUs, ptsUs[k]!));
+    },
     close: () => source.close(),
   };
 }

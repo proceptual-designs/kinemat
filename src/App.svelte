@@ -8,6 +8,7 @@
   import { parseRoute } from './lib/ui/route';
   import Bin from './screens/Bin.svelte';
   import Home from './screens/Home.svelte';
+  import NewProject from './screens/NewProject.svelte';
   import Workspace from './screens/Workspace.svelte';
 
   const library = new Library();
@@ -37,6 +38,8 @@
     <h1>{t('app.name')}</h1>
     <p>{library.errorText}</p>
   </main>
+{:else if route.name === 'new'}
+  <NewProject {library} {toast} />
 {:else if route.name === 'bin'}
   <Bin {library} {toast} />
 {:else if route.name === 'project'}

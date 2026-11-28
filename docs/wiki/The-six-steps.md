@@ -1,0 +1,69 @@
+# The six steps
+
+Every project goes through the same steps, shown along the top. A tick means a
+step is done. You can go back to any step at any time; nothing is lost. Undo and redo (the arrows in the header, or
+Z and Shift+Z) cover the clip, scale, axes and every mark.
+
+## 1. Clip
+
+Choose which part of the video to analyse.
+
+- The big buttons step one frame back or forward. Hold one to keep stepping. Arrow keys work too; Space plays.
+- Drag the **start** and **end** handles, or open the clip chip (*Clip 0–91 · 60 fps*) for exact settings.
+- **Step size:** mark every frame, or every 2nd, 3rd... frame for long or slow motion.
+- **Real frame rate:** leave it empty unless the video was filmed in slow motion. A phone's 240 fps slow-mo is often
+  saved as a 30 fps file; type 240 here so the times are right. Clear the box to undo.
+- **t = 0:** times are measured from the clip start by default.
+- Pinch or scroll to zoom; the hand button pans.
+
+The badge at the top left says *Exact frame times* when Kinemat read the time of every frame from the file. If it says
+*Frame timing approximate*, the browser could only play the video, not decode it frame by frame; times are then worked
+out from the frame rate and are less trustworthy. See [Troubleshooting](Troubleshooting.md).
+
+## 2. Scale
+
+Tell Kinemat how big things are. Drag the two ends of the stick onto something of known length, such as a metre ruler,
+then type the length and unit (m, cm or mm). Until you do, values stay in pixels.
+
+The reference must be **the same distance from the camera as the moving object** (in the plane of motion). A ruler on
+the floor in front of the trolley's path makes everything look slower than it is.
+
+## 3. Axes
+
+Drag the origin to a useful point (where the object starts, or the floor). The round handle turns the axes; +y is
+always 90° anticlockwise from +x. Turn on *Snap to 5°* to line up with a sloping track, and *Show grid* to check the
+axes match the scene.
+
+## 4. Track
+
+Mark the object on each frame.
+
+- **Touch:** tap the object. A loupe shows a magnified view; slide your finger to fine-tune and lift to place.
+- **Mouse:** click the object.
+- **Keyboard:** the arrow keys move a cross-hair (Shift for 10 pixels); Enter places a mark.
+- After each mark Kinemat moves to the next frame (turn this off in *Track options*).
+- Drag a mark, or select it and use the arrow keys, to correct it. *Delete mark* removes it.
+- Missed frames show as gaps in the mark strip. *Go to gap* jumps to one. *Fill gaps* interpolates them, but only do
+  that if you are sure; otherwise leave gaps, because Kinemat never invents data across a gap.
+- **Add track** marks a second object (up to 8), each with its own colour and shape. Track options also show a trail
+  and velocity and acceleration arrows on the video.
+
+Mark the same point on the object every time (the centre of a ball, a dot on a cart). Zoom in for accuracy.
+
+## 5. Analyse
+
+- Choose what to plot: any column against any other (*y* against *t*, *vx* against *t*, *y* against *x*...).
+- Tap a point to see that frame of the video. Tap *Adjust this mark* to fix it.
+- Drag across the graph (or use the range handles) to choose the **fit range**: only those points are fitted.
+- **Model to fit:** linear, quadratic, cubic or quartic. The fit card shows each parameter **± its standard
+  uncertainty**, R², and the *RMS residual*.
+- **Residuals** are the gaps between each point and the fitted curve. Turn on *Residuals* to see them under the graph.
+  A good fit leaves residuals scattered randomly around zero; a curve or pattern in them means the model is wrong
+  (try the next power, or a smaller range). The RMS residual is their typical size, in the plotted units.
+- **Table** shows every value. *Columns* adds velocity, acceleration, speed, residual and more. Velocity and
+  acceleration are estimated from neighbouring marks (finite differences), so they are noisier than positions:
+  fitting position against time is usually the better way to get them.
+
+## 6. Export
+
+See [Sharing and export](Sharing-and-export.md).

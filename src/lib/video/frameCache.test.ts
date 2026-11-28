@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FrameCache, frameBytes, missRange, prefetchRange, windowFrames } from './frameCache';
+import { FrameCache, frameBytes, missRange, prefetchRange, trimRange, windowFrames } from './frameCache';
 
 class Fake {
   closed = false;
@@ -29,6 +29,37 @@ describe('FrameCache', () => {
     expect(c.has(1)).toBe(true);
     expect(c.has(2)).toBe(false);
     expect(b.closed).toBe(true);
+  });
+
+  it('with a focus, keeps the frames ahead and drops the ones furthest behind first', () => {
+    const c = new FrameCache<Fake>(700);
+    c.focus(10, 1);
+    // Frames 6..12 arrive; playback reaches 10, then the next window (13, 14) arrives.
+    for (const i of [6, 7, 8, 9, 10, 11, 12]) c.put(i, new Fake(), 100);
+    for (const i of [6, 7, 8, 9, 10]) c.get(i); // shown: least recently used would drop 11 and 12 first
+    c.put(13, new Fake(), 100);
+    c.put(14, new Fake(), 100);
+    expect([6, 7, 8, 9, 10, 11, 12, 13, 14].filter((i) => c.has(i))).toEqual([8, 9, 10, 11, 12, 13, 14]);
+    // Even far ahead beats close behind: a whole prefetched window stays.
+    c.put(30, new Fake(), 100);
+    expect(c.has(8)).toBe(false);
+    expect(c.has(30)).toBe(true);
+    // Going backwards, frames ahead (higher) are dropped before those behind the way of travel.
+    c.focus(11, -1);
+    c.put(7, new Fake(), 100);
+    expect(c.has(30)).toBe(false);
+    expect(c.has(7)).toBe(true);
+  });
+
+  it('never drops the frame just stored, even far from the focus (someone is waiting for it)', () => {
+    const c = new FrameCache<Fake>(300);
+    c.focus(50, 1);
+    for (const i of [50, 51, 52]) c.put(i, new Fake(), 100);
+    const far = new Fake();
+    c.put(400, far, 100); // a graph thumbnail far away
+    expect(far.closed).toBe(false);
+    expect(c.has(400)).toBe(true);
+    expect(c.bytes).toBe(300);
   });
 
   it('never closes the pinned frame (the one on screen)', () => {
@@ -70,6 +101,14 @@ describe('direction-aware decoding (NFR-PERF-01)', () => {
     expect(missRange(2, -1, 12, 99)).toEqual([0, 11]); // slides inside, keeps 12 frames
     expect(missRange(97, 1, 12, 99)).toEqual([88, 99]);
     expect(missRange(3, 1, 12, 5)).toEqual([0, 5]); // a short video: all of it
+  });
+
+  it('does not decode again the frames at the near end of a miss that are already here', () => {
+    const ready = (f: number) => f >= 30 && f <= 35;
+    expect(trimRange(28, 60, 40, 1, (f) => f <= 38)).toEqual([39, 60]);
+    expect(trimRange(28, 60, 40, 1, ready)).toEqual([28, 60]); // 28 is missing: keep from there
+    expect(trimRange(20, 50, 30, -1, (f) => f >= 33)).toEqual([20, 32]);
+    expect(trimRange(28, 60, 28, 1, () => true)).toEqual([28, 60]); // never past the frame asked for
   });
 
   it('prefetches the next frames in the direction of travel, once', () => {

@@ -23,6 +23,7 @@
     index = $bindable(0),
     playing = $bindable(false),
     speed = 0.5,
+    ready,
     stride = 1,
     min = 0,
     max,
@@ -33,6 +34,8 @@
     index?: number;
     playing?: boolean;
     speed?: number;
+    /** Whether a frame is decoded (see Transport). */
+    ready?: (index: number) => boolean;
     stride?: number;
     min?: number;
     max?: number;
@@ -61,7 +64,7 @@
       <rect x={index - min} y="0" width={Math.max(0.6, stride)} height="10" fill="var(--brand)" opacity="0.9" />
     </svg>
   {/if}
-  <Transport bind:this={transport} {ptsUs} {clip} bind:index bind:playing {speed} {stride} {min} max={hi} />
+  <Transport bind:this={transport} {ptsUs} {clip} bind:index bind:playing {speed} {stride} {min} max={hi} {ready} />
 </section>
 
 <style>

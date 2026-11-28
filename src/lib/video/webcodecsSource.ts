@@ -1,6 +1,6 @@
 /** FrameSource over WebCodecs in a worker, with a byte-capped frame cache on this side. */
 import { codecName } from './codecs';
-import { FrameCache, frameBytes, missRange, prefetchRange, windowFrames } from './frameCache';
+import { FrameCache, frameBytes, missRange, prefetchRange, trimRange, windowFrames } from './frameCache';
 import type { FromWorker, OpenedInfo, ToWorker } from './protocol';
 import { VideoOpenError, type FrameSource } from './types';
 
@@ -72,6 +72,9 @@ export class WebCodecsSource implements FrameSource {
       if (this.last >= 0 && i !== this.last) this.dir = i < this.last ? -1 : 1;
       this.last = i;
     }
+    // Every request moves the focus (a thumbnail or export far away too), so what is kept is
+    // always around the frames being used.
+    this.cache.focus(i, this.dir);
     const hit = this.cache.get(i);
     if (hit) {
       this.cache.pin(i);
@@ -91,10 +94,17 @@ export class WebCodecsSource implements FrameSource {
     });
     if (!this.isRequested(i)) {
       // Mostly in the direction of travel, so the next steps are ready.
-      const [from, to] = missRange(i, this.dir, this.window, this.ptsUs.length - 1);
+      const [a, b] = missRange(i, this.dir, this.window, this.ptsUs.length - 1);
+      // Do not decode again what is already here or on its way (playback that outruns the decoder
+      // used to re-request the frames just behind it).
+      const [from, to] = trimRange(a, b, i, this.dir, (f) => this.cache.has(f) || this.isRequested(f));
       this.request(from, to);
     }
     return promise;
+  }
+
+  hasFrame(index: number): boolean {
+    return this.cache.has(index);
   }
 
   close(): void {
@@ -134,11 +144,17 @@ export class WebCodecsSource implements FrameSource {
       return;
     }
     if (m.type === 'frame') {
-      this.cache.put(m.index, m.bitmap, frameBytes(this.width, this.height));
+      // A frame decoded again (overlapping windows) keeps the cached copy: someone may be drawing it.
+      let bitmap = this.cache.get(m.index);
+      if (bitmap) m.bitmap.close();
+      else {
+        bitmap = m.bitmap;
+        this.cache.put(m.index, bitmap, frameBytes(this.width, this.height));
+      }
       const list = this.waiters.get(m.index);
       if (list) {
         this.waiters.delete(m.index);
-        list.forEach((w) => w.resolve(m.bitmap));
+        list.forEach((w) => w.resolve(bitmap));
       }
     } else if (m.type === 'decoded' || m.type === 'decode-failed') {
       const range = this.requests.get(m.id);

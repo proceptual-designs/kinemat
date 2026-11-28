@@ -104,6 +104,11 @@ export class ElementSource implements FrameSource {
     }
   }
 
+  /** The element seeks on demand and has no cache to ask: playback paces itself as before. */
+  hasFrame(): boolean {
+    return true;
+  }
+
   getFrame(index: number): Promise<ImageBitmap> {
     const i = Math.max(0, Math.min(this.ptsUs.length - 1, Math.round(index)));
     const run = async () => {

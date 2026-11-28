@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { makeWebm } from './support/media';
+import { makeWebm, chooseVideo } from './support/media';
 
 test.describe('project library (IndexedDB and OPFS)', () => {
   // MediaRecorder WebM and OPFS createWritable are exercised in Chromium only; other engines
@@ -11,7 +11,7 @@ test.describe('project library (IndexedDB and OPFS)', () => {
     await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
 
     const video = await makeWebm(page);
-    await page.locator('input[type=file]').first().setInputFiles({ name: 'ball toss.webm', mimeType: 'video/webm', buffer: video });
+    await chooseVideo(page, { name: 'ball toss.webm', mimeType: 'video/webm', buffer: video });
 
     // Creating a project opens it.
     await expect(page).toHaveURL(/#\/project\/[0-9a-f-]{36}$/);

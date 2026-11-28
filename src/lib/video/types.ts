@@ -20,6 +20,9 @@ export interface FrameSource {
    */
   /** `stepping`: the request comes from the student moving through the video (its direction steers prefetching). */
   getFrame(index: number, stepping?: boolean): Promise<ImageBitmap>;
+  /** True when frame `index` can be shown at once. Playback waits for frames that are not, rather
+   *  than pausing and jumping (see `src/lib/video/playback.ts`). */
+  hasFrame(index: number): boolean;
   close(): void;
 }
 

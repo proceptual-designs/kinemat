@@ -1,46 +1,68 @@
 # Kinemat
 
-Free, open-source video motion analysis for the classroom. Web and mobile first, works offline
-on phones, tablets and Chromebooks. Pronounced "kin-e-mate".
+Free, open-source video motion analysis for high school physics and maths. Film something moving, mark it frame by
+frame, and get tables, graphs and fitted equations with uncertainties. Web and mobile first: it runs in the browser on
+phones, tablets, Chromebooks and laptops, works offline after the first visit, and never uploads your video.
+Pronounced "kin-e-mate".
 
-Status: build step 1 done (storage and project list). Video decoding, calibration, tracking and analysis
-are not built yet.
+- **Use it:** https://kinemat.pages.dev
+- **User guide:** [docs/wiki/Home.md](docs/wiki/Home.md) (quick start, the six steps, filming tips, sample videos and
+  real-world datasets, export, teacher notes, troubleshooting)
+
+## Features
+
+- Six steps: **Clip** (frame-accurate stepping, start and end, step size, slow-motion frame rate), **Scale** (a stick
+  on something of known length), **Axes** (origin and angle), **Track** (tap with a magnifying loupe, click, or
+  keyboard; up to 8 tracks; gaps kept as gaps), **Analyse** (any column against any other, polynomial fits with
+  parameter uncertainties, R² and residuals, a table), **Export** (CSV, clipboard, graph PNG or SVG, frame PNG, and
+  `.kinemat` project files with or without the video).
+- Exact frame times from the file (WebCodecs), with a clearly badged fallback when a browser can only play a video.
+- Five animated sample projects with known answers: a thrown ball, a trolley, a dropped ball, a pendulum and
+  colliding carts.
+- Offline after the first load, autosave, undo and redo, recently deleted, keyboard complete, light, dark and
+  high-contrast themes.
 
 ## Develop
 
 ```
 npm install
-npm run dev        # local dev server
-npm run check      # type check
-npm test           # unit tests
-npm run build      # production build into dist/
-npm run test:e2e   # needs: npx playwright install, then npm run build first
+npm run dev          # local dev server
+npm run check        # svelte-check: 0 errors, 0 warnings
+npm test             # Vitest unit tests
+npm run build        # production build into dist/
+npm run test:e2e     # Playwright (npx playwright install once; npm run build first)
+npm run samples:make # regenerate the animated sample clips (npm run build first)
 ```
+
+`AGENTS.md` is the guide for contributors, human or AI. `docs/SRS.md` holds the requirements and `docs/DECISIONS.md`
+the decisions log.
 
 ## Layout
 
 ```
-src/lib/analysis   velocity, acceleration and polynomial fitting (tested)
-src/lib/project    project file types, migration and validation (schema version 1)
-src/lib/storage    IndexedDB projects, OPFS media by SHA-256, bin rules, autosave
+src/lib/analysis   calibration, velocity and acceleration estimators, polynomial fits (tested)
+src/lib/project    project schema, migration and validation; clip, tracks and undo history
+src/lib/storage    IndexedDB projects, OPFS media by SHA-256, bin rules, autosave, rescue copy
+src/lib/video      MP4 demux, WebCodecs decoding in a worker, frame cache, element fallback
+src/lib/export     CSV, graph and frame images, .kinemat project files
+src/lib/app        app state: project library, samples, service worker status
+src/lib/ui         routing, zoom and pan, loupe placement, themes
 src/lib/i18n       UI strings (en-AU)
-src/lib/app        app state (project library, service worker status)
-src/lib/video      video probe now; WebCodecs video layer next
-src/screens        Home, Recently deleted, workspace
-src/components     shared UI (sheet, toast, project card, storage meter)
-public/_headers    Cloudflare Pages security headers and cache rules
-e2e/               Playwright smoke test
-docs/              decisions summary
+src/screens        Home, New project, Recently deleted, Workspace
+src/steps          the six workspace steps
+src/components     shared UI (video canvas, overlays, graph, sheet, toast...)
+public/sample-clips  the animated sample clips and their truth files
+scripts/sample-clips the generator for those clips
+e2e/               Playwright tests
+docs/              requirements, decisions, device testing, user guide (docs/wiki)
 ```
 
 ## Deploy
 
-Cloudflare Pages: build command `npm run build`, output directory `dist`.
+Cloudflare Pages, static, no backend. Every push to `main` deploys a preview at https://main.kinemat.pages.dev.
+Production (https://kinemat.pages.dev) is the `release` branch, moved forward with `git push origin main:release`.
+Build command `npm run build`, output directory `dist`. `public/_headers` holds the security and cache headers.
 
 ## Licence
 
-Not chosen yet (proposed: MIT or Apache-2.0). Add a LICENSE file before publishing.
-
-## Home
-
-Source: https://github.com/proceptual-designs/kinemat
+MIT (see `LICENSE`). The sample clips are generated by this project and are MIT too.

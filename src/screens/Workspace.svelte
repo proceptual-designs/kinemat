@@ -589,7 +589,7 @@
       {/snippet}
     </VideoCanvas>
     {#if step === 'clip'}
-      <ClipStep bind:this={clipStep} {ptsUs} bind:clip={() => project!.clip, setClip} bind:index bind:playing bind:speed />
+      <ClipStep bind:this={clipStep} {ptsUs} bind:clip={() => project!.clip, setClip} bind:index bind:playing bind:speed ready={(f) => source!.hasFrame(f)} />
     {:else if step === 'scale' || step === 'axes' || step === 'track'}
       <FrameBar
         bind:this={frameBar}
@@ -598,6 +598,7 @@
         bind:index
         bind:playing
         {speed}
+        ready={(f) => source!.hasFrame(f)}
         stride={tracking ? clip.step : 1}
         min={tracking ? clip.start : 0}
         max={tracking ? lastStepFrame : undefined}

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { a11yProblems, tabTo } from './support/a11y';
-import { makeCounterMp4 } from './support/media';
+import { makeCounterMp4, chooseVideo } from './support/media';
 
 /** Downloads, not a share sheet (headless browsers may offer one that never answers). */
 const noShare = () => Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true });
@@ -35,7 +35,7 @@ test.describe('hardening (step 8)', () => {
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
     const mp4 = await makeCounterMp4(page);
     test.skip(mp4 === null, 'This browser cannot encode H.264');
-    await page.locator('input[type=file]').first().setInputFiles({ name: 'counter.mp4', mimeType: 'video/mp4', buffer: mp4! });
+    await chooseVideo(page, { name: 'counter.mp4', mimeType: 'video/mp4', buffer: mp4! });
     await expect(page.getByRole('slider', { name: /Video/ })).toBeVisible();
     await expect(page.getByText(/Exact frame times/)).toBeVisible(); // the video worker loaded offline too
 
@@ -62,8 +62,13 @@ test.describe('hardening (step 8)', () => {
     const check = async (where: string) => problems.push(...(await a11yProblems(page)).map((p) => `${where}: ${p}`));
     await check('Home');
 
-    // New project: Tab to the file input and open it with Enter.
-    const fileInput = page.locator('input[type=file]').first();
+    // New project: Tab to the New project button, Enter, then Tab to the video input and Enter.
+    const newProject = page.getByRole('link', { name: 'New project' });
+    await tabTo(page, focused(newProject));
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'New project' })).toBeVisible();
+    await check('New project');
+    const fileInput = page.locator('input[type=file][accept^="video"]');
     await tabTo(page, focused(fileInput));
     // The input is reachable by Tab; Enter opens the system file picker on a real device. Headless
     // browsers do not always open it from a key press, so the file is set directly if they do not.
@@ -176,7 +181,7 @@ test.describe('hardening (step 8)', () => {
     await page.goto('/');
     const mp4 = await makeCounterMp4(page);
     test.skip(mp4 === null, 'This browser cannot encode H.264');
-    await page.locator('input[type=file]').first().setInputFiles({ name: 'counter.mp4', mimeType: 'video/mp4', buffer: mp4! });
+    await chooseVideo(page, { name: 'counter.mp4', mimeType: 'video/mp4', buffer: mp4! });
     await expect(page.getByText(/Exact frame times/)).toBeVisible();
     await page.getByRole('button', { name: /^4\. Track/ }).click();
     const box = (await page.locator('rect.surface').boundingBox())!;
@@ -204,7 +209,7 @@ test.describe('hardening (step 8)', () => {
 
     const mp4 = await makeCounterMp4(page, { width: 1920, height: 1080, frames: 90, gop: 30, block: 64, rowY: 500 });
     test.skip(mp4 === null, 'This browser cannot encode 1080p H.264');
-    await page.locator('input[type=file]').first().setInputFiles({ name: 'hd.mp4', mimeType: 'video/mp4', buffer: mp4! });
+    await chooseVideo(page, { name: 'hd.mp4', mimeType: 'video/mp4', buffer: mp4! });
     const video = page.getByRole('slider', { name: /Video/ });
     await expect(video).toBeVisible();
     const d = () => page.evaluate(() => JSON.parse(JSON.stringify((window as unknown as { kinematDiag: unknown }).kinematDiag)) as { firstFrameMs: number; stepsMs: number[]; marksMs: number[] });

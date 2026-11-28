@@ -8,7 +8,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { test } from '@playwright/test';
 import { writeMp4 } from '../../src/lib/video/testing/mp4Writer';
-import { BALL_R, FLOOR, H, PX_PER_M, SCENES, W, X0, toImage } from './scenes';
+import { BALL_R, BOB_R, FLOOR, H, PX_PER_M, SCENES, W, X0, toImage } from './scenes';
 
 const OUT = 'public/sample-clips';
 
@@ -20,9 +20,10 @@ for (const make of SCENES) {
     test.setTimeout(120_000);
     await page.goto('/'); // a secure origin, which WebCodecs needs
     const px = scene.frames.map((f) => toImage(f.x, f.y));
+    const px2 = scene.frames2?.map((f) => toImage(f.x, f.y)) ?? null;
     const encoded = await page.evaluate(
       async (s) => {
-        const config: VideoEncoderConfig = { codec: 'avc1.420028', width: s.W, height: s.H, bitrate: 1_200_000, framerate: s.fps, avc: { format: 'avc' } };
+        const config: VideoEncoderConfig = { codec: 'avc1.420028', width: s.W, height: s.H, bitrate: 4_000_000, bitrateMode: 'variable', latencyMode: 'quality', framerate: s.fps, avc: { format: 'avc' } };
         if (!(await VideoEncoder.isConfigSupported(config)).supported) throw new Error('H.264 encoding is not available in this browser');
         const chunks: Array<{ data: string; key: boolean }> = [];
         let description = '';
@@ -130,6 +131,30 @@ for (const make of SCENES) {
               ctx.arc(x + dx, s.FLOOR - m(0.025), m(0.025), 0, Math.PI * 2);
               ctx.fill();
             }
+          } else if (s.thing === 'carts') {
+            const pts = [s.px[i]!, s.px2![i]!];
+            s.carts!.forEach((c, k) => {
+              const [cx, cy] = pts[k]!;
+              const w = m(c.w);
+              const h = m(c.h);
+              ctx.fillStyle = c.colour;
+              ctx.fillRect(cx - w / 2, cy - h / 2, w, h);
+              ctx.fillStyle = '#222';
+              for (const dx of [-w / 3, w / 3]) {
+                ctx.beginPath();
+                ctx.arc(cx + dx, s.FLOOR - m(0.025), m(0.025), 0, Math.PI * 2);
+                ctx.fill();
+              }
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath();
+              ctx.arc(cx, cy, 6, 0, Math.PI * 2); // the dot to mark
+              ctx.fill();
+              ctx.fillStyle = '#3d3a33';
+              ctx.font = '600 14px system-ui, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText(c.label, cx, cy - h / 2 - 8);
+              ctx.textAlign = 'left';
+            });
           } else {
             const [px0, py0] = s.pivotPx!;
             ctx.fillStyle = '#5b5447';
@@ -140,10 +165,42 @@ for (const make of SCENES) {
             ctx.moveTo(px0, py0);
             ctx.lineTo(x, y);
             ctx.stroke();
-            ball(x, y, m(0.04));
+            ball(x, y, m(s.BOB_R));
+            // Dimension line beside the rest position: pivot to the ball's centre (centre of mass).
+            const dx = px0 - 110;
+            const yEnd = py0 + m(s.length!);
+            ctx.strokeStyle = '#3d3a33';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            ctx.moveTo(px0, py0);
+            ctx.lineTo(dx - 8, py0);
+            ctx.moveTo(px0, yEnd);
+            ctx.lineTo(dx - 8, yEnd);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.beginPath();
+            ctx.moveTo(dx, py0);
+            ctx.lineTo(dx, yEnd);
+            ctx.moveTo(dx - 5, py0 + 9);
+            ctx.lineTo(dx, py0);
+            ctx.lineTo(dx + 5, py0 + 9);
+            ctx.moveTo(dx - 5, yEnd - 9);
+            ctx.lineTo(dx, yEnd);
+            ctx.lineTo(dx + 5, yEnd - 9);
+            ctx.stroke();
+            ctx.fillStyle = '#3d3a33';
+            ctx.font = '600 15px system-ui, sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText(`L = ${s.length!.toFixed(2)} m`, dx - 10, (py0 + yEnd) / 2 + 5);
+            ctx.font = '12px system-ui, sans-serif';
+            ctx.fillText('pivot to centre of ball', dx - 10, (py0 + yEnd) / 2 + 22);
+            ctx.textAlign = 'left';
           }
           const frame = new VideoFrame(canvas, { timestamp: Math.round((i * 1e6) / s.fps), duration: Math.round(1e6 / s.fps) });
-          enc.encode(frame, { keyFrame: i % s.fps === 0 });
+          // A keyframe every quarter second: seeking and each decode window start close to one,
+          // so playback on slow devices wastes little decoding (costs a little file size).
+          enc.encode(frame, { keyFrame: i % Math.max(1, Math.round(s.fps / 4)) === 0 });
           frame.close();
           if (failure) throw failure;
           if (enc.encodeQueueSize > 4) await new Promise((r) => setTimeout(r, 0));
@@ -161,10 +218,14 @@ for (const make of SCENES) {
         FLOOR,
         PX: PX_PER_M,
         BALL_R,
+        BOB_R,
+        length: scene.length ?? null,
         fps: scene.fps,
         title: scene.title,
         thing: scene.thing,
         px,
+        px2,
+        carts: scene.carts ?? null,
         stickA: toImage(...scene.stick.a),
         stickB: toImage(...scene.stick.b),
         pivotPx: scene.pivot ? toImage(...scene.pivot) : null,
@@ -196,6 +257,7 @@ for (const make of SCENES) {
           truth: scene.truth,
           // The object's centre in image pixels, one per frame (for tests and checking marks).
           positions: px.map(([x, y]) => [Number(x.toFixed(3)), Number(y.toFixed(3))]),
+          ...(px2 ? { positions2: px2.map(([x, y]) => [Number(x.toFixed(3)), Number(y.toFixed(3))]) } : {}),
         },
         null,
         1,
