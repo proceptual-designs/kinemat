@@ -16,6 +16,7 @@ interface Truth {
   truth: Record<string, number | string>;
   positions: [number, number][];
   positions2?: [number, number][];
+  stick: { a: [number, number]; b: [number, number]; lengthM: number };
 }
 const clip = (name: string) => ({
   mp4: readFileSync(`public/sample-clips/${name}.mp4`),
@@ -37,7 +38,35 @@ async function openSample(page: Page, title: string) {
   await page.getByRole('button', { name: title }).click();
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   await expect(page.getByText(/Exact frame times/)).toBeVisible();
-  // The copy starts with the scale set from the ruler.
+  // Nothing is preset: the student sets the scale and axes.
+  await expect(page.getByRole('button', { name: /^2\. Scale/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^2\. Scale, done/ })).toHaveCount(0);
+}
+
+/** Where image point (x, y) is on screen: the frame canvas shows the whole image, centred. */
+async function toScreen(page: Page, t: Truth, [x, y]: [number, number]): Promise<[number, number]> {
+  const box = (await page.locator('.frame canvas').boundingBox())!;
+  const s = Math.min(box.width / t.width, box.height / t.height);
+  return [box.x + (box.width - t.width * s) / 2 + x * s, box.y + (box.height - t.height * s) / 2 + y * s];
+}
+
+/** Set the scale as a student does: drag each end of the stick onto an end of the 1 m ruler. */
+async function setScale(page: Page, t: Truth) {
+  await page.getByRole('button', { name: /^2\. Scale/ }).click();
+  for (const [label, end] of [[/^Stick end 1/, t.stick.a], [/^Stick end 2/, t.stick.b]] as const) {
+    const handle = (await page.getByRole('button', { name: label }).boundingBox())!;
+    const [tx, ty] = await toScreen(page, t, end);
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(tx, ty, { steps: 8 });
+    await page.mouse.up();
+  }
+  await page.getByLabel('Length').fill(String(t.stick.lengthM));
+  await page.getByLabel('Length').press('Enter');
+  await page.getByLabel('Unit').selectOption('m');
+  const readout = await page.getByText(/^Scale: [\d.]+ px per m/).textContent();
+  const pxPerM = Number(/Scale: ([\d.]+)/.exec(readout!)![1]);
+  expect(Math.abs(pxPerM / t.pxPerMetre - 1)).toBeLessThan(0.01); // within a pixel or so at each end
   await expect(page.getByRole('button', { name: /^2\. Scale, done/ })).toBeVisible();
 }
 
@@ -55,13 +84,9 @@ async function markFrames(page: Page, positions: [number, number][], from: numbe
   await page.keyboard.press('Home');
   for (let i = 0; i < from; i++) await page.keyboard.press('ArrowRight');
   await expect(video).toHaveAttribute('aria-valuenow', String(from));
-  const box = (await page.locator('.frame canvas').boundingBox())!;
-  const s = Math.min(box.width / t.width, box.height / t.height);
-  const x0 = box.x + (box.width - t.width * s) / 2;
-  const y0 = box.y + (box.height - t.height * s) / 2;
   for (let f = from; f < from + count; f++) {
-    const [x, y] = positions[f]!;
-    await page.mouse.click(x0 + x * s, y0 + y * s);
+    const [sx, sy] = await toScreen(page, t, positions[f]!);
+    await page.mouse.click(sx, sy);
   }
 }
 
@@ -104,6 +129,7 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     test.setTimeout(90_000);
     const { truth: t } = clip('projectile');
     await openSample(page, 'Thrown ball');
+    await setScale(page, t);
     await page.getByRole('button', { name: /^4\. Track/ }).click();
     const launch = Math.round(num(t.truth.launchTime) * t.fps);
     const flight = Math.floor(num(t.truth.flightTime) * t.fps);
@@ -118,6 +144,7 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     test.setTimeout(90_000);
     const { truth: t } = clip('constant-velocity');
     await openSample(page, 'Trolley');
+    await setScale(page, t);
     await page.getByRole('button', { name: /^4\. Track/ }).click();
     const start = Math.round(num(t.truth.startTime) * t.fps);
     await markFrames(page, t.positions, start, inView(t, t.positions, start), t);
@@ -129,6 +156,7 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     test.setTimeout(90_000);
     const { truth: t } = clip('free-fall');
     await openSample(page, 'Dropped ball');
+    await setScale(page, t);
     await page.getByRole('button', { name: /^4\. Track/ }).click();
     const fall = Math.floor(num(t.truth.firstImpact) * t.fps);
     await markFrames(page, t.positions, 0, fall + 1, t);
@@ -140,6 +168,7 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     test.setTimeout(120_000);
     const { truth: t } = clip('pendulum');
     await openSample(page, 'Pendulum');
+    await setScale(page, t);
     await page.getByRole('button', { name: /^4\. Track/ }).click();
     await markFrames(page, t.positions, 0, t.frames, t);
     const cols = await exportCsv(page);
@@ -160,6 +189,7 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     test.setTimeout(150_000);
     const { truth: t } = clip('collision');
     await openSample(page, 'Colliding carts');
+    await setScale(page, t);
     await page.getByRole('button', { name: /^4\. Track/ }).click();
     await markFrames(page, t.positions, 0, inView(t, t.positions, 0), t);
     await page.getByRole('button', { name: 'Add track' }).click();

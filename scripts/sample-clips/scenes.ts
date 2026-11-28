@@ -93,7 +93,7 @@ export function projectile(): Scene {
   const seconds = pause + (leaveX - x0) / vx;
   return {
     name: 'projectile',
-    title: 'Thrown ball (animated)',
+    title: 'Thrown ball',
     fps,
     frames: frames(fps, seconds, at),
     thing: 'ball',
@@ -124,7 +124,7 @@ export function constantVelocity(): Scene {
   const seconds = pause + (RIGHT_EDGE + 0.12 + 0.05 - x0) / v;
   return {
     name: 'constant-velocity',
-    title: 'Constant velocity (animated)',
+    title: 'Trolley',
     fps,
     frames: frames(fps, seconds, (t) => ({ x: x0 + v * Math.max(0, t - pause), y: 0.07 })),
     thing: 'cart',
@@ -171,7 +171,7 @@ export function freeFall(): Scene {
   };
   return {
     name: 'free-fall',
-    title: 'Dropped ball (animated)',
+    title: 'Dropped ball',
     fps,
     frames: frames(fps, rest + 0.4, at),
     thing: 'ball',
@@ -234,7 +234,7 @@ export function pendulum(): Scene {
   const thetaAt = (t: number) => states[Math.min(states.length - 1, Math.round(t / dt))]!.th;
   return {
     name: 'pendulum',
-    title: 'Pendulum (animated)',
+    title: 'Pendulum',
     fps,
     frames: frames(fps, seconds, (t) => {
       const a = thetaAt(t);
@@ -288,7 +288,7 @@ export function collision(): Scene {
   const b = (t: number): SceneFrame => ({ x: t <= tc ? xB0 : xB0 + vB2 * (t - tc), y: lookB.h / 2 + 0.05 });
   return {
     name: 'collision',
-    title: 'Colliding carts (animated)',
+    title: 'Colliding carts',
     fps,
     frames: frames(fps, seconds, a),
     frames2: frames(fps, seconds, b),

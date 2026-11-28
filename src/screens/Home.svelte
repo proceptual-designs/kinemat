@@ -3,7 +3,7 @@
   import Sheet from '../components/Sheet.svelte';
   import StorageMeter from '../components/StorageMeter.svelte';
   import type { Library } from '../lib/app/library.svelte';
-  import { pwa } from '../lib/app/pwa.svelte';
+  import { applyUpdate, pwa } from '../lib/app/pwa.svelte';
   import { t } from '../lib/i18n';
   import type { ProjectRecord } from '../lib/storage/rules';
   import { routeHref } from '../lib/ui/route';
@@ -104,6 +104,12 @@
   </header>
 
   <main>
+    {#if pwa.updateReady}
+      <aside class="hint update" aria-labelledby="update-text">
+        <span id="update-text">{t('update.ready')}</span>
+        <button type="button" class="btn" onclick={applyUpdate}>{t('update.now')}</button>
+      </aside>
+    {/if}
     {#if showIosHint}
       <aside class="hint">
         <span>{t('home.iosHint')}</span>
@@ -218,6 +224,8 @@
     background: var(--info-bg); border: 1px solid var(--info-line); font-size: 14px; line-height: 1.4;
   }
   .hint span { flex: 1; padding-top: 4px; }
+  .hint.update { align-items: center; padding-right: 8px; }
+  .hint.update span { padding-top: 0; }
   .problem {
     margin: 0; padding: 12px; border-radius: var(--radius); border: 2px solid var(--danger);
     background: var(--surface); font-size: 15px; line-height: 1.45;

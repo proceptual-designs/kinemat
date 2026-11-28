@@ -3,8 +3,8 @@
 ## Built-in samples
 
 Five animated samples come with Kinemat (*New project*, *Or start from a sample*). They are generated from exact
-physics, so the right answers are known. Each opens as your own copy with the scale already set from its 1 m ruler and
-the origin on the floor. They work offline.
+physics, so the right answers are known. Each opens as your own copy with nothing set: students set the scale from the
+1 m ruler and choose the axes, as they would with their own video. They work offline.
 
 | Sample | What happens | What to find |
 |---|---|---|

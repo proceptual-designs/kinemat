@@ -18,6 +18,8 @@ export const enAU = {
   'home.edited': 'Edited {when}',
   'home.marks': '{count} marks',
   'home.noMarks': 'no marks',
+  'update.ready': 'A new version of Kinemat is ready. Your projects are saved and stay as they are.',
+  'update.now': 'Update now',
   'home.iosHint': 'On iPhone or iPad, tap Share, then Add to Home Screen. Your projects are kept safer that way.',
   'home.dismissTip': 'Dismiss tip',
 
@@ -81,10 +83,8 @@ export const enAU = {
   'sample.freeFall': 'Dropped ball',
   'sample.pendulum': 'Pendulum',
   'sample.collision': 'Colliding carts',
-  'sample.note': 'Animated samples with a 1 m ruler. Each opens as your own copy with the scale already set.',
+  'sample.note': 'Animated, with a 1 m ruler and known answers. Each opens as your own copy: set the scale from the ruler and choose the axes, as with your own video.',
   'sample.missing': 'The sample could not be loaded. If this is the first time Kinemat has opened on this device, connect to the internet once and try again.',
-  'sample.damaged': 'The sample could not be opened: its description is damaged. Reload Kinemat and try again.',
-  'sample.mismatch': 'The sample could not be opened: its video does not match its description. Reload Kinemat and try again.',
   'new.cannotPlay': 'This browser cannot play this video. Try an MP4 (H.264) video, or on iPhone set Camera, Formats, Most Compatible, then film again.',
   'new.storedLocally': 'The video stays on this device. Nothing is uploaded.',
 
