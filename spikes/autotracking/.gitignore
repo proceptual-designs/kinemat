@@ -1,0 +1,7 @@
+results*/
+consensus/
+overlays/
+ov_*/
+grid/
+sheets/
+*.png

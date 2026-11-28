@@ -1,0 +1,2252 @@
+{
+ "morpheus-bouncing-ball-0__ball": {
+  "r": 18.771495518616952,
+  "scored": 86,
+  "methods": {
+   "ncc": {
+    "success": 0.0,
+    "rms": null,
+    "jitter": 3.6118496347744733,
+    "ms": 4.93,
+    "firstBad": 1
+   },
+   "ncc-update": {
+    "success": 0.0,
+    "rms": null,
+    "jitter": 1.378105756002959,
+    "ms": 1.52,
+    "firstBad": 1
+   },
+   "colour": {
+    "success": 1.0,
+    "rms": 4.062099262837131,
+    "jitter": 0.7718268530850871,
+    "ms": 0.27,
+    "firstBad": null
+   },
+   "motion": {
+    "success": 0.7209302325581395,
+    "rms": 1.444921195001818,
+    "jitter": 0.15197869114929644,
+    "ms": 0.09,
+    "firstBad": 63
+   },
+   "hybrid": {
+    "success": 0.0,
+    "rms": null,
+    "jitter": 1.378105756002959,
+    "ms": 1.46,
+    "firstBad": 1
+   },
+   "csrt": {
+    "success": 1.0,
+    "rms": 1.4060178015493787,
+    "jitter": 0.7600652759575468,
+    "ms": 43.13,
+    "firstBad": null
+   },
+   "kcf": {
+    "success": 0.0,
+    "rms": null,
+    "jitter": NaN,
+    "ms": 3.75,
+    "firstBad": 1
+   },
+   "mil": {
+    "success": 0.9302325581395349,
+    "rms": 3.616723756046378,
+    "jitter": 1.1484327663210971,
+    "ms": 69.58,
+    "firstBad": 81
+   },
+   "nanotrack": {
+    "success": 1.0,
+    "rms": 2.4009478977273457,
+    "jitter": 0.9495852911988868,
+    "ms": 7.1,
+    "firstBad": null
+   },
+   "vittrack": {
+    "success": 1.0,
+    "rms": 1.1986302219729539,
+    "jitter": 0.7052593858819644,
+    "ms": 7.16,
+    "firstBad": null
+   },
+   "v2": {
+    "success": 0.9534883720930233,
+    "rms": 1.431946751873046,
+    "jitter": 0.7170426900256207,
+    "ms": 66.02,
+    "firstBad": 83
+   },
+   "v2-gray": {
+    "success": 0.0,
+    "rms": null,
+    "jitter": 6.167849763441146,
+    "ms": 13.39,
+    "firstBad": 1
+   }
+  }
+ },
+ "morpheus-collision-equal-0__a": {
+  "r": 22.722205777391167,
+  "scored": 499,
+  "methods": {
+   "ncc": {
+    "success": 0.3466933867735471,
+    "rms": 0.7743718503805803,
+    "jitter": 1.3087091175187708,
+    "ms": 4.79,
+    "firstBad": 156
+   },
+   "ncc-update": {
+    "success": 0.3306613226452906,
+    "rms": 0.46697756413948677,
+    "jitter": 0.87158446909141,
+    "ms": 1.99,
+    "firstBad": 156
+   },
+   "colour": {
+    "success": 0.30861723446893785,
+    "rms": 2.8087120320820365,
+    "jitter": 1.8805876348246424,
+    "ms": 0.46,
+    "firstBad": 154
+   },
+   "motion": {
+    "success": 0.32064128256513025,
+    "rms": 2.8680189098519517,
+    "jitter": 1.6105246696280553,
+    "ms": 0.17,
+    "firstBad": 159
+   },
+   "hybrid": {
+    "success": 0.3306613226452906,
+    "rms": 0.46697756413948677,
+    "jitter": 0.8728628023395684,
+    "ms": 2.04,
+    "firstBad": 156
+   },
+   "csrt": {
+    "success": 0.9799599198396793,
+    "rms": 0.8029281514720918,
+    "jitter": 1.1880417439455433,
+    "ms": 58.98,
+    "firstBad": 159
+   },
+   "kcf": {
+    "success": 0.8897795591182365,
+    "rms": 3.306830046616195,
+    "jitter": 0.41352723060150837,
+    "ms": 11.55,
+    "firstBad": 159
+   },
+   "mil": {
+    "success": 0.8897795591182365,
+    "rms": 5.852964327614632,
+    "jitter": 1.1701959488513454,
+    "ms": 90.12,
+    "firstBad": 159
+   },
+   "nanotrack": {
+    "success": 0.9799599198396793,
+    "rms": 1.9141356158754874,
+    "jitter": 1.1325910309416698,
+    "ms": 9.15,
+    "firstBad": 159
+   },
+   "vittrack": {
+    "success": 0.9559118236472945,
+    "rms": 2.782309683725038,
+    "jitter": 1.189061916156745,
+    "ms": 8.83,
+    "firstBad": 159
+   },
+   "v2": {
+    "success": 0.9939879759519038,
+    "rms": 1.6040687604322523,
+    "jitter": 1.827484905369363,
+    "ms": 60.4,
+    "firstBad": 157
+   },
+   "v2-gray": {
+    "success": 0.9939879759519038,
+    "rms": 1.586644249564105,
+    "jitter": 1.8269664601791045,
+    "ms": 18.37,
+    "firstBad": 157
+   }
+  }
+ },
+ "morpheus-collision-equal-0__b": {
+  "r": 20.72964896828013,
+  "scored": 454,
+  "methods": {
+   "ncc": {
+    "success": 0.9845814977973568,
+    "rms": 2.3032567665998505,
+    "jitter": 0.975691263694916,
+    "ms": 5.86,
+    "firstBad": 161
+   },
+   "ncc-update": {
+    "success": 1.0,
+    "rms": 1.1861862065162097,
+    "jitter": 0.1641833084919462,
+    "ms": 2.13,
+    "firstBad": null
+   },
+   "colour": {
+    "success": 0.34140969162995594,
+    "rms": 2.8337231964769267,
+    "jitter": 1.0541305776167658,
+    "ms": 0.43,
+    "firstBad": 156
+   },
+   "motion": {
+    "success": 0.9581497797356828,
+    "rms": 5.2006409045815705,
+    "jitter": 0.7755259529083622,
+    "ms": 0.15,
+    "firstBad": 159
+   },
+   "hybrid": {
+    "success": 1.0,
+    "rms": 1.1861862065162097,
+    "jitter": 0.2109917495040669,
+    "ms": 2.11,
+    "firstBad": null
+   },
+   "csrt": {
+    "success": 1.0,
+    "rms": 1.2480535839716789,
+    "jitter": 0.3988764885886514,
+    "ms": 63.01,
+    "firstBad": null
+   },
+   "kcf": {
+    "success": 1.0,
+    "rms": 1.2664558983841863,
+    "jitter": 0.18709743671144635,
+    "ms": 9.57,
+    "firstBad": null
+   },
+   "mil": {
+    "success": 1.0,
+    "rms": 3.360641542291505,
+    "jitter": 1.7851133666262735,
+    "ms": 101.24,
+    "firstBad": null
+   },
+   "nanotrack": {
+    "success": 1.0,
+    "rms": 1.8622957960071271,
+    "jitter": 1.2210073809828172,
+    "ms": 9.93,
+    "firstBad": null
+   },
+   "vittrack": {
+    "success": 0.34801762114537443,
+    "rms": 1.9274132385419203,
+    "jitter": 1.1891203238155785,
+    "ms": 9.89,
+    "firstBad": 159
+   },
+   "v2": {
+    "success": 0.3964757709251101,
+    "rms": 0.260366921652991,
+    "jitter": 2.4418619970341724,
+    "ms": 51.78,
+    "firstBad": 162
+   },
+   "v2-gray": {
+    "success": 0.3964757709251101,
+    "rms": 0.26251703754278205,
+    "jitter": 2.441751250312181,
+    "ms": 10.14,
+    "firstBad": 162
+   }
+  }
+ },
+ "morpheus-collision-small-hits-big-0__big": {
+  "r": 19.75469363116845,
+  "scored": 225,
+  "methods": {
+   "ncc": {
+    "success": 1.0,
+    "rms": 0.5977381778401593,
+    "jitter": 0.024037198674330365,
+    "ms": 5.38,
+    "firstBad": null
+   },
+   "ncc-update": {
+    "success": 1.0,
+    "rms": 0.7326485631329022,
+    "jitter": 0.023116550560101184,
+    "ms": 1.7,
+    "firstBad": null
+   },
+   "colour": {
+    "success": 0.9911111111111112,
+    "rms": 4.324613170824487,
+    "jitter": 0.09600178090314378,
+    "ms": 0.3,
+    "firstBad": 182
+   },
+   "motion": {
+    "success": 0.0,
+    "rms": null,
+    "jitter": NaN,
+    "ms": 0.39,
+    "firstBad": 1
+   },
+   "hybrid": {
+    "success": 1.0,
+    "rms": 0.7326485631329022,
+    "jitter": 0.023116550560101184,
+    "ms": 1.69,
+    "firstBad": null
+   },
+   "csrt": {
+    "success": 1.0,
+    "rms": 0.7009554203254511,
+    "jitter": 0.3111295614971633,
+    "ms": 88.56,
+    "firstBad": null
+   },
+   "kcf": {
+    "success": 1.0,
+    "rms": 0.6036891034050736,
+    "jitter": 0.12934450614562748,
+    "ms": 10.75,
+    "firstBad": null
+   },
+   "mil": {
+    "success": 1.0,
+    "rms": 4.528379268410498,
+    "jitter": 0.29190646061933284,
+    "ms": 85.12,
+    "firstBad": null
+   },
+   "nanotrack": {
+    "success": 0.8844444444444445,
+    "rms": 1.990569854190775,
+    "jitter": 0.4844227578176249,
+    "ms": 8.23,
+    "firstBad": 199
+   },
+   "vittrack": {
+    "success": 0.8755555555555555,
+    "rms": 2.370931906103441,
+    "jitter": 0.2572276399456838,
+    "ms": 8.63,
+    "firstBad": 189
+   },
+   "v2": {
+    "success": 1.0,
+    "rms": 0.6021174928031178,
+    "jitter": 0.024682499869319505,
+    "ms": 48.78,
+    "firstBad": null
+   },
+   "v2-gray": {
+    "success": 1.0,
+    "rms": 0.6025641998056689,
+    "jitter": 0.024652773961397718,
+    "ms": 7.22,
+    "firstBad": null
+   }
+  }
+ },
+ "morpheus-collision-small-hits-big-0__small": {
+  "r": 12.85312533702941,
+  "scored": 225,
+  "methods": {
+   "ncc": {
+    "success": 1.0,
+    "rms": 0.6635083081547893,
+    "jitter": 0.25694250824096876,
+    "ms": 7.61,
+    "firstBad": null
+   },
+   "ncc-update": {
+    "success": 1.0,
+    "rms": 1.823385486396443,
+    "jitter": 0.25845688205951434,
+    "ms": 1.45,
+    "firstBad": null
+   },
+   "colour": {
+    "success": 0.8,
+    "rms": 3.013028342624742,
+    "jitter": 0.13784415810500564,
+    "ms": 0.45,
+    "firstBad": 181
+   },
+   "motion": {
+    "success": 0.9111111111111111,
+    "rms": 1.5837332651309564,
+    "jitter": 0.39530387262935446,
+    "ms": 0.08,
+    "firstBad": 200
+   },
+   "hybrid": {
+    "success": 1.0,
+    "rms": 1.823385486396443,
+    "jitter": 0.25845688205951434,
+    "ms": 1.44,
+    "firstBad": null
+   },
+   "csrt": {
+    "success": 1.0,
+    "rms": 1.0755718385816833,
+    "jitter": 0.416631080735905,
+    "ms": 59.46,
+    "firstBad": null
+   },
+   "kcf": {
+    "success": 1.0,
+    "rms": 2.778994920656513,
+    "jitter": 0.35091632401656153,
+    "ms": 5.4,
+    "firstBad": null
+   },
+   "mil": {
+    "success": 0.6311111111111111,
+    "rms": 3.677649301173566,
+    "jitter": 0.5676066301174539,
+    "ms": 72.4,
+    "firstBad": 66
+   },
+   "nanotrack": {
+    "success": 1.0,
+    "rms": 1.1815375419813672,
+    "jitter": 0.6214807688969815,
+    "ms": 7.75,
+    "firstBad": null
+   },
+   "vittrack": {
+    "success": 0.8488888888888889,
+    "rms": 1.0693628802957886,
+    "jitter": 0.5446380383939439,
+    "ms": 7.53,
+    "firstBad": 192
+   },
+   "v2": {
+    "success": 1.0,
+    "rms": 0.6657505991709931,
+    "jitter": 0.25755368634940684,
+    "ms": 62.45,
+    "firstBad": null
+   },
+   "v2-gray": {
+    "success": 1.0,
+    "rms": 0.6628960531286464,
+    "jitter": 0.2576668369002947,
+    "ms": 11.84,
+    "firstBad": null
+   }
+  }
+ },
+ "morpheus-double-pendulum-0__tip": {
+  "r": 21.7194671049816,
+  "scored": 4,
+  "methods": {
+   "ncc": {
+    "success": 0.75,
+    "rms": 2.1148117310243197,
+    "jitter": 5.017406420763421,
+    "ms": 5.68,
+    "firstBad": 1
+   },
+   "ncc-update": {
+    "success": 0.75,
+    "rms": 2.8871449686350323,
+    "jitter": 5.581414590215319,
+    "ms": 3.17,
+    "firstBad": 1
+   },
+   "colour": {
+    "success": 0.25,
+    "rms": 10.731025106230568,
+    "jitter": NaN,
+    "ms": 3.84,
+    "firstBad": 2
+   },
+   "motion": {
+    "success": 0.5,
+    "rms": 4.104732044136695,
+    "jitter": 2.8030608902790575,
+    "ms": 0.46,
+    "firstBad": 3
+   },
+   "hybrid": {
+    "success": 0.75,
+    "rms": 2.8871449686350323,
+    "jitter": 1.6264117090432118,
+    "ms": 5.72,
+    "firstBad": 1
+   },
+   "csrt": {
+    "success": 0.5,
+    "rms": 2.6422726855482286,
+    "jitter": 1.308789588272167,
+    "ms": 38.23,
+    "firstBad": 3
+   },
+   "kcf": {
+    "success": 0.25,
+    "rms": 8.550385544336015,
+    "jitter": NaN,
+    "ms": 5.84,
+    "firstBad": 2
+   },
+   "mil": {
+    "success": 0.75,
+    "rms": 7.419416692620838,
+    "jitter": 3.3251446306458625,
+    "ms": 54.85,
+    "firstBad": 2
+   },
+   "nanotrack": {
+    "success": 1.0,
+    "rms": 2.7434014253644214,
+    "jitter": 2.3902383976823236,
+    "ms": 5.75,
+    "firstBad": null
+   },
+   "vittrack": {
+    "success": 0.0,
+    "rms": null,
+    "jitter": 2.841725106745865,
+    "ms": 6.05,
+    "firstBad": 1
+   },
+   "v2": {
+    "success": 0.75,
+    "rms": 4.331964281209321,
+    "jitter": NaN,
+    "ms": 304.85,
+    "firstBad": 4
+   },
+   "v2-gray": {
+    "success": 1.0,
+    "rms": 3.887329825925189,
+    "jitter": 1.3433604120508023,
+    "ms": 70.44,
+    "firstBad": null
+   }
+  }
+ },
+ "morpheus-falling-apple-0__apple": {
+  "r": 43.490198248617865,
+  "scored": 38,
+  "methods": {
+   "ncc": {
+    "success": 0.2894736842105263,
+    "rms": 3.516331485473224,
+    "jitter": 0.33918949969795636,
+    "ms": 14.8,
+    "firstBad": 12
+   },
+   "ncc-update": {
+    "success": 0.2894736842105263,
+    "rms": 3.516331485473224,
+    "jitter": 0.33918949969795636,
+    "ms": 12.48,
+    "firstBad": 12
+   },
+   "colour": {
+    "success": 1.0,
+    "rms": 6.26981192962751,
+    "jitter": 1.0465745314349113,
+    "ms": 1.64,
+    "firstBad": null
+   },
+   "motion": {
+    "success": 0.13157894736842105,
+    "rms": 13.44471571584748,
+    "jitter": 2.111517085712651,
+    "ms": 0.65,
+    "firstBad": 1
+   },
+   "hybrid": {
+    "success": 0.9736842105263158,
+    "rms": 8.41140094108423,
+    "jitter": 2.714112466533566,
+    "ms": 14.64,
+    "firstBad": 38
+   },
+   "csrt": {
+    "success": 1.0,
+    "rms": 4.212118688870741,
+    "jitter": 0.7058945188013097,
+    "ms": 72.4,
+    "firstBad": null
+   },
+   "kcf": {
+    "success": 0.4473684210526316,
+    "rms": 6.852202781253877,
+    "jitter": 0.7731744558514542,
+    "ms": 5.63,
+    "firstBad": 18
+   },
+   "mil": {
+    "success": 0.8421052631578947,
+    "rms": 6.70679906885863,
+    "jitter": 1.9151233027544945,
+    "ms": 93.78,
+    "firstBad": 33
+   },
+   "nanotrack": {
+    "success": 1.0,
+    "rms": 6.2837948337369,
+    "jitter": 2.248374594257407,
+    "ms": 9.71,
+    "firstBad": null
+   },
+   "vittrack": {
+    "success": 1.0,
+    "rms": 5.000852940567993,
+    "jitter": 1.0225016654533126,
+    "ms": 9.24,
+    "firstBad": null
+   },
+   "v2": {
+    "success": 1.0,
+    "rms": 5.225255006651921,
+    "jitter": 1.1439074893398764,
+    "ms": 99.19,
+    "firstBad": null
+   },
+   "v2-gray": {
+    "success": 1.0,
+    "rms": 5.575750439426152,
+    "jitter": 0.9036796397863693,
+    "ms": 47.41,
+    "firstBad": null
+   }
+  }
+ },
+ "morpheus-falling-ball-0__ball": {
+  "r": 19.75469363116845,
+  "scored": 42,
+  "methods": {
+   "ncc": {
+    "success": 0.9523809523809523,
+    "rms": 0.5423292842687958,
+    "jitter": 1.0380708110238128,
+    "ms": 5.68,
+    "firstBad": 41
+   },
+   "ncc-update": {
+    "success": 0.9523809523809523,
+    "rms": 0.6705850177319671,
+    "jitter": 0.993755616561968,
+    "ms": 2.21,
+    "firstBad": 41
+   },
+   "colour": {
+    "success": 1.0,
+    "rms": 1.360783518086818,
+    "jitter": 0.22052721493040492,
+    "ms": 0.56,
+    "firstBad": null
+   },
+   "motion": {
+    "success": 0.0,
+    "rms": null,
+    "jitter": 0.26244578607974856,
+    "ms": 0.2,
+    "firstBad": 1
+   },
+   "hybrid": {
+    "success": 0.9761904761904762,
+    "rms": 1.0569222249955241,
+    "jitter": 1.1028529398066163,
+    "ms": 2.39,
+    "firstBad": 43
+   },
+   "csrt": {
+    "success": 1.0,
+    "rms": 1.5039815471788998,
+    "jitter": 0.3789386055166372,
+    "ms": 133.64,
+    "firstBad": null
+   },
+   "kcf": {
+    "success": 0.0,
+    "rms": null,
+    "jitter": 0.818442123121052,
+    "ms": 12.59,
+    "firstBad": 1
+   },
+   "mil": {
+    "success": 0.9761904761904762,
+    "rms": 3.2206866346405794,
+    "jitter": 0.872230191052962,
+    "ms": 117.83,
+    "firstBad": 43
+   },
+   "nanotrack": {
+    "success": 1.0,
+    "rms": 2.110221218730764,
+    "jitter": 1.5080118212871605,
+    "ms": 11.79,
+    "firstBad": null
+   },
+   "vittrack": {
+    "success": 1.0,
+    "rms": 0.9820589250159728,
+    "jitter": 0.33714066080192334,
+    "ms": 11.96,
+    "firstBad": null
+   },
+   "v2": {
+    "success": 0.9761904761904762,
+    "rms": 0.9179004865945517,
+    "jitter": 0.47020230168804156,
+    "ms": 32.56,
+    "firstBad": 43
+   },
+   "v2-gray": {
+    "success": 0.9761904761904762,
+    "rms": 0.6633080306406606,
+    "jitter": 2.6496012738859887,
+    "ms": 6.19,
+    "firstBad": 43
+   }
+  }
+ },
+ "morpheus-holonomic-pendulum-1__bob": {
+  "r": 21.697472702271718,
+  "scored": 583,
+  "methods": {
+   "ncc": {
+    "success": 1.0,
+    "rms": 1.432921906115391,
+    "jitter": 0.37633684066523554,
+    "ms": 6.55,
+    "firstBad": null
+   },
+   "ncc-update": {
+    "success": 1.0,
+    "rms": 2.787357012772045,
+    "jitter": 0.3463865522562229,
+    "ms": 2.59,
+    "firstBad": null
+   },
+   "colour": {
+    "success": 1.0,
+    "rms": 1.616334562390567,
+    "jitter": 0.2280859936364868,
+    "ms": 0.43,
+    "firstBad": null
+   },
+   "motion": {
+    "success": 0.5986277873070326,
+    "rms": 6.996763617703163,
+    "jitter": 0.4866219856090782,
+    "ms": 0.17,
+    "firstBad": 2
+   },
+   "hybrid": {
+    "success": 1.0,
+    "rms": 2.787357012772045,
+    "jitter": 0.3463865522562229,
+    "ms": 2.58,
+    "firstBad": null
+   },
+   "csrt": {
+    "success": 1.0,
+    "rms": 1.5744540369573867,
+    "jitter": 0.3560118043336758,
+    "ms": 60.05,
+    "firstBad": null
+   },
+   "kcf": {
+    "success": 0.0,
+    "rms": null,
+    "jitter": 0.2976837274349568,
+    "ms": 9.32,
+    "firstBad": 1
+   },
+   "mil": {
+    "success": 0.5454545454545454,
+    "rms": 7.530634857360763,
+    "jitter": 0.9635065802019733,
+    "ms": 97.41,
+    "firstBad": 56
+   },
+   "nanotrack": {
+    "success": 1.0,
+    "rms": 2.120859127702745,
+    "jitter": 0.7152601386052969,
+    "ms": 10.2,
+    "firstBad": null
+   },
+   "vittrack": {
+    "success": 1.0,
+    "rms": 1.9963666325764349,
+    "jitter": 0.33103621112256876,
+    "ms": 10.07,
+    "firstBad": null
+   },
+   "v2": {
+    "success": 1.0,
+    "rms": 1.883295262490148,
+    "jitter": 0.5371282675937603,
+    "ms": 60.72,
+    "firstBad": null
+   },
+   "v2-gray": {
+    "success": 1.0,
+    "rms": 1.3175499767408179,
+    "jitter": 0.3078049047384949,
+    "ms": 12.01,
+    "firstBad": null
+   }
+  }
+ },
+ "morpheus-projectile-0__ball": {
+  "r": 16.821934752500674,
+  "scored": 50,
+  "methods": {
+   "ncc": {
+    "success": 0.86,
+    "rms": 0.631200367120548,
+    "jitter": 0.6984181463087946,
+    "ms": 4.66,
+    "firstBad": 40
+   },
+   "ncc-update": {
+    "success": 0.98,
+    "rms": 0.9772363182993012,
+    "jitter": 5.736697489511502,
+    "ms": 2.96,
+    "firstBad": 45
+   },
+   "colour": {
+    "success": 0.78,
+    "rms": 0.9100073295543194,
+    "jitter": 2.4882837899661236,
+    "ms": 0.55,
+    "firstBad": 40
+   },
+   "motion": {
+    "success": 0.96,
+    "rms": 1.216446220665397,
+    "jitter": 1.820308757967961,
+    "ms": 0.12,
+    "firstBad": 41
+   },
+   "hybrid": {
+    "success": 0.82,
+    "rms": 0.8937205265062008,
+    "jitter": 5.509075525535827,
+    "ms": 2.42,
+    "firstBad": 42
+   },
+   "csrt": {
+    "success": 0.9,
+    "rms": 2.015774327142005,
+    "jitter": 1.1745751966687505,
+    "ms": 47.87,
+    "firstBad": 47
+   },
+   "kcf": {
+    "success": 0.0,
+    "rms": null,
+    "jitter": NaN,
+    "ms": 6.54,
+    "firstBad": 1
+   },
+   "mil": {
+    "success": 0.88,
+    "rms": 3.6504885642922047,
+    "jitter": 2.602674760367045,
+    "ms": 99.24,
+    "firstBad": 42
+   },
+   "nanotrack": {
+    "success": 1.0,
+    "rms": 1.812306253038957,
+    "jitter": 1.5090933003950056,
+    "ms": 11.3,
+    "firstBad": null
+   },
+   "vittrack": {
+    "success": 1.0,
+    "rms": 1.4143852139806006,
+    "jitter": 2.108365555314304,
+    "ms": 10.06,
+    "firstBad": null
+   },
+   "v2": {
+    "success": 0.88,
+    "rms": 0.7608311632021428,
+    "jitter": 1.9957131161432804,
+    "ms": 48.05,
+    "firstBad": 45
+   },
+   "v2-gray": {
+    "success": 0.88,
+    "rms": 0.6512956622821046,
+    "jitter": 1.982775695299141,
+    "ms": 9.67,
+    "firstBad": 45
+   }
+  }
+ },
+ "morpheus-rolling-orange-0__orange": {
+  "r": 59.33386335974361,
+  "scored": 150,
+  "methods": {
+   "ncc": {
+    "success": 1.0,
+    "rms": 2.5924687868429266,
+    "jitter": 0.5327134674766776,
+    "ms": 35.2,
+    "firstBad": null
+   },
+   "ncc-update": {
+    "success": 0.16,
+    "rms": 8.673735814197592,
+    "jitter": 0.04037981655436038,
+    "ms": 32.31,
+    "firstBad": 25
+   },
+   "colour": {
+    "success": 1.0,
+    "rms": 7.433449091124375,
+    "jitter": 0.18681324399918775,
+    "ms": 2,
+    "firstBad": null
+   },
+   "motion": {
+    "success": 0.98,
+    "rms": 16.91784987276917,
+    "jitter": 0.9482025839071495,
+    "ms": 0.66,
+    "firstBad": 13
+   },
+   "hybrid": {
+    "success": 0.16,
+    "rms": 8.673735814197592,
+    "jitter": 0.04037981655436038,
+    "ms": 32.17,
+    "firstBad": 25
+   },
+   "csrt": {
+    "success": 1.0,
+    "rms": 4.486635967000118,
+    "jitter": 0.433213376056747,
+    "ms": 107.16,
+    "firstBad": null
+   },
+   "kcf": {
+    "success": 1.0,
+    "rms": 13.36559021549385,
+    "jitter": 0.43510008222503443,
+    "ms": 31.4,
+    "firstBad": null
+   },
+   "mil": {
+    "success": 1.0,
+    "rms": 5.50862217260727,
+    "jitter": 0.42898568208759347,
+    "ms": 123.53,
+    "firstBad": null
+   },
+   "nanotrack": {
+    "success": 1.0,
+    "rms": 3.756293231132095,
+    "jitter": 1.3095921746768386,
+    "ms": 13.44,
+    "firstBad": null
+   },
+   "vittrack": {
+    "success": 1.0,
+    "rms": 2.670650424498131,
+    "jitter": 0.39748648079776966,
+    "ms": 12.79,
+    "firstBad": null
+   },
+   "v2": {
+    "success": 1.0,
+    "rms": 2.225585581185997,
+    "jitter": 0.19782311231058225,
+    "ms": 134.7,
+    "firstBad": null
+   },
+   "v2-gray": {
+    "success": 1.0,
+    "rms": 2.6494392715668202,
+    "jitter": 0.4083216164684958,
+    "ms": 47.39,
+    "firstBad": null
+   }
+  }
+ },
+ "morpheus-sliding-book-0__label": {
+  "r": 21.70480664627101,
+  "scored": 104,
+  "methods": {
+   "ncc": {
+    "success": 1.0,
+    "rms": 1.4762438757800809,
+    "jitter": 0.21017851958905517,
+    "ms": 5.59,
+    "firstBad": null
+   },
+   "ncc-update": {
+    "success": 1.0,
+    "rms": 1.0786489508566866,
+    "jitter": 0.1770798845390887,
+    "ms": 2.27,
+    "firstBad": null
+   },
+   "colour": {
+    "success": 0.019230769230769232,
+    "rms": 5.3029101217070265,
+    "jitter": 8.078363903918726,
+    "ms": 0.93,
+    "firstBad": 3
+   },
+   "motion": {
+    "success": 0.019230769230769232,
+    "rms": 6.375219724095255,
+    "jitter": 3.741510625084798,
+    "ms": 0.29,
+    "firstBad": 3
+   },
+   "hybrid": {
+    "success": 1.0,
+    "rms": 1.0786489508566866,
+    "jitter": 0.1770798845390887,
+    "ms": 2.23,
+    "firstBad": null
+   },
+   "csrt": {
+    "success": 1.0,
+    "rms": 1.7497590921804365,
+    "jitter": 0.48839571668249493,
+    "ms": 73.36,
+    "firstBad": null
+   },
+   "kcf": {
+    "success": 0.9230769230769231,
+    "rms": 5.573385294988771,
+    "jitter": 0.2522638255547369,
+    "ms": 10.57,
+    "firstBad": 97
+   },
+   "mil": {
+    "success": 1.0,
+    "rms": 1.9132608507762519,
+    "jitter": 0.30118694110983735,
+    "ms": 108.33,
+    "firstBad": null
+   },
+   "nanotrack": {
+    "success": 1.0,
+    "rms": 2.8212784844015113,
+    "jitter": 0.5370763433753918,
+    "ms": 10.67,
+    "firstBad": null
+   },
+   "vittrack": {
+    "success": 1.0,
+    "rms": 2.7160319305639926,
+    "jitter": 0.7815396911378935,
+    "ms": 10.74,
+    "firstBad": null
+   },
+   "v2": {
+    "success": 1.0,
+    "rms": 1.4069786013930663,
+    "jitter": 0.13776335669174303,
+    "ms": 41.59,
+    "firstBad": null
+   },
+   "v2-gray": {
+    "success": 1.0,
+    "rms": 1.4307600332204766,
+    "jitter": 0.13547061881147793,
+    "ms": 11.4,
+    "firstBad": null
+   }
+  }
+ },
+ "morpheus-spring-0__weight": {
+  "r": 39.545625179290866,
+  "scored": 929,
+  "methods": {
+   "ncc": {
+    "success": 1.0,
+    "rms": 2.7784924362702323,
+    "jitter": 0.45573714281818556,
+    "ms": 13.21,
+    "firstBad": null
+   },
+   "ncc-update": {
+    "success": 1.0,
+    "rms": 2.021181742192799,
+    "jitter": 0.45429103819886274,
+    "ms": 10.2,
+    "firstBad": null
+   },
+   "colour": {
+    "success": 1.0,
+    "rms": 2.2820240551583315,
+    "jitter": 0.3270934247931664,
+    "ms": 1.18,
+    "firstBad": null
+   },
+   "motion": {
+    "success": 0.5134553283100107,
+    "rms": 10.347903628069131,
+    "jitter": 2.656728754417603,
+    "ms": 0.5,
+    "firstBad": 4
+   },
+   "hybrid": {
+    "success": 1.0,
+    "rms": 2.021181742192799,
+    "jitter": 0.45429103819886274,
+    "ms": 10.24,
+    "firstBad": null
+   },
+   "csrt": {
+    "success": 0.6846071044133477,
+    "rms": 9.39911690467659,
+    "jitter": 0.6345910646918996,
+    "ms": 53.5,
+    "firstBad": 565
+   },
+   "kcf": {
+    "success": 1.0,
+    "rms": 1.9600661714134728,
+    "jitter": 0.5489081309117201,
+    "ms": 8.94,
+    "firstBad": null
+   },
+   "mil": {
+    "success": 1.0,
+    "rms": 7.4540040785677775,
+    "jitter": 0.6950875596234896,
+    "ms": 83.41,
+    "firstBad": null
+   },
+   "nanotrack": {
+    "success": 1.0,
+    "rms": 2.2018310917039696,
+    "jitter": 0.63480160240319,
+    "ms": 8.15,
+    "firstBad": null
+   },
+   "vittrack": {
+    "success": 1.0,
+    "rms": 1.7814684553397446,
+    "jitter": 0.531378147042861,
+    "ms": 8.28,
+    "firstBad": null
+   },
+   "v2": {
+    "success": 1.0,
+    "rms": 2.727764097838933,
+    "jitter": 0.4599338231443853,
+    "ms": 51.48,
+    "firstBad": null
+   },
+   "v2-gray": {
+    "success": 1.0,
+    "rms": 2.7206340597480634,
+    "jitter": 0.4597435542544231,
+    "ms": 19.71,
+    "firstBad": null
+   }
+  }
+ },
+ "physclips-airtrack1__left": {
+  "r": 15.827503922812443,
+  "scored": 34,
+  "methods": {
+   "ncc": {
+    "success": 0.14705882352941177,
+    "rms": 0.9695739802184813,
+    "jitter": 2.5837839341221933,
+    "ms": 1.59,
+    "firstBad": 36
+   },
+   "ncc-update": {
+    "success": 0.23529411764705882,
+    "rms": 0.8932366746692819,
+    "jitter": 0.887425883747091,
+    "ms": 1.35,
+    "firstBad": 57
+   },
+   "colour": {
+    "success": 0.0,
+    "rms": null,
+    "jitter": 0.2256597656696356,
+    "ms": 0.83,
+    "firstBad": 1
+   },
+   "motion": {
+    "success": 0.0,
+    "rms": null,
+    "jitter": 1.4277254507912103,
+    "ms": 0.12,
+    "firstBad": 1
+   },
+   "hybrid": {
+    "success": 0.23529411764705882,
+    "rms": 0.8932366746692819,
+    "jitter": 0.887425883747091,
+    "ms": 1.06,
+    "firstBad": 57
+   },
+   "csrt": {
+    "success": 0.9117647058823529,
+    "rms": 1.2430908690874054,
+    "jitter": 1.109543176636954,
+    "ms": 28.93,
+    "firstBad": 36
+   },
+   "kcf": {
+    "success": 0.14705882352941177,
+    "rms": 0.9606798541195706,
+    "jitter": NaN,
+    "ms": 1.52,
+    "firstBad": 36
+   },
+   "mil": {
+    "success": 0.14705882352941177,
+    "rms": 2.5055765926839606,
+    "jitter": 2.074979212139218,
+    "ms": 50.18,
+    "firstBad": 36
+   },
+   "nanotrack": {
+    "success": 0.9117647058823529,
+    "rms": 3.7329507712997434,
+    "jitter": 1.6761265250929156,
+    "ms": 6.07,
+    "firstBad": 36
+   },
+   "vittrack": {
+    "success": 0.14705882352941177,
+    "rms": 1.9685882398545635,
+    "jitter": NaN,
+    "ms": 5.41,
+    "firstBad": 36
+   },
+   "v2": {
+    "success": 1.0,
+    "rms": 1.9248186942846661,
+    "jitter": 3.2401433335827288,
+    "ms": 12.45,
+    "firstBad": null
+   },
+   "v2-gray": {
+    "success": 1.0,
+    "rms": 1.921926607800643,
+    "jitter": 3.228206162691003,
+    "ms": 9.96,
+    "firstBad": null
+   }
+  }
+ },
+ "physclips-airtrack1__right": {
+  "r": 15.85764200898717,
+  "scored": 86,
+  "methods": {
+   "ncc": {
+    "success": 1.0,
+    "rms": 1.1546171317219693,
+    "jitter": 0.008292806801037654,
+    "ms": 1.59,
+    "firstBad": null
+   },
+   "ncc-update": {
+    "success": 1.0,
+    "rms": 1.214705548968656,
+    "jitter": 0.00898871300785303,
+    "ms": 1.29,
+    "firstBad": null
+   },
+   "colour": {
+    "success": 0.0,
+    "rms": null,
+    "jitter": NaN,
+    "ms": 2.8,
+    "firstBad": 1
+   },
+   "motion": {
+    "success": 0.0,
+    "rms": null,
+    "jitter": 1.2467885498419957,
+    "ms": 0.16,
+    "firstBad": 1
+   },
+   "hybrid": {
+    "success": 1.0,
+    "rms": 1.214705548968656,
+    "jitter": 0.00898871300785303,
+    "ms": 1.3,
+    "firstBad": null
+   },
+   "csrt": {
+    "success": 1.0,
+    "rms": 0.7735722754641063,
+    "jitter": 0.2726518340605329,
+    "ms": 26.48,
+    "firstBad": null
+   },
+   "kcf": {
+    "success": 1.0,
+    "rms": 1.246531076164352,
+    "jitter": 0.0042417494744629945,
+    "ms": 2.56,
+    "firstBad": null
+   },
+   "mil": {
+    "success": 1.0,
+    "rms": 4.156095391783785,
+    "jitter": 0.4133053217825581,
+    "ms": 45.87,
+    "firstBad": null
+   },
+   "nanotrack": {
+    "success": 1.0,
+    "rms": 1.3654257766562812,
+    "jitter": 0.6743115675794285,
+    "ms": 5.45,
+    "firstBad": null
+   },
+   "vittrack": {
+    "success": 1.0,
+    "rms": 4.430204671196096,
+    "jitter": 0.3366362850016596,
+    "ms": 5.36,
+    "firstBad": null
+   },
+   "v2": {
+    "success": 1.0,
+    "rms": 1.1413713981246976,
+    "jitter": 0.009401313420515289,
+    "ms": 13.35,
+    "firstBad": null
+   },
+   "v2-gray": {
+    "success": 1.0,
+    "rms": 1.1433616039647818,
+    "jitter": 0.008520296519548337,
+    "ms": 10.24,
+    "firstBad": null
+   }
+  }
+ },
+ "physclips-apple__apple": {
+  "r": 8.884866446580956,
+  "scored": 1,
+  "methods": {
+   "ncc": {
+    "success": 1.0,
+    "rms": 0.25692273035656393,
+    "jitter": 3.3804464824080482,
+    "ms": 1.88,
+    "firstBad": null
+   },
+   "ncc-update": {
+    "success": 1.0,
+    "rms": 0.25692273035656393,
+    "jitter": 3.379898272348331,
+    "ms": 0.69,
+    "firstBad": null
+   },
+   "colour": {
+    "success": 0.0,
+    "rms": null,
+    "jitter": NaN,
+    "ms": 0.39,
+    "firstBad": 13
+   },
+   "motion": {
+    "success": 1.0,
+    "rms": 2.9958393620396877,
+    "jitter": 10.071327061928114,
+    "ms": 0.4,
+    "firstBad": null
+   },
+   "hybrid": {
+    "success": 1.0,
+    "rms": 0.25692273035656393,
+    "jitter": 1.7974519693985334,
+    "ms": 0.62,
+    "firstBad": null
+   },
+   "csrt": {
+    "success": 1.0,
+    "rms": 0.9413061476816447,
+    "jitter": 1.5884440763045173,
+    "ms": 23.48,
+    "firstBad": null
+   },
+   "kcf": {
+    "success": 1.0,
+    "rms": 0.9413061476816447,
+    "jitter": NaN,
+    "ms": 0.48,
+    "firstBad": null
+   },
+   "mil": {
+    "success": 0.0,
+    "rms": null,
+    "jitter": 1.6756807925644726,
+    "ms": 41.89,
+    "firstBad": 13
+   },
+   "nanotrack": {
+    "success": 1.0,
+    "rms": 0.9367599035334422,
+    "jitter": 0.7143272398350415,
+    "ms": 5.19,
+    "firstBad": null
+   },
+   "vittrack": {
+    "success": 1.0,
+    "rms": 1.14811318534837,
+    "jitter": 0.45006718235381327,
+    "ms": 5.07,
+    "firstBad": null
+   },
+   "v2": {
+    "success": 1.0,
+    "rms": 0.2558689786252123,
+    "jitter": 6.644277398576246,
+    "ms": 15.32,
+    "firstBad": null
+   },
+   "v2-gray": {
+    "success": 1.0,
+    "rms": 0.25720501931987727,
+    "jitter": 6.637523706794191,
+    "ms": 8.04,
+    "firstBad": null
+   }
+  }
+ },
+ "physclips-billiard__a": {
+  "r": 4.886025119029199,
+  "scored": 3,
+  "methods": {
+   "ncc": {
+    "success": 1.0,
+    "rms": 0.13303843915810307,
+    "jitter": 0.6122588197840041,
+    "ms": 1.14,
+    "firstBad": null
+   },
+   "ncc-update": {
+    "success": 1.0,
+    "rms": 0.13303843915810307,
+    "jitter": 0.6123900470959112,
+    "ms": 1.03,
+    "firstBad": null
+   },
+   "colour": {
+    "success": 1.0,
+    "rms": 0.5269069062763557,
+    "jitter": 0.8370642311920794,
+    "ms": 0.12,
+    "firstBad": null
+   },
+   "motion": {
+    "success": 0.0,
+    "rms": null,
+    "jitter": 0.008447862359756584,
+    "ms": 0.08,
+    "firstBad": 1
+   },
+   "hybrid": {
+    "success": 1.0,
+    "rms": 0.13303843915810307,
+    "jitter": 0.0791954817364129,
+    "ms": 0.62,
+    "firstBad": null
+   },
+   "csrt": {
+    "success": 1.0,
+    "rms": 0.13468566058518167,
+    "jitter": 0.33638062880855907,
+    "ms": 19.44,
+    "firstBad": null
+   },
+   "kcf": {
+    "success": 1.0,
+    "rms": 0.13468566058518167,
+    "jitter": NaN,
+    "ms": 0.25,
+    "firstBad": null
+   },
+   "mil": {
+    "success": 1.0,
+    "rms": 1.0385939464756575,
+    "jitter": 1.5037242085365474,
+    "ms": 41.1,
+    "firstBad": null
+   },
+   "nanotrack": {
+    "success": 1.0,
+    "rms": 0.991191350134834,
+    "jitter": 0.6879752096848134,
+    "ms": 5.11,
+    "firstBad": null
+   },
+   "vittrack": {
+    "success": 1.0,
+    "rms": 0.8221839502527922,
+    "jitter": NaN,
+    "ms": 5.22,
+    "firstBad": null
+   },
+   "v2": {
+    "success": 1.0,
+    "rms": 0.13670516249356027,
+    "jitter": 7.163818266798125,
+    "ms": 38.86,
+    "firstBad": null
+   },
+   "v2-gray": {
+    "success": 1.0,
+    "rms": 0.13774750938720348,
+    "jitter": 9.451337498997319,
+    "ms": 7.61,
+    "firstBad": null
+   }
+  }
+ },
+ "physclips-billiard__b": {
+  "r": 4.61809077155419,
+  "scored": 5,
+  "methods": {
+   "ncc": {
+    "success": 1.0,
+    "rms": 0.2660929171426512,
+    "jitter": NaN,
+    "ms": 2.71,
+    "firstBad": null
+   },
+   "ncc-update": {
+    "success": 1.0,
+    "rms": 0.26327258381769203,
+    "jitter": NaN,
+    "ms": 2.86,
+    "firstBad": null
+   },
+   "colour": {
+    "success": 1.0,
+    "rms": 0.4332580601922762,
+    "jitter": 4.701171564287387,
+    "ms": 0.35,
+    "firstBad": null
+   },
+   "motion": {
+    "success": 0.0,
+    "rms": null,
+    "jitter": 0.0017259806543563627,
+    "ms": 0.02,
+    "firstBad": 1
+   },
+   "hybrid": {
+    "success": 1.0,
+    "rms": 0.26327258381769203,
+    "jitter": 1.8109752727293775,
+    "ms": 0.57,
+    "firstBad": null
+   },
+   "csrt": {
+    "success": 1.0,
+    "rms": 0.5754076791331362,
+    "jitter": 1.2474879425713463,
+    "ms": 23.88,
+    "firstBad": null
+   },
+   "kcf": {
+    "success": 0.6,
+    "rms": 0.4214983565431958,
+    "jitter": NaN,
+    "ms": 0.3,
+    "firstBad": 4
+   },
+   "mil": {
+    "success": 0.4,
+    "rms": 1.260264013867259,
+    "jitter": 1.9017085473152409,
+    "ms": 43.85,
+    "firstBad": 3
+   },
+   "nanotrack": {
+    "success": 1.0,
+    "rms": 0.778875386475711,
+    "jitter": 1.3788469423102878,
+    "ms": 6.37,
+    "firstBad": null
+   },
+   "vittrack": {
+    "success": 0.6,
+    "rms": 0.3018276708472766,
+    "jitter": NaN,
+    "ms": 5.32,
+    "firstBad": 4
+   },
+   "v2": {
+    "success": 1.0,
+    "rms": 0.2630386876627371,
+    "jitter": 16.285419251559016,
+    "ms": 74.29,
+    "firstBad": null
+   },
+   "v2-gray": {
+    "success": 1.0,
+    "rms": 0.2660929171426512,
+    "jitter": 10.341535498942266,
+    "ms": 4.08,
+    "firstBad": null
+   }
+  }
+ },
+ "physclips-table__ball": {
+  "r": 6.723094811029982,
+  "scored": 2,
+  "methods": {
+   "ncc": {
+    "success": 1.0,
+    "rms": 0.4696205946335537,
+    "jitter": NaN,
+    "ms": 5.05,
+    "firstBad": null
+   },
+   "ncc-update": {
+    "success": 1.0,
+    "rms": 0.46647039418430963,
+    "jitter": NaN,
+    "ms": 8.44,
+    "firstBad": null
+   },
+   "colour": {
+    "success": 0.5,
+    "rms": 2.350614032781826,
+    "jitter": NaN,
+    "ms": 0.43,
+    "firstBad": 44
+   },
+   "motion": {
+    "success": 0.5,
+    "rms": 0.6254876592785683,
+    "jitter": NaN,
+    "ms": 0.23,
+    "firstBad": 44
+   },
+   "hybrid": {
+    "success": 1.0,
+    "rms": 0.46647039418430963,
+    "jitter": NaN,
+    "ms": 5.01,
+    "firstBad": null
+   },
+   "csrt": {
+    "success": 0.5,
+    "rms": 0.2609055651866125,
+    "jitter": 0.19670818519492703,
+    "ms": 26.71,
+    "firstBad": 44
+   },
+   "kcf": {
+    "success": 0.5,
+    "rms": 0.2609055651866125,
+    "jitter": NaN,
+    "ms": 0.38,
+    "firstBad": 44
+   },
+   "mil": {
+    "success": 0.5,
+    "rms": 1.771262843740241,
+    "jitter": 2.021407540210776,
+    "ms": 41.61,
+    "firstBad": 41
+   },
+   "nanotrack": {
+    "success": 0.5,
+    "rms": 0.9673485753826361,
+    "jitter": 0.9195264912432588,
+    "ms": 5.32,
+    "firstBad": 44
+   },
+   "vittrack": {
+    "success": 0.5,
+    "rms": 0.38679108143471524,
+    "jitter": NaN,
+    "ms": 5.21,
+    "firstBad": 44
+   },
+   "v2": {
+    "success": 0.5,
+    "rms": 0.28953474299625104,
+    "jitter": 3.661739126421486,
+    "ms": 21.4,
+    "firstBad": 44
+   },
+   "v2-gray": {
+    "success": 0.5,
+    "rms": 0.29870422619830134,
+    "jitter": 3.6621801759026837,
+    "ms": 6.2,
+    "firstBad": 44
+   }
+  }
+ },
+ "sample-collision__a": {
+  "r": 15,
+  "scored": 137,
+  "methods": {
+   "ncc": {
+    "success": 0.9562043795620438,
+    "rms": 0.34870515553366666,
+    "jitter": 0.2724734516837187,
+    "ms": 2.32,
+    "firstBad": 132
+   },
+   "ncc-update": {
+    "success": 0.9562043795620438,
+    "rms": 0.34701113134094885,
+    "jitter": 0.2716721963157637,
+    "ms": 0.93,
+    "firstBad": 132
+   },
+   "colour": {
+    "success": 0.0,
+    "rms": null,
+    "jitter": NaN,
+    "ms": 2.44,
+    "firstBad": 1
+   },
+   "motion": {
+    "success": 0.18248175182481752,
+    "rms": 3.9995000659319224,
+    "jitter": 1.0396562876131918,
+    "ms": 0.1,
+    "firstBad": 2
+   },
+   "hybrid": {
+    "success": 0.9562043795620438,
+    "rms": 0.34701113134094885,
+    "jitter": 0.36144044204930575,
+    "ms": 1.27,
+    "firstBad": 132
+   },
+   "csrt": {
+    "success": 1.0,
+    "rms": 0.9556028784562492,
+    "jitter": 0.7017649186833793,
+    "ms": 21.07,
+    "firstBad": null
+   },
+   "kcf": {
+    "success": 0.9781021897810219,
+    "rms": 0.5143932231860192,
+    "jitter": 0.3362900645979597,
+    "ms": 2.11,
+    "firstBad": 135
+   },
+   "mil": {
+    "success": 0.9635036496350365,
+    "rms": 3.1518689429183655,
+    "jitter": 1.153611550109123,
+    "ms": 42.44,
+    "firstBad": 133
+   },
+   "nanotrack": {
+    "success": 0.9708029197080292,
+    "rms": 1.7535003939489,
+    "jitter": 0.8210902466971252,
+    "ms": 5.28,
+    "firstBad": 134
+   },
+   "vittrack": {
+    "success": 0.948905109489051,
+    "rms": 1.475786061731171,
+    "jitter": 0.5760910633613879,
+    "ms": 5.05,
+    "firstBad": 130
+   },
+   "v2": {
+    "success": 0.9635036496350365,
+    "rms": 0.41951830873593704,
+    "jitter": 0.2715909181700859,
+    "ms": 43.96,
+    "firstBad": 133
+   },
+   "v2-gray": {
+    "success": 0.9635036496350365,
+    "rms": 0.42038673042968877,
+    "jitter": 0.2721939846224204,
+    "ms": 25.71,
+    "firstBad": 133
+   }
+  }
+ },
+ "sample-collision__b": {
+  "r": 15,
+  "scored": 145,
+  "methods": {
+   "ncc": {
+    "success": 0.9793103448275862,
+    "rms": 0.3242603559904473,
+    "jitter": 0.21853215844716145,
+    "ms": 2.34,
+    "firstBad": 143
+   },
+   "ncc-update": {
+    "success": 0.9793103448275862,
+    "rms": 0.3204831887154208,
+    "jitter": 1.9281849153062165,
+    "ms": 1.06,
+    "firstBad": 143
+   },
+   "colour": {
+    "success": 0.0,
+    "rms": null,
+    "jitter": NaN,
+    "ms": 2.84,
+    "firstBad": 1
+   },
+   "motion": {
+    "success": 0.2413793103448276,
+    "rms": 1.6776900250346827,
+    "jitter": 0.3495107757808822,
+    "ms": 0.12,
+    "firstBad": 34
+   },
+   "hybrid": {
+    "success": 0.9793103448275862,
+    "rms": 0.3204831887154208,
+    "jitter": 0.3530587665032708,
+    "ms": 1.08,
+    "firstBad": 143
+   },
+   "csrt": {
+    "success": 1.0,
+    "rms": 0.9595425454620164,
+    "jitter": 0.866975810053817,
+    "ms": 21.02,
+    "firstBad": null
+   },
+   "kcf": {
+    "success": 0.9862068965517241,
+    "rms": 1.8061139096262602,
+    "jitter": 0.21538985304327582,
+    "ms": 2.16,
+    "firstBad": 144
+   },
+   "mil": {
+    "success": 0.4413793103448276,
+    "rms": 4.196596264012663,
+    "jitter": 1.24870143791853,
+    "ms": 44.67,
+    "firstBad": 16
+   },
+   "nanotrack": {
+    "success": 0.9448275862068966,
+    "rms": 1.4118991119020423,
+    "jitter": 0.7101094494810483,
+    "ms": 5.1,
+    "firstBad": 2
+   },
+   "vittrack": {
+    "success": 0.9862068965517241,
+    "rms": 2.3038153001191173,
+    "jitter": 1.0169262210319365,
+    "ms": 5.06,
+    "firstBad": 141
+   },
+   "v2": {
+    "success": 0.9793103448275862,
+    "rms": 0.1592041120439437,
+    "jitter": 0.11092698215701888,
+    "ms": 46.98,
+    "firstBad": 143
+   },
+   "v2-gray": {
+    "success": 0.9793103448275862,
+    "rms": 0.16025128095393718,
+    "jitter": 0.12438841562719881,
+    "ms": 38.67,
+    "firstBad": 143
+   }
+  }
+ },
+ "sample-constant-velocity__a": {
+  "r": 15,
+  "scored": 152,
+  "methods": {
+   "ncc": {
+    "success": 0.9802631578947368,
+    "rms": 0.12069872761325609,
+    "jitter": 0.11759822064046829,
+    "ms": 2.34,
+    "firstBad": 150
+   },
+   "ncc-update": {
+    "success": 0.9802631578947368,
+    "rms": 0.1203639290185351,
+    "jitter": 0.11761572813348901,
+    "ms": 1.02,
+    "firstBad": 150
+   },
+   "colour": {
+    "success": 0.0,
+    "rms": null,
+    "jitter": NaN,
+    "ms": 3.05,
+    "firstBad": 1
+   },
+   "motion": {
+    "success": 0.5263157894736842,
+    "rms": 2.396861649556653,
+    "jitter": 0.697069470748172,
+    "ms": 0.09,
+    "firstBad": 16
+   },
+   "hybrid": {
+    "success": 0.9802631578947368,
+    "rms": 0.1203639290185351,
+    "jitter": 0.255908222992467,
+    "ms": 1.03,
+    "firstBad": 150
+   },
+   "csrt": {
+    "success": 1.0,
+    "rms": 1.1865474018521576,
+    "jitter": 0.6679659208287206,
+    "ms": 33.96,
+    "firstBad": null
+   },
+   "kcf": {
+    "success": 0.993421052631579,
+    "rms": 0.38601375949123407,
+    "jitter": 0.11735443272073122,
+    "ms": 3.51,
+    "firstBad": 152
+   },
+   "mil": {
+    "success": 0.9868421052631579,
+    "rms": 2.5547341675146296,
+    "jitter": 0.8973816982960939,
+    "ms": 70.41,
+    "firstBad": 151
+   },
+   "nanotrack": {
+    "success": 0.9868421052631579,
+    "rms": 1.1291589790636214,
+    "jitter": 0.5289784784952025,
+    "ms": 8.37,
+    "firstBad": 151
+   },
+   "vittrack": {
+    "success": 0.9802631578947368,
+    "rms": 1.2849150599978958,
+    "jitter": 0.5806060280969103,
+    "ms": 8.43,
+    "firstBad": 150
+   },
+   "v2": {
+    "success": 0.9802631578947368,
+    "rms": 0.01464741387517297,
+    "jitter": 0.11408852847803228,
+    "ms": 35.78,
+    "firstBad": 150
+   },
+   "v2-gray": {
+    "success": 0.9802631578947368,
+    "rms": 0.00691629085790207,
+    "jitter": 0.11394230163952403,
+    "ms": 16.88,
+    "firstBad": 150
+   }
+  }
+ },
+ "sample-free-fall__a": {
+  "r": 15,
+  "scored": 222,
+  "methods": {
+   "ncc": {
+    "success": 1.0,
+    "rms": 0.22292879945977406,
+    "jitter": 0.737979755778375,
+    "ms": 3.01,
+    "firstBad": null
+   },
+   "ncc-update": {
+    "success": 1.0,
+    "rms": 1.109269044066996,
+    "jitter": 0.7353907672305845,
+    "ms": 1.1,
+    "firstBad": null
+   },
+   "colour": {
+    "success": 1.0,
+    "rms": 0.7200197468683672,
+    "jitter": 0.7527726630014984,
+    "ms": 0.45,
+    "firstBad": null
+   },
+   "motion": {
+    "success": 0.990990990990991,
+    "rms": 0.8623869949205349,
+    "jitter": 1.0384453489923433,
+    "ms": 0.11,
+    "firstBad": 170
+   },
+   "hybrid": {
+    "success": 1.0,
+    "rms": 1.0573839558632947,
+    "jitter": 0.8016132822435478,
+    "ms": 1.36,
+    "firstBad": null
+   },
+   "csrt": {
+    "success": 1.0,
+    "rms": 0.7990720547288891,
+    "jitter": 0.7540362011200505,
+    "ms": 24.66,
+    "firstBad": null
+   },
+   "kcf": {
+    "success": 0.08108108108108109,
+    "rms": 0.9579141981989353,
+    "jitter": 0.12940308961652539,
+    "ms": 2.77,
+    "firstBad": 19
+   },
+   "mil": {
+    "success": 1.0,
+    "rms": 1.8915287503798384,
+    "jitter": 0.9413448792655067,
+    "ms": 67.84,
+    "firstBad": null
+   },
+   "nanotrack": {
+    "success": 0.9954954954954955,
+    "rms": 1.352483469006794,
+    "jitter": 0.8850470350084441,
+    "ms": 7.31,
+    "firstBad": 107
+   },
+   "vittrack": {
+    "success": 1.0,
+    "rms": 1.6130584583610388,
+    "jitter": 0.799379605468572,
+    "ms": 7.29,
+    "firstBad": null
+   },
+   "v2": {
+    "success": 1.0,
+    "rms": 0.7581717028568077,
+    "jitter": 0.7332900387052107,
+    "ms": 45.55,
+    "firstBad": null
+   },
+   "v2-gray": {
+    "success": 1.0,
+    "rms": 0.24486814909593024,
+    "jitter": 0.7264968001207536,
+    "ms": 26.02,
+    "firstBad": null
+   }
+  }
+ },
+ "sample-pendulum__a": {
+  "r": 12,
+  "scored": 240,
+  "methods": {
+   "ncc": {
+    "success": 1.0,
+    "rms": 0.2857641559532765,
+    "jitter": 0.07906028993084761,
+    "ms": 3.33,
+    "firstBad": null
+   },
+   "ncc-update": {
+    "success": 1.0,
+    "rms": 2.417935705622258,
+    "jitter": 0.06260019932510322,
+    "ms": 1.27,
+    "firstBad": null
+   },
+   "colour": {
+    "success": 1.0,
+    "rms": 0.741363383522634,
+    "jitter": 0.06336592420442895,
+    "ms": 0.17,
+    "firstBad": null
+   },
+   "motion": {
+    "success": 1.0,
+    "rms": 2.603626688174279,
+    "jitter": 0.05427095285472009,
+    "ms": 0.05,
+    "firstBad": null
+   },
+   "hybrid": {
+    "success": 1.0,
+    "rms": 2.417935705622258,
+    "jitter": 0.06260019932510322,
+    "ms": 1.25,
+    "firstBad": null
+   },
+   "csrt": {
+    "success": 1.0,
+    "rms": 1.2566937193153576,
+    "jitter": 0.4100719751087926,
+    "ms": 29.17,
+    "firstBad": null
+   },
+   "kcf": {
+    "success": 1.0,
+    "rms": 1.522608760483138,
+    "jitter": 0.4222457692748119,
+    "ms": 3.22,
+    "firstBad": null
+   },
+   "mil": {
+    "success": 0.029166666666666667,
+    "rms": 3.466993572040678,
+    "jitter": 3.416574189404003,
+    "ms": 59.6,
+    "firstBad": 1
+   },
+   "nanotrack": {
+    "success": 1.0,
+    "rms": 1.1025557147675886,
+    "jitter": 0.4818282326873746,
+    "ms": 6.94,
+    "firstBad": null
+   },
+   "vittrack": {
+    "success": 1.0,
+    "rms": 1.1639354667821302,
+    "jitter": 0.2930439191876815,
+    "ms": 7.0,
+    "firstBad": null
+   },
+   "v2": {
+    "success": 1.0,
+    "rms": 0.41315030686586307,
+    "jitter": 0.16528669212725067,
+    "ms": 49.91,
+    "firstBad": null
+   },
+   "v2-gray": {
+    "success": 1.0,
+    "rms": 0.3346244672624934,
+    "jitter": 0.11944084117817298,
+    "ms": 10.34,
+    "firstBad": null
+   }
+  }
+ },
+ "sample-projectile__a": {
+  "r": 15,
+  "scored": 88,
+  "methods": {
+   "ncc": {
+    "success": 0.3409090909090909,
+    "rms": 0.02971625826781232,
+    "jitter": 1.192974764234138,
+    "ms": 2.13,
+    "firstBad": 31
+   },
+   "ncc-update": {
+    "success": 0.3409090909090909,
+    "rms": 0.017973546036975402,
+    "jitter": 1.1912179687514477,
+    "ms": 0.79,
+    "firstBad": 31
+   },
+   "colour": {
+    "success": 1.0,
+    "rms": 2.2037164176683026,
+    "jitter": 0.9599767632752293,
+    "ms": 0.28,
+    "firstBad": null
+   },
+   "motion": {
+    "success": 0.3409090909090909,
+    "rms": 4.340056942292788,
+    "jitter": 0.9587179049007094,
+    "ms": 0.16,
+    "firstBad": 31
+   },
+   "hybrid": {
+    "success": 0.3409090909090909,
+    "rms": 0.017973546036975402,
+    "jitter": 3.167008719796474,
+    "ms": 1.17,
+    "firstBad": 31
+   },
+   "csrt": {
+    "success": 1.0,
+    "rms": 1.0729583890093104,
+    "jitter": 1.00206298380789,
+    "ms": 22.26,
+    "firstBad": null
+   },
+   "kcf": {
+    "success": 0.3409090909090909,
+    "rms": 0.0,
+    "jitter": 1.6109118019975646e-13,
+    "ms": 2.37,
+    "firstBad": 31
+   },
+   "mil": {
+    "success": 0.9431818181818182,
+    "rms": 2.7083533809576212,
+    "jitter": 1.395742201404212,
+    "ms": 57.76,
+    "firstBad": 1
+   },
+   "nanotrack": {
+    "success": 1.0,
+    "rms": 1.3600931368509641,
+    "jitter": 1.101307572116719,
+    "ms": 6.57,
+    "firstBad": null
+   },
+   "vittrack": {
+    "success": 1.0,
+    "rms": 1.582988736823195,
+    "jitter": 1.0378964813159812,
+    "ms": 6.4,
+    "firstBad": null
+   },
+   "v2": {
+    "success": 1.0,
+    "rms": 1.896252383684702,
+    "jitter": 0.9782534978043363,
+    "ms": 34.13,
+    "firstBad": null
+   },
+   "v2-gray": {
+    "success": 1.0,
+    "rms": 1.9191014230040657,
+    "jitter": 0.9789933638687113,
+    "ms": 15.36,
+    "firstBad": null
+   }
+  }
+ }
+}
