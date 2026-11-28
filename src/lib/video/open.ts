@@ -19,7 +19,8 @@ export async function openVideo(file: File): Promise<FrameSource> {
       return await WebCodecsSource.open(file);
     } catch (err) {
       if (err instanceof VideoOpenError) {
-        codecLabel = err.codecLabel ?? '';
+        // A frame-order failure means WebCodecs can decode this codec, just not in order here.
+        codecLabel = err.kind === 'frame-order' ? '' : (err.codecLabel ?? '');
         if (err.kind === 'unreadable') reason = err.message;
       } else {
         reason = err instanceof Error ? err.message : String(err);

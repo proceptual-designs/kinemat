@@ -110,10 +110,10 @@ Workers live next to their module as `*.worker.ts` and are loaded with
 
 ## 6. Current state (updated 2026-11-28)
 
-**Build steps 1 to 7 are done** (storage and project list, video layer, Clip, Scale and Axes, Track, Analyse,
-Export), except the sample projects (FR-PRJ-06), which wait for Simon's CC0 clips. On 2026-11-28 `check` (0
-errors), `test` (160 passed), `build` (main JS about 83 kB gzip; mp4box only in the video worker) and `test:e2e`
-(25 passed, the rest skipped by design) were green. Step 8 (hardening) is next.
+**Build steps 1 to 8 are done** (storage and project list, video layer, Clip, Scale and Axes, Track, Analyse,
+Export, hardening), except the sample projects (FR-PRJ-06), which wait for Simon's CC0 clips, and the real-device
+checks in `docs/DEVICE-TESTING.md`. On 2026-11-28 `check` (0 errors), `test` (258 passed), `build` (main JS about
+85 kB gzip; mp4box only in the video worker) and `test:e2e` (33 passed, the rest skipped by design) were green.
 
 | Area | State |
 |---|---|
@@ -152,6 +152,9 @@ fallback path's frame accuracy on real devices.
 - **Thumbnails** come from about 0.1 s into the video, not yet from the clip's start frame (needs the clip, step 3).
 - **Safari OPFS writes:** `mediaStore.put` needs `createWritable`. If an older Safari lacks it, add a worker that
   writes with `createSyncAccessHandle`.
+- **Step 8 leftovers:** everything in `docs/DEVICE-TESTING.md` (real-device AT-01, AT-09 with screen readers,
+  AT-10, AT-12 numbers, AT-13 on Safari, touch, sharing, storage). Settings (theme choice, text size), the update
+  banner and the first-load progress screen are still not built.
 - **Step 7 leftovers:** sample projects (FR-PRJ-06) need Simon's CC0 clips. Allowing a re-encoded copy of the video
   for an analysis-only file (it would need re-timing the marks) is not built. No ZIP64, so project files stay under 4 GB.
 - **Step 6 leftovers:** graph pan and zoom (FR-ANL-04), the table rounding setting (FR-ANL-10, with Settings), saving

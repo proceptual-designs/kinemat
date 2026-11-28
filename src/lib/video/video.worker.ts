@@ -6,7 +6,7 @@
  * Every VideoFrame is closed as soon as it has been turned into a bitmap (hard rule 6).
  */
 import { demuxMp4, DemuxError } from './demux';
-import { buildFrameTable, decodeSpan, type FrameTable } from './frameTable';
+import { buildFrameTable, decodeSpan, hasReordering, outputInPresentationOrder, type FrameTable } from './frameTable';
 import type { FromWorker, ToWorker } from './protocol';
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -26,6 +26,60 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
   else if (msg.type === 'close') self.close();
 };
 
+/**
+ * Decode the first 30 frames (at least a group of pictures with its B-frames) and check the
+ * decoder's output order (AT-13). This catches frames returned out of order or with timestamps
+ * that are not in the table. It cannot see a decoder that returns pictures in the wrong order but
+ * restamps them in rising order; that case needs the real-Safari check in docs/DEVICE-TESTING.md. 'error' means the check could not run (for example, a decoder
+ * lost to another tab); the video then opens normally and any real decode problem shows later.
+ */
+/** Wait for the decoder's queue to drain a little, but never past an error or 5 s. */
+function roomInQueue(dec: VideoDecoder, errored: () => boolean): Promise<void> {
+  return new Promise((resolve) => {
+    if (errored() || dec.state === 'closed') return resolve();
+    const done = () => {
+      clearTimeout(timer);
+      dec.removeEventListener('dequeue', done);
+      resolve();
+    };
+    const timer = setTimeout(done, 5000);
+    dec.addEventListener('dequeue', done, { once: true });
+  });
+}
+
+async function orderCheck(f: File, t: FrameTable, cfg: VideoDecoderConfig, known: Map<number, number>): Promise<'ok' | 'order' | 'error'> {
+  const out: number[] = [];
+  let failed = false;
+  const dec = new VideoDecoder({
+    output: (frame) => {
+      out.push(frame.timestamp);
+      frame.close();
+    },
+    error: () => (failed = true),
+  });
+  try {
+    dec.configure(cfg);
+    const { end } = decodeSpan(t, 0, Math.min(t.ptsUs.length, 30) - 1);
+    const span = t.decode.slice(0, end + 1);
+    const lo = Math.min(...span.map((s) => s.offset));
+    const hi = Math.max(...span.map((s) => s.offset + s.size));
+    const block = hi - lo <= 32 * 1024 * 1024 ? new Uint8Array(await f.slice(lo, hi).arrayBuffer()) : null;
+    for (let d = 0; d <= end && !failed; d++) {
+      const s = t.decode[d]!;
+      const data = block ? block.subarray(s.offset - lo, s.offset - lo + s.size) : new Uint8Array(await f.slice(s.offset, s.offset + s.size).arrayBuffer());
+      dec.decode(new EncodedVideoChunk({ type: d === 0 || s.isSync ? 'key' : 'delta', timestamp: s.ptsUs, data }));
+      if (dec.decodeQueueSize > 8) await roomInQueue(dec, () => failed);
+    }
+    if (!failed) await dec.flush();
+  } catch {
+    failed = true;
+  } finally {
+    if (dec.state !== 'closed') dec.close();
+  }
+  if (failed) return 'error';
+  return outputInPresentationOrder(out, known) ? 'ok' : 'order';
+}
+
 async function open(id: number, f: File): Promise<void> {
   try {
     const v = await demuxMp4((start, end) => f.slice(start, end).arrayBuffer(), f.size);
@@ -41,10 +95,19 @@ async function open(id: number, f: File): Promise<void> {
       post({ type: 'open-failed', id, kind: 'unsupported-codec', codec: v.codec, message: 'unsupported' });
       return;
     }
+    const tab = buildFrameTable(v.samples);
+    const known = new Map(tab.ptsUs.map((t, i) => [t, i]));
+    // AT-13: with B-frames, check once that this browser's decoder returns frames in presentation
+    // order with the right timestamps. If not, the opener uses the video element instead
+    // (approximate timing, with its badge) rather than showing the wrong picture for a frame.
+    if (hasReordering(tab) && (await orderCheck(f, tab, cfg, known)) === 'order') {
+      post({ type: 'open-failed', id, kind: 'frame-order', codec: v.codec, message: 'decoder returned frames out of order' });
+      return;
+    }
     file = f;
     config = cfg;
-    table = buildFrameTable(v.samples);
-    frameOfPts = new Map(table.ptsUs.map((t, i) => [t, i]));
+    table = tab;
+    frameOfPts = known;
     post({
       type: 'opened',
       id,
@@ -98,7 +161,7 @@ async function decode(id: number, from: number, to: number): Promise<void> {
         ? block.subarray(s.offset - spanStart, s.offset - spanStart + s.size)
         : new Uint8Array(await file.slice(s.offset, s.offset + s.size).arrayBuffer());
       decoder.decode(new EncodedVideoChunk({ type: d === start || s.isSync ? 'key' : 'delta', timestamp: s.ptsUs, data }));
-      if (decoder.decodeQueueSize > 8) await new Promise((r) => decoder.addEventListener('dequeue', r, { once: true }));
+      if (decoder.decodeQueueSize > 8) await roomInQueue(decoder, () => !!failure);
     }
     if (!failure) await decoder.flush();
     await Promise.all(pending);

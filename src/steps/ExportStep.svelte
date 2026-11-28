@@ -202,6 +202,6 @@
   fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; }
   legend { font-size: 13px; font-weight: 600; color: var(--ink-2); padding: 0; margin-bottom: 2px; }
   .chk { display: flex; align-items: center; gap: 10px; min-height: var(--tap); font-size: 15px; }
-  .chk input { width: 22px; height: 22px; margin: 0; accent-color: var(--brand); }
+  .chk input { width: 24px; height: 24px; margin: 0; accent-color: var(--brand); }
   .muted { color: var(--muted); font-size: 13px; }
 </style>

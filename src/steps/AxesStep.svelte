@@ -58,5 +58,5 @@
   }
   .checks { display: flex; flex-wrap: wrap; gap: 0 20px; }
   .chk { display: flex; align-items: center; gap: 10px; min-height: var(--tap); font-size: 15px; }
-  .chk input { width: 22px; height: 22px; margin: 0; accent-color: var(--brand); }
+  .chk input { width: 24px; height: 24px; margin: 0; accent-color: var(--brand); }
 </style>

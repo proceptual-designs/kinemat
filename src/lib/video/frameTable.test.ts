@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildFrameTable, decodeSpan, nominalFps, type SampleInfo } from './frameTable';
+import { buildFrameTable, decodeSpan, hasReordering, nominalFps, outputInPresentationOrder, type SampleInfo } from './frameTable';
 
 const TS = 30_000; // timescale; 1001 units per frame at 29.97 fps
 const s = (cts: number, dts: number, isSync = false): SampleInfo => ({ cts, dts, timescale: TS, isSync, offset: 0, size: 1 });
@@ -56,3 +56,22 @@ describe('nominalFps', () => {
     expect(nominalFps([0])).toBe(0);
   });
 });
+
+describe('frame order check (AT-13)', () => {
+  it('knows when a video has B-frames', () => {
+    expect(hasReordering({ decode: [{ frame: 0 }, { frame: 1 }, { frame: 2 }] as never })).toBe(false);
+    expect(hasReordering({ decode: [{ frame: 0 }, { frame: 2 }, { frame: 1 }] as never })).toBe(true);
+  });
+
+  it('accepts output in presentation order with known timestamps only', () => {
+    const known = new Set([0, 33_333, 66_667, 100_000]);
+    expect(outputInPresentationOrder([0, 33_333, 66_667, 100_000], known)).toBe(true);
+    // Decode order handed back as if it were presentation order (the Safari report).
+    expect(outputInPresentationOrder([0, 100_000, 33_333, 66_667], known)).toBe(false);
+    // Reassigned timestamps that are not in the table.
+    expect(outputInPresentationOrder([0, 33_334, 66_667], known)).toBe(false);
+    expect(outputInPresentationOrder([0, 0, 33_333], known)).toBe(false);
+    expect(outputInPresentationOrder([], known)).toBe(false);
+  });
+});
+

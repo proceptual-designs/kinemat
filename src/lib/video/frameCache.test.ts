@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FrameCache, frameBytes, windowFrames } from './frameCache';
+import { FrameCache, frameBytes, missRange, prefetchRange, windowFrames } from './frameCache';
 
 class Fake {
   closed = false;
@@ -62,3 +62,24 @@ describe('sizing', () => {
     expect(windowFrames(1e6, 3840, 2160)).toBe(2);
   });
 });
+
+describe('direction-aware decoding (NFR-PERF-01)', () => {
+  it('decodes mostly ahead going forwards and mostly behind going backwards', () => {
+    expect(missRange(50, 1, 12, 99)).toEqual([47, 58]);
+    expect(missRange(50, -1, 12, 99)).toEqual([42, 53]);
+    expect(missRange(2, -1, 12, 99)).toEqual([0, 11]); // slides inside, keeps 12 frames
+    expect(missRange(97, 1, 12, 99)).toEqual([88, 99]);
+    expect(missRange(3, 1, 12, 5)).toEqual([0, 5]); // a short video: all of it
+  });
+
+  it('prefetches the next frames in the direction of travel, once', () => {
+    const cached = new Set([40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50]);
+    const ready = (f: number) => cached.has(f);
+    expect(prefetchRange(50, 1, 12, 99, ready)).toEqual([51, 62]);
+    expect(prefetchRange(50, -1, 12, 99, ready)).toBeNull(); // 44 is ready: nothing to do yet
+    expect(prefetchRange(44, -1, 12, 99, ready)).toEqual([28, 39]);
+    expect(prefetchRange(0, -1, 12, 99, () => false)).toBeNull(); // at the start, nothing behind
+    expect(prefetchRange(99, 1, 12, 99, () => false)).toBeNull(); // at the end, nothing ahead
+  });
+});
+

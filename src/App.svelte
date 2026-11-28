@@ -1,6 +1,8 @@
 <script lang="ts">
   import Sheet from './components/Sheet.svelte';
+  import DiagOverlay from './components/DiagOverlay.svelte';
   import Toast, { type ToastMessage } from './components/Toast.svelte';
+  import { afterPaint, diag, initDiag } from './lib/app/diag.svelte';
   import { Library } from './lib/app/library.svelte';
   import { formatBytes, t } from './lib/i18n';
   import { parseRoute } from './lib/ui/route';
@@ -9,7 +11,12 @@
   import Workspace from './screens/Workspace.svelte';
 
   const library = new Library();
+  initDiag();
   void library.init();
+  // NFR-PERF-04: navigation start to a usable Home screen (painted).
+  $effect(() => {
+    if (library.status === 'ready' && !diag.startMs) afterPaint(0, (ms) => (diag.startMs = ms));
+  });
 
   let route = $state(parseRoute(location.hash));
   $effect(() => {
@@ -39,6 +46,7 @@
 {/if}
 
 <Toast {message} ondismiss={() => (message = null)} />
+{#if diag.on}<DiagOverlay />{/if}
 
 <Sheet open={library.storageFull !== null} onclose={() => (library.storageFull = null)} label={t('storage.full.title')} variant="dialog" role="alertdialog">
   <h2 class="title">{t('storage.full.title')}</h2>

@@ -87,3 +87,25 @@ export function nominalFps(ptsUs: readonly number[]): number {
   const median = gaps[Math.floor(gaps.length / 2)]!;
   return median > 0 ? 1e6 / median : 0;
 }
+
+/** True when decode order differs from presentation order (the video has B-frames). */
+export function hasReordering(table: Pick<FrameTable, 'decode'>): boolean {
+  return table.decode.some((s, d) => s.frame !== d);
+}
+
+/**
+ * AT-13: a decoder must hand frames back in presentation order, each with a timestamp from the
+ * table. Some decoders (reported for Safari with B-frames) return them in decode order, which
+ * would show the wrong picture for a frame number. Given the timestamps a test decode produced,
+ * true only if they rise and every one is known. (Pictures restamped in rising order but still in
+ * the wrong order cannot be seen from timestamps alone.)
+ */
+export function outputInPresentationOrder(timestamps: readonly number[], known: ReadonlySet<number> | ReadonlyMap<number, unknown>): boolean {
+  let last = -Infinity;
+  for (const ts of timestamps) {
+    if (ts <= last || !known.has(ts)) return false;
+    last = ts;
+  }
+  return timestamps.length > 0;
+}
+

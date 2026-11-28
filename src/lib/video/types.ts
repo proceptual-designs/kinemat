@@ -18,7 +18,8 @@ export interface FrameSource {
    * The decoded frame at `index`. The bitmap belongs to the source's byte-capped cache: draw it
    * straight away and do not keep it, because it may be closed once other frames are decoded.
    */
-  getFrame(index: number): Promise<ImageBitmap>;
+  /** `stepping`: the request comes from the student moving through the video (its direction steers prefetching). */
+  getFrame(index: number, stepping?: boolean): Promise<ImageBitmap>;
   close(): void;
 }
 
@@ -26,7 +27,7 @@ export interface FrameSource {
 export class VideoOpenError extends Error {
   constructor(
     message: string,
-    readonly kind: 'unsupported-codec' | 'unreadable' | 'no-decoder',
+    readonly kind: 'unsupported-codec' | 'unreadable' | 'no-decoder' | 'frame-order',
     readonly codecLabel?: string,
   ) {
     super(message);

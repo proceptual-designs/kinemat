@@ -1,6 +1,6 @@
 /** FrameSource over WebCodecs in a worker, with a byte-capped frame cache on this side. */
 import { codecName } from './codecs';
-import { FrameCache, frameBytes, windowFrames } from './frameCache';
+import { FrameCache, frameBytes, missRange, prefetchRange, windowFrames } from './frameCache';
 import type { FromWorker, OpenedInfo, ToWorker } from './protocol';
 import { VideoOpenError, type FrameSource } from './types';
 
@@ -26,6 +26,9 @@ export class WebCodecsSource implements FrameSource {
   private nextId = 1;
   private window: number;
   private closed = false;
+  /** Direction of travel, for prefetching (forwards until the student steps back). */
+  private dir: 1 | -1 = 1;
+  private last = -1;
 
   private constructor(
     private worker: Worker,
@@ -62,9 +65,13 @@ export class WebCodecsSource implements FrameSource {
     });
   }
 
-  getFrame(index: number): Promise<ImageBitmap> {
+  getFrame(index: number, stepping = false): Promise<ImageBitmap> {
     if (this.closed) return Promise.reject(new Error('The video is closed.'));
     const i = Math.max(0, Math.min(this.ptsUs.length - 1, Math.round(index)));
+    if (stepping) {
+      if (this.last >= 0 && i !== this.last) this.dir = i < this.last ? -1 : 1;
+      this.last = i;
+    }
     const hit = this.cache.get(i);
     if (hit) {
       this.cache.pin(i);
@@ -83,9 +90,9 @@ export class WebCodecsSource implements FrameSource {
       this.waiters.set(i, list);
     });
     if (!this.isRequested(i)) {
-      // Mostly ahead of the frame, since students step forwards far more than back.
-      const back = Math.floor(this.window / 4);
-      this.request(i - back, i - back + this.window - 1);
+      // Mostly in the direction of travel, so the next steps are ready.
+      const [from, to] = missRange(i, this.dir, this.window, this.ptsUs.length - 1);
+      this.request(from, to);
     }
     return promise;
   }
@@ -102,12 +109,8 @@ export class WebCodecsSource implements FrameSource {
   }
 
   private prefetch(i: number): void {
-    const ahead = Math.min(this.ptsUs.length - 1, i + Math.floor(this.window / 2));
-    if (!this.cache.has(ahead) && !this.isRequested(ahead)) {
-      let from = i + 1;
-      while (from <= ahead && this.cache.has(from)) from++;
-      this.request(from, from + this.window - 1);
-    }
+    const r = prefetchRange(i, this.dir, this.window, this.ptsUs.length - 1, (f) => this.cache.has(f) || this.isRequested(f));
+    if (r) this.request(r[0], r[1]);
   }
 
   private isRequested(i: number): boolean {

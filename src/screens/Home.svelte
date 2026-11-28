@@ -224,7 +224,7 @@
   .bar {
     position: sticky; top: 0; z-index: 1;
     height: 56px; display: flex; align-items: center; gap: 8px; padding: 0 16px;
-    background: var(--brand); color: var(--on-brand);
+    background: var(--bar); color: var(--on-bar);
   }
   h1 { margin: 0; font-size: 19px; flex: 1; }
   .badge {

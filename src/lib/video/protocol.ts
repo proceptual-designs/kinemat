@@ -16,7 +16,7 @@ export type ToWorker =
 
 export type FromWorker =
   | { type: 'opened'; id: number; info: OpenedInfo }
-  | { type: 'open-failed'; id: number; kind: 'unsupported-codec' | 'unreadable'; codec?: string; message: string }
+  | { type: 'open-failed'; id: number; kind: 'unsupported-codec' | 'unreadable' | 'frame-order'; codec?: string; message: string }
   | { type: 'frame'; id: number; index: number; bitmap: ImageBitmap }
   | { type: 'decoded'; id: number }
   | { type: 'decode-failed'; id: number; message: string };

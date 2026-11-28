@@ -15,8 +15,9 @@
    *  plays (UX-07); + and - zoom, 0 resets. The frame shown always matches `index` (FR-CLP-07).
    *  Zoom and pan (FR-CLP-06, UX-02): pinch with two fingers, wheel, or the Hand toggle for
    *  one-finger pan; the view is kept by the workspace, so it persists across steps. */
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { t } from '../lib/i18n';
+  import { afterPaint, diag, record } from '../lib/app/diag.svelte';
   import { NO_ZOOM, clampView, keepInView, panBy, zoomAbout, type View } from '../lib/ui/view';
   import { uprightSize } from '../lib/video/codecs';
   import { drawUpright } from '../lib/video/draw';
@@ -38,6 +39,7 @@
     hand = $bindable(false),
     loupe = null,
     canvas = $bindable(),
+    playing = false,
   }: {
     source: FrameSource;
     index?: number;
@@ -56,6 +58,8 @@
     hand?: boolean;
     loupe?: LoupeRequest | null;
     canvas?: HTMLCanvasElement;
+    /** While playing, redraws are playback, not steps, and are not timed. */
+    playing?: boolean;
   } = $props();
 
   let stage: HTMLDivElement | undefined = $state();
@@ -67,6 +71,10 @@
   /** Screen pixels per image pixel, including zoom (for the loupe). */
   const screenPerImagePx = $derived(Math.min(stageW / up.width, stageH / up.height) * view.zoom);
   let token = 0;
+  // AT-12 step timing: from the earliest step not yet shown (a held button replaces requests) to
+  // the frame painted. The first draw after mounting is not a step.
+  let stepSince = 0;
+  let mounted = false;
   /** Bumped after each frame is drawn, so the loupe redraws from the new pixels. */
   let drawn = $state(0);
 
@@ -75,15 +83,32 @@
     const c = canvas;
     if (!c) return;
     const mine = ++token;
+    // Read without tracking: playing and pausing must not redraw or count as a step.
+    untrack(() => {
+      if (mounted && !playing && !stepSince) stepSince = performance.now();
+    });
     source
-      .getFrame(i)
+      .getFrame(i, true)
       .then((bitmap) => {
         if (mine !== token) return;
         problem = '';
         draw(c, bitmap);
+        // AT-12: the first frame after opening a project, then each step (request to painted).
+        if (diag.openedAt) {
+          const t0 = diag.openedAt;
+          diag.openedAt = 0;
+          afterPaint(t0, (ms) => (diag.firstFrameMs = ms));
+        } else if (stepSince) {
+          const t0 = stepSince;
+          afterPaint(t0, (ms) => record('stepsMs', ms));
+        }
+        stepSince = 0;
+        mounted = true;
       })
       .catch((err: unknown) => {
-        if (mine === token) problem = t('video.frameFailed', { detail: err instanceof Error ? err.message : String(err) });
+        if (mine !== token) return;
+        stepSince = 0; // a failed frame is not a slow step
+        problem = t('video.frameFailed', { detail: err instanceof Error ? err.message : String(err) });
       });
   });
 

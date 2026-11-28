@@ -32,9 +32,9 @@ export function alignToTimes(source: FrameSource, ptsUs: readonly number[]): Fra
     ptsUs,
     approximateTiming: source.approximateTiming,
     codecLabel: source.codecLabel,
-    getFrame: (i) => {
+    getFrame: (i, stepping) => {
       const k = Math.max(0, Math.min(ptsUs.length - 1, Math.round(i)));
-      return source.getFrame(nearestIndex(source.ptsUs, ptsUs[k]!));
+      return source.getFrame(nearestIndex(source.ptsUs, ptsUs[k]!), stepping);
     },
     close: () => source.close(),
   };

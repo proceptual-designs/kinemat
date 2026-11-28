@@ -79,7 +79,7 @@
   .screen { min-height: 100dvh; display: flex; flex-direction: column; }
   .bar {
     height: 56px; display: flex; align-items: center; gap: 4px; padding: 0 4px;
-    background: var(--brand); color: var(--on-brand);
+    background: var(--bar); color: var(--on-bar);
   }
   h1 { margin: 0; font-size: 18px; font-weight: 600; }
   main { flex: 1; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 12px; }

@@ -18,6 +18,7 @@
   import { History } from '../lib/project/history';
   import type { Axes, Calibration, Fit, Graph, Point, Project, Track } from '../lib/project/schema';
   import { fillGaps, gapFrames, getMark, lastStep, markedSteps, nearestStep, newTrack, removeMark, setMark, trackStyle } from '../lib/project/tracks';
+  import { diag } from '../lib/app/diag.svelte';
   import { createAutosaver } from '../lib/storage/autosave';
   import { clearRescue, takeRescue, writeRescue } from '../lib/storage/rescue';
   import { routeHref } from '../lib/ui/route';
@@ -121,6 +122,7 @@
       }
       missingVideo = false;
       videoAvailable = true;
+      diag.openedAt = performance.now(); // NFR-PERF-05: from here to the first frame painted
       const file = await library.mediaFile(project.media.sha256);
       const opened = await openVideo(file);
       if (destroyed) {
@@ -156,6 +158,7 @@
       // Only save when something changed: just looking at a project must not mark it as edited.
       if (dirty) changed();
     } catch (err) {
+      diag.openedAt = 0;
       openError = err instanceof Error ? err.message : String(err);
     }
   }
@@ -275,6 +278,7 @@
   document.addEventListener('visibilitychange', onVisibility);
   onDestroy(() => {
     destroyed = true;
+    diag.openedAt = 0;
     removeEventListener('pagehide', flush);
     removeEventListener('keydown', onKeys);
     document.removeEventListener('visibilitychange', onVisibility);
@@ -356,8 +360,8 @@
     selected = tr.id;
     return tr.id;
   }
-  function place(p: Point) {
-    if (!project) return;
+  function place(p: Point): boolean {
+    if (!project) return false;
     // A tap during playback marks the step showing, not an in-between frame.
     if (playing) frameBar?.togglePlay();
     const f = nearestStep(project.clip, index);
@@ -367,7 +371,7 @@
     const fresh = id ? null : newTrack(project.tracks, crypto.randomUUID(), t('track.defaultName', { n: project.tracks.length + 1 }));
     if (!id && !fresh) {
       toast(t('track.full'));
-      return;
+      return false;
     }
     id ??= fresh!.id;
     edit(t('edit.mark', { n: f }), () => {
@@ -377,6 +381,7 @@
     selected = id;
     cursor = p;
     if (autoAdvance && f + clip.step <= lastStepFrame) index = f + clip.step; // FR-TRK-02
+    return true;
   }
   const moveMark = (p: Point) => {
     const id = selTrack?.id;
@@ -541,6 +546,7 @@
       bind:view
       bind:hand
       {loupe}
+      {playing}
       ontoggleplay={() => (step === 'clip' ? clipStep : frameBar)?.togglePlay()}
     >
       {#snippet overlay()}
@@ -619,7 +625,7 @@
      is too short for the panel's minimum (landscape phone, large text), the workspace scrolls
      instead, so the results can always be reached. */
   .app.fixed { height: 100dvh; min-height: 0; overflow-y: auto; }
-  header { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 4px; background: var(--brand); color: var(--on-brand); }
+  header { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 4px; background: var(--bar); color: var(--on-bar); }
   .title { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-left: 2px; }
   h1 { margin: 0; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .status { font-size: 12px; opacity: 0.85; }

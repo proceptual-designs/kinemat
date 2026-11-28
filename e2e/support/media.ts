@@ -37,9 +37,12 @@ export async function makeWebm(page: Page): Promise<Buffer> {
  * black or white blocks (a "burned-in frame counter", as in AT-02), then mux it in Node into a
  * plain MP4. Returns null if this browser cannot encode H.264.
  */
-export async function makeCounterMp4(page: Page): Promise<Buffer | null> {
+export async function makeCounterMp4(page: Page, over: Partial<typeof COUNTER> = {}): Promise<Buffer | null> {
+  const opts = { ...COUNTER, ...over };
   const encoded = await page.evaluate(async (c) => {
-    const config: VideoEncoderConfig = { codec: 'avc1.42001f', width: c.width, height: c.height, bitrate: 2_000_000, framerate: c.fps, avc: { format: 'avc' } };
+    // Level 3.1 covers 720p; 1080p needs level 4.0.
+    const big = c.width * c.height > 1280 * 720;
+    const config: VideoEncoderConfig = { codec: big ? 'avc1.420028' : 'avc1.42001f', width: c.width, height: c.height, bitrate: big ? 8_000_000 : 2_000_000, framerate: c.fps, avc: { format: 'avc' } };
     if (typeof VideoEncoder === 'undefined' || !(await VideoEncoder.isConfigSupported(config)).supported) return null;
     const chunks: Array<{ data: string; timestamp: number; key: boolean }> = [];
     let description = '';
@@ -79,14 +82,14 @@ export async function makeCounterMp4(page: Page): Promise<Buffer | null> {
     await encoder.flush();
     encoder.close();
     return { chunks, description };
-  }, COUNTER);
+  }, opts);
   if (!encoded) return null;
 
   const timescale = 30_000;
-  const dur = timescale / COUNTER.fps;
+  const dur = timescale / opts.fps;
   const mp4 = writeMp4(
     encoded.chunks.map((ch, i) => ({ data: Buffer.from(ch.data, 'base64'), dts: i * dur, cts: i * dur, duration: dur, isSync: ch.key })),
-    { width: COUNTER.width, height: COUNTER.height, timescale, avcC: Buffer.from(encoded.description, 'base64') },
+    { width: opts.width, height: opts.height, timescale, avcC: Buffer.from(encoded.description, 'base64') },
   );
   return Buffer.from(mp4);
 }

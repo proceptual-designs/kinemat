@@ -78,3 +78,31 @@ export function frameBytes(width: number, height: number): number {
 export function windowFrames(capBytes: number, width: number, height: number, max = 60): number {
   return Math.max(2, Math.min(max, Math.floor((capBytes * 0.5) / Math.max(1, frameBytes(width, height)))));
 }
+
+/**
+ * Frames to decode around frame `i`, weighted towards the direction of travel: forwards (1) mostly
+ * ahead, backwards (-1) mostly behind, so stepping either way finds the next frames ready
+ * (NFR-PERF-01). Inclusive [from, to], clamped to the video.
+ */
+export function missRange(i: number, dir: 1 | -1, window: number, last: number): [number, number] {
+  const back = Math.floor(window / 4);
+  let [from, to] = dir === 1 ? [i - back, i - back + window - 1] : [i + back - window + 1, i + back];
+  // Near an end, slide the window back inside the video rather than shrink it.
+  if (from < 0) [from, to] = [0, to - from];
+  if (to > last) [from, to] = [from - (to - last), last];
+  return [Math.max(0, from), Math.min(last, to)];
+}
+
+/**
+ * After showing frame `i`: the next range to decode before the student gets there, or null when
+ * the frames half a window ahead (in the direction of travel) are already cached or requested.
+ */
+export function prefetchRange(i: number, dir: 1 | -1, window: number, last: number, ready: (f: number) => boolean): [number, number] | null {
+  const edge = Math.max(0, Math.min(last, i + dir * Math.floor(window / 2)));
+  if (ready(edge)) return null;
+  let f = i + dir;
+  while (f >= 0 && f <= last && f !== edge + dir && ready(f)) f += dir;
+  if (f < 0 || f > last) return null;
+  return dir === 1 ? [f, Math.min(last, f + window - 1)] : [Math.max(0, f - window + 1), f];
+}
+

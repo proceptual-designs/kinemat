@@ -5,6 +5,7 @@
    *  - Keyboard: a cursor (Tab to it) moves 1 px with the arrow keys (Shift 10); Enter places.
    *  - The current step's mark of the selected track drags, or nudges with the arrow keys.
    *  Marks off the clip's steps are drawn greyed and left out of trails and vectors. */
+  import { afterPaint, record } from '../lib/app/diag.svelte';
   import { clampToImage } from '../lib/analysis/calibration';
   import { t } from '../lib/i18n';
   import type { Clip, Point, Track } from '../lib/project/schema';
@@ -45,7 +46,8 @@
     hand: boolean;
     /** Where the keyboard cursor is, in image pixels. */
     cursor: Point;
-    onplace: (p: Point) => void;
+    /** Place a mark; false if nothing was placed. */
+    onplace: (p: Point) => boolean;
     onmovemark: (p: Point) => void;
     onloupe: (r: LoupeRequest | null) => void;
     onreveal?: (p: Point) => void;
@@ -56,7 +58,8 @@
   let wantFocus = $state(false);
   function enter() {
     wantFocus = true;
-    onplace(cursor);
+    const t0 = performance.now();
+    if (onplace(cursor)) afterPaint(t0, (ms) => record('marksMs', ms)); // NFR-PERF-02
     setTimeout(() => (wantFocus = false), 0);
   }
 
@@ -170,7 +173,10 @@
       const p = pending;
       const wasMouse = active.type === 'mouse';
       cancel();
-      if (p && inside(p)) onplace(p);
+      if (p && inside(p)) {
+        const t0 = performance.now();
+        if (onplace(p)) afterPaint(t0, (ms) => record('marksMs', ms)); // NFR-PERF-02
+      }
       if (wasMouse) onloupe({ at: p ?? [0, 0], clientX: e.clientX, clientY: e.clientY, pointerType: 'mouse' });
     };
     const leave = (e: PointerEvent) => {
