@@ -18,6 +18,9 @@
   import { History } from '../lib/project/history';
   import type { Axes, Calibration, Fit, Graph, Point, Project, Track } from '../lib/project/schema';
   import { fillGaps, gapFrames, getMark, lastStep, markedSteps, nearestStep, newTrack, removeMark, setMark, trackStyle } from '../lib/project/tracks';
+  import { clipFrames } from '../lib/project/clip';
+  import { autotrack, type RunResult } from '../lib/tracking/run';
+  import { frameReader } from '../lib/tracking/frames';
   import { diag } from '../lib/app/diag.svelte';
   import { createAutosaver } from '../lib/storage/autosave';
   import { clearRescue, takeRescue, writeRescue } from '../lib/storage/rescue';
@@ -208,6 +211,7 @@
     const p = project!;
     return $state.snapshot({ clip: p.clip, calibration: p.calibration, axes: p.axes, tracks: p.tracks }) as Editable;
   }
+  const historyRecord = (e: Editable, label: string) => history.record(e, label);
   function edit(label: string, mutate: () => void, key?: string) {
     if (!project) return;
     history.record(editable(), label, { key });
@@ -245,6 +249,8 @@
 
   function undo() {
     if (!project || step === 'export') return;
+    stopAuto();
+    autoMarks.clear(); // marks restored by undo count as the student's: a later run stops at them
     const r = history.undo(editable());
     if (!r) return;
     restore(r.state);
@@ -252,6 +258,8 @@
   }
   function redo() {
     if (!project || step === 'export') return;
+    stopAuto();
+    autoMarks.clear();
     const r = history.redo(editable());
     if (!r) return;
     restore(r.state);
@@ -386,6 +394,7 @@
       return false;
     }
     id ??= fresh!.id;
+    autoMarks.get(id)?.delete(f); // placed by hand now
     edit(t('edit.mark', { n: f }), () => {
       if (fresh) project!.tracks = [...project!.tracks, fresh];
       updateTrack(id, (tr) => setMark(tr, f, p));
@@ -398,10 +407,14 @@
   const moveMark = (p: Point) => {
     const id = selTrack?.id;
     const f = index;
+    if (id) checked(id, f);
+    if (id) autoMarks.get(id)?.delete(f);
     if (id) edit(t('edit.moveMark', { n: f }), () => updateTrack(id, (tr) => setMark(tr, f, p)), `mark:${id}:${f}`);
   };
   function deleteMark(id = selTrack?.id, f = index) {
     if (!id) return;
+    checked(id, f);
+    autoMarks.get(id)?.delete(f);
     edit(t('edit.deleteMark', { n: f }), () => updateTrack(id, (tr) => removeMark(tr, f)));
     toast(t('toast.markDeleted', { n: f }), undoIfLatest());
   }
@@ -426,6 +439,118 @@
   function setOverlay(key: keyof Track['overlays'], on: boolean) {
     const tr = selTrack;
     if (tr) edit(t('edit.overlay'), () => updateTrack(tr.id, (x) => ({ ...x, overlays: { ...x.overlays, [key]: on } })));
+  }
+
+  // Autotrack (FR-TRK-09): from the selected track's mark on this step, forward through the clip.
+  // The whole run is one undo step. Which marks a run placed, and which of those to check, are
+  // known for this session only (not saved): a later run may replace a run's marks but stops at
+  // the student's own (and at every mark after a reload).
+  let auto = $state<{ stop: boolean; frame: number; marked: number } | null>(null);
+  const autoMarks = new Map<string, Set<number>>();
+  /** Marks to check, by track: found again after losing the object, or a sudden drop in match quality. */
+  let toCheck = $state<Record<string, number[]>>({});
+  const checkList = $derived.by(() => {
+    if (!selTrack) return [];
+    const tr = selTrack;
+    return (toCheck[tr.id] ?? []).filter((f) => getMark(tr, f) !== undefined);
+  });
+  const nextCheck = $derived(checkList.find((f) => f > index) ?? checkList[0]);
+  function checked(id: string, f: number) {
+    if (toCheck[id]?.includes(f)) toCheck = { ...toCheck, [id]: toCheck[id]!.filter((x) => x !== f) };
+  }
+  function goToCheck() {
+    const f = nextCheck;
+    if (f === undefined || !selTrack) return;
+    index = f;
+    checked(selTrack.id, f); // looked at
+  }
+  function stopAuto() {
+    if (auto) auto.stop = true;
+  }
+  let autoTrackId: string | null = null;
+  $effect(() => {
+    // Leaving Track, choosing another track, or playing the video stops a run.
+    if (auto && (step !== 'track' || selected !== autoTrackId || playing)) stopAuto();
+  });
+  async function runAutotrack() {
+    if (!project || !source || auto) return;
+    if (playing) frameBar?.togglePlay();
+    const tr = selTrack;
+    const from = nearestStep(project.clip, index);
+    const at = tr && getMark(tr, from);
+    if (!tr || !at) {
+      toast(t('auto.needMark'));
+      return;
+    }
+    const id = tr.id;
+    autoTrackId = id;
+    const run = (auto = { stop: false, frame: from, marked: 0 });
+    const mine = autoMarks.get(id) ?? new Set<number>();
+    autoMarks.set(id, mine);
+    // Earlier flags stay unless this run searches their step again.
+    const flagged = new Set(toCheck[id] ?? []);
+    const steps = clipFrames(project.clip).filter((f) => f > from);
+    const history = markedSteps(tr, project.clip)
+      .filter((f) => f < from)
+      .map((f) => [f, ...getMark(tr, f)!] as [number, number, number]);
+    // One undo entry for the whole run, made at its first mark (a run that marks nothing leaves
+    // none); the marks then go straight into the project.
+    let seq = editSeq;
+    let recorded = false;
+    let result: RunResult;
+    let failed = '';
+    try {
+      result = await autotrack({
+        from,
+        at,
+        steps,
+        stepSize: project.clip.step,
+        history,
+        frame: frameReader(source),
+        existing: (f) => {
+          const now = project?.tracks.find((x) => x.id === id);
+          return !now || getMark(now, f) === undefined ? 'none' : mine.has(f) ? 'auto' : 'hand';
+        },
+        onmark: (f, m) => {
+          if (!recorded) {
+            historyRecord(editable(), t('edit.autotrack', { name: tr.name }));
+            historyTick++;
+            seq = ++editSeq;
+            recorded = true;
+          }
+          updateTrack(id, (x) => setMark(x, f, [m.x, m.y]));
+          mine.add(f);
+          if (m.uncertain) flagged.add(f);
+          run.marked++;
+          changed();
+        },
+        onstep: (f) => {
+          flagged.delete(f);
+          run.frame = f;
+          index = f; // the video follows the run
+        },
+        // Any other change (an edit, undo, leaving Track) stops the run.
+        stopped: () => run.stop || editSeq !== seq || !project,
+      });
+    } catch (e) {
+      console.error(e);
+      failed = e instanceof Error ? e.message : String(e);
+      result = { end: 'stopped', frame: run.frame, marked: run.marked, uncertain: 0, radius: 0 };
+    } finally {
+      auto = null;
+    }
+    toCheck = { ...toCheck, [id]: [...flagged].sort((a, b) => a - b) };
+    rebaseFitRange();
+    if (result.end === 'edge') {
+      toast(t('auto.edge'));
+      return;
+    }
+    const n = result.marked;
+    const parts = [failed ? t('auto.failed', { n, message: failed }) : t(`auto.end.${result.end}`, { n, f: result.frame })];
+    if (flagged.size) parts.push(flagged.size === 1 ? t('auto.checkOne') : t('auto.checkMany', { c: flagged.size }));
+    // Undo from the notice only while the run is still the latest change (an undo or an edit may have stopped it).
+    toast(parts.join(' '), recorded && editSeq === seq ? undoIfLatest() : undefined);
+    if (result.end === 'lost' || result.end === 'mark') index = result.frame;
   }
 
   // Analyse: the graph and fit are saved with the project but are not undo steps (FR-PRJ-03 covers
@@ -580,6 +705,7 @@
             zoom={view.zoom}
             {hand}
             bind:cursor
+            check={checkList}
             onplace={place}
             onmovemark={moveMark}
             onloupe={(r) => (loupe = r)}
@@ -622,6 +748,12 @@
           onoverlay={setOverlay}
           onfill={fill}
           ondeletetrack={deleteTrack}
+          autoRunning={!!auto}
+          {nextCheck}
+          checkCount={checkList.length}
+          onauto={runAutotrack}
+          onstopauto={stopAuto}
+          oncheck={goToCheck}
         />
       {/if}
     {:else}

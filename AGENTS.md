@@ -126,7 +126,7 @@ Planned homes for new code: `src/lib/storage/` (IndexedDB, OPFS), `src/lib/video
 Workers live next to their module as `*.worker.ts` and are loaded with
 `new Worker(new URL('./x.worker.ts', import.meta.url), { type: 'module' })`.
 
-## 6. Current state (updated 2026-11-28)
+## 6. Current state (updated 2026-11-29)
 
 **Build steps 1 to 8 are done** (storage and project list, video layer, Clip, Scale and Axes, Track, Analyse,
 Export, hardening), including the sample projects (FR-PRJ-06: five animated samples on the New project screen),
@@ -148,6 +148,7 @@ checks in `docs/DEVICE-TESTING.md`. On 2026-11-28 `check` (0 errors), `test` (28
 | PWA and app menu | Home's title is the Kinemat menu (About, Help and guides on the wiki, Check for updates, Install where the browser offers it); the Ready offline chip opens the same update and install items and turns into Update now when a version is waiting; no banners. Version on Home. About screen (credits, licence, privacy, disclaimers, third-party notices built by `scripts/thirdPartyNotices.ts`). Updates (`src/lib/app/pwa.svelte.ts`, rules in `updatePolicy.ts`, manual check in `manualCheck.ts`): checks only on Home, installs at a launch. Install: `install.svelte.ts`. `e2e/update.spec.ts` serves a changing, slow or failing sw.js from a test server. No first-load progress screen yet |
 | Video layer | `src/lib/video/`: demux (`demux.ts`, mp4box, reads only ftyp and moov), frame table with B-frame reordering (`frameTable.ts`), byte-capped LRU cache (`frameCache.ts`), WebCodecs worker (`video.worker.ts`, `webcodecsSource.ts`), element fallback with approximate timing (`elementSource.ts`), chooser with plain-English errors (`open.ts`). Pure parts unit tested; `e2e/video.spec.ts` checks every frame of a burned-in-counter H.264 clip in Chromium (AT-02 style), the WebM fallback badge and a non-video file (AT-11) |
 | Workspace | Header with save status, six-step `Stepper`, `VideoCanvas` (upright frame, timing badge, arrow keys, Space plays), autosave via `createAutosaver` (flushes on pagehide and when hidden). **Clip step** (`src/steps/ClipStep.svelte`): playhead plus start and end handles, hold-to-repeat stepping, playback 0.1x to 1x, clip settings sheet (nudge, type or use the current frame for each end, step size, real frame rate, t = 0, speed). Time model in `src/lib/project/clip.ts`, tested. **Scale step** (`ScaleStep.svelte`, `ScaleOverlay.svelte`): draggable stick ends, length and unit (m, cm, mm), scale readout, plane-of-motion reminder. **Axes step** (`AxesStep.svelte`, `AxesOverlay.svelte`): draggable origin, round turn handle, typed or nudged angle, snap to 5 degrees, grid. Handles (`Handle.svelte`) drag and move by keyboard. **Track step** (`TrackStep.svelte`, `TrackOverlay.svelte`, `Loupe.svelte`): tap with loupe, click, or keyboard cursor to mark; auto-advance; drag or nudge a mark; up to 8 tracks with colour and shape; trail, velocity and acceleration overlays; mark strip; Delete mark, Go to gap, Fill gaps. Track logic in `src/lib/project/tracks.ts`, tested. **Undo and redo** (`src/lib/project/history.ts`, AT-06 tested) for clip, stick, axes and marks; header buttons and Z / Shift+Z. **Zoom and pan** (`src/lib/ui/view.ts`): pinch, wheel, keys, Hand toggle. **Rescue copy** on page hide (`src/lib/storage/rescue.ts`, AT-07). **Analyse step** (`AnalyseStep.svelte`, `Graph.svelte`, `FrameThumb.svelte`): any column against any other, tap to seek, drag or handles for the fit range, linear to quartic fits with uncertainties, R squared and residuals, selected-point card, table with columns and estimator. **Export step** (`ExportStep.svelte`, `src/lib/export/`): CSV and clipboard, graph PNG and SVG, frame PNG, whole-project and analysis-only `.kinemat` files via share or download. **Import** on Home ("Open a project file") and attaching the video to an analysis-only project (AT-05 tested end to end) |
+| Autotracker (P2) | `src/lib/tracking/`: colour ZNCC template tracker with prediction, wider and colour re-search, gaps not guesses (`autotrack.ts`), the run loop (`run.ts`), frames read from the video (`frames.ts`); unit tested on synthetic scenes (`testing/scene.ts`). Autotrack and Check buttons on the Track step; e2e on the Thrown ball and both Colliding carts. Research and the comparison with learned trackers: branch `spike/autotracking` |
 | Git | `main` tracks `origin` (github.com/proceptual-designs/kinemat, private). `release` is Cloudflare's production branch (see Working style) |
 
 **Not verified:** real iPhone, iPad and Chromebook behaviour; Safari's OPFS writable streams (Playwright's
@@ -206,7 +207,8 @@ P1 first. Do **one step per session** and commit after each. Plan first: list th
 8. **Hardening.** Airplane-mode test (AT-01), WCAG 2.2 AA pass (AT-09), NFR-PERF checks on a low-end Chromebook and
    an iPhone (AT-12), Safari B-frame order (AT-13).
 
-**P2 and later: do not start without asking.** That covers image sequences, the autotracker, sinusoidal and
+**P2 and later: do not start without asking.** The autotracker (FR-TRK-09) was started at Simon's request on
+2026-11-29. The rest covers image sequences, sinusoidal and
 exponential fits, custom columns, model overlays, camera capture, mass and momentum, TRZ import, and video
 stabilisation (automatic or from user-marked fixed points).
 

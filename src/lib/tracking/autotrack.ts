@@ -1,0 +1,652 @@
+/**
+ * Autotracker (FR-TRK-09): follows one object from a mark the student placed, frame by frame.
+ *
+ * The method came out of the autotracking spike (2026-11-29, branch `spike/autotracking`), which
+ * compared it with OpenCV's classical trackers and two small learned trackers on the samples and on
+ * filmed clips. Clean-room, from published ideas only: zero-mean normalised cross-correlation
+ * (ZNCC), coarse-to-fine search, parabolic sub-pixel peaks, colour segmentation and
+ * constant-acceleration prediction.
+ *
+ * - The template is taken once, from the student's mark, in colour (R, G and B planes, the score is
+ *   their mean ZNCC). It is never blended forward, because blending drifts.
+ * - Search is coarse to fine: first on a box-downsampled copy where the template is about 21 px
+ *   across, then at full resolution around the coarse peak. Large templates are sampled sparsely at
+ *   full resolution so the cost stays bounded.
+ * - Only the pixels around the prediction are read (`Frame.read`), never the whole frame.
+ * - The search reaches at least 3 object radii, because objects that rest and then leap (a launch,
+ *   a bounce) move much further than the prediction expects. When the match is weak it searches
+ *   wider; when it is weaker still and the object's colour stands out, it finds the object by its
+ *   colour and takes a new template there (the background behind the object has changed).
+ * - When nothing matches well it reports no match (a gap), never a guess (FR-TRK-06).
+ *
+ * Marks and windows are in upright image pixels with (0, 0) the top-left corner of the top-left
+ * pixel, so pixel (i, j) has its centre at (i + 0.5, j + 0.5), as the video overlay draws it.
+ */
+import type { Point } from '../project/schema';
+
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** RGBA pixels of a rectangle of the frame (as `ImageData` gives them). */
+export interface Pixels extends Rect {
+  data: ArrayLike<number>;
+}
+
+/** One frame, read a rectangle at a time. `read` is called only with rectangles inside the frame. */
+export interface Frame {
+  width: number;
+  height: number;
+  read(r: Rect): Pixels;
+}
+
+export interface Match {
+  /** Where the student's point is now. */
+  x: number;
+  y: number;
+  /** Mean ZNCC of the best match, -1 to 1. */
+  score: number;
+  /** False: no good match, leave a gap. */
+  found: boolean;
+  /** Found, but worth a look: found again by a wider or colour search. (The run also flags a sudden drop in score.) */
+  uncertain: boolean;
+}
+
+/** Scores: below FOUND is a gap; below SURE the search widens before deciding. */
+export const FOUND = 0.6;
+export const SURE = 0.8;
+/** Below this, search wider before deciding. */
+const WIDE = 0.75;
+/** The coarse template is about this many pixels across. */
+const COARSE_SIDE = 21;
+/** At full resolution, large templates are sampled on a grid so about this many pixels across are used. */
+const FINE_SIDE = 31;
+
+// ---------------------------------------------------------------- pixels
+
+/** R, G and B planes of a window, as floats. */
+interface Planes {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  c: [Float32Array, Float32Array, Float32Array];
+}
+
+function clipRect(x0: number, y0: number, x1: number, y1: number, W: number, H: number): Rect | null {
+  const x = Math.max(0, x0);
+  const y = Math.max(0, y0);
+  const w = Math.min(W, x1) - x;
+  const h = Math.min(H, y1) - y;
+  return w > 0 && h > 0 ? { x, y, w, h } : null;
+}
+
+function planesOf(p: Pixels): Planes {
+  const n = p.w * p.h;
+  const c: Planes['c'] = [new Float32Array(n), new Float32Array(n), new Float32Array(n)];
+  const d = p.data;
+  for (let i = 0, j = 0; i < n; i++, j += 4) {
+    c[0][i] = d[j]!;
+    c[1][i] = d[j + 1]!;
+    c[2][i] = d[j + 2]!;
+  }
+  return { x: p.x, y: p.y, w: p.w, h: p.h, c };
+}
+
+/** Read frame pixels [x0, x1) x [y0, y1), clipped to the frame. */
+function readPlanes(f: Frame, x0: number, y0: number, x1: number, y1: number): Planes | null {
+  const r = clipRect(x0, y0, x1, y1, f.width, f.height);
+  return r ? planesOf(f.read(r)) : null;
+}
+
+/**
+ * Box-downsample by s on the frame's grid: coarse pixel (X, Y) is the mean of frame pixels
+ * [sX, sX + s) x [sY, sY + s). Covers coarse pixels [X0, X1) x [Y0, Y1) that lie wholly in the frame.
+ */
+function readCoarse(f: Frame, s: number, X0: number, Y0: number, X1: number, Y1: number): Planes | null {
+  const xa = Math.max(0, X0);
+  const ya = Math.max(0, Y0);
+  const xb = Math.min(Math.floor(f.width / s), X1);
+  const yb = Math.min(Math.floor(f.height / s), Y1);
+  if (xb <= xa || yb <= ya) return null;
+  const full = readPlanes(f, xa * s, ya * s, xb * s, yb * s)!;
+  const w = xb - xa;
+  const h = yb - ya;
+  const c: Planes['c'] = [new Float32Array(w * h), new Float32Array(w * h), new Float32Array(w * h)];
+  const inv = 1 / (s * s);
+  for (let k = 0; k < 3; k++) {
+    const src = full.c[k]!;
+    const dst = c[k]!;
+    // Sum rows of s pixels, then columns.
+    for (let Y = 0; Y < h; Y++) {
+      for (let yy = 0; yy < s; yy++) {
+        let i = (Y * s + yy) * full.w;
+        for (let X = 0; X < w; X++) {
+          let t = 0;
+          for (let xx = 0; xx < s; xx++, i++) t += src[i]!;
+          dst[Y * w + X]! += t;
+        }
+      }
+    }
+    for (let i = 0; i < dst.length; i++) dst[i]! *= inv;
+  }
+  return { x: xa, y: ya, w, h, c };
+}
+
+// ---------------------------------------------------------------- ZNCC
+
+/** A zero-mean template on a sampling grid: offsets (dx, dy) from its centre, values per channel. */
+interface Template {
+  dx: Int32Array;
+  dy: Int32Array;
+  z: [Float32Array, Float32Array, Float32Array];
+  norm: [number, number, number];
+  half: number;
+}
+
+/** Template of half-width `half` around integer centre (cx, cy) of `p`, sampled every `k` pixels. */
+function template(p: Planes, cx: number, cy: number, half: number, k: number): Template | null {
+  const offs: number[] = [];
+  const steps = Math.floor(half / k);
+  for (let j = -steps; j <= steps; j++) for (let i = -steps; i <= steps; i++) offs.push(i * k, j * k);
+  const n = offs.length / 2;
+  const dx = new Int32Array(n);
+  const dy = new Int32Array(n);
+  const z: Template['z'] = [new Float32Array(n), new Float32Array(n), new Float32Array(n)];
+  const norm: Template['norm'] = [0, 0, 0];
+  for (let q = 0; q < n; q++) {
+    dx[q] = offs[2 * q]!;
+    dy[q] = offs[2 * q + 1]!;
+    const x = cx - p.x + dx[q]!;
+    const y = cy - p.y + dy[q]!;
+    if (x < 0 || y < 0 || x >= p.w || y >= p.h) return null; // too near the edge of the frame
+  }
+  for (let c = 0; c < 3; c++) {
+    let m = 0;
+    for (let q = 0; q < n; q++) m += (z[c]![q] = p.c[c]![(cy - p.y + dy[q]!) * p.w + (cx - p.x + dx[q]!)]!);
+    m /= n;
+    let ss = 0;
+    for (let q = 0; q < n; q++) {
+      const v = (z[c]![q]! -= m);
+      ss += v * v;
+    }
+    norm[c] = Math.sqrt(ss);
+  }
+  return { dx, dy, z, norm, half: steps * k };
+}
+
+/**
+ * Mean ZNCC over the colour channels, for template centres at integer positions [x0, x1] x [y0, y1]
+ * of `p`'s grid. Centres where the template would leave `p` score -1. A channel with no contrast in
+ * the template carries no information and is left out; a flat image patch scores 0.
+ */
+function scoreMap(p: Planes, T: Template, x0: number, y0: number, x1: number, y1: number): { out: Float32Array; W: number; H: number } {
+  const W = x1 - x0 + 1;
+  const H = y1 - y0 + 1;
+  const out = new Float32Array(W * H).fill(-1);
+  const n = T.dx.length;
+  const chans = [0, 1, 2].filter((c) => T.norm[c]! > 1e-3 * Math.sqrt(n));
+  const h = T.half;
+  const ya = Math.max(y0, p.y + h);
+  const yb = Math.min(y1, p.y + p.h - 1 - h);
+  const xa = Math.max(x0, p.x + h);
+  const xb = Math.min(x1, p.x + p.w - 1 - h);
+  if (!chans.length || ya > yb || xa > xb) return { out, W, H };
+  const side = 2 * h + 1;
+  const acc = new Float32Array(W * H);
+  const box = { xa: xa - p.x, ya: ya - p.y, xb: xb - p.x, yb: yb - p.y, ox: x0 - p.x, oy: y0 - p.y, W };
+  for (const c of chans) {
+    if (n === side * side) denseChannel(p.c[c]!, p.w, p.h, T.z[c]!, T.norm[c]!, h, box, acc);
+    else sparseChannel(p.c[c]!, p.w, T, c, box, acc);
+  }
+  const inv = 1 / chans.length;
+  for (let cy = ya; cy <= yb; cy++)
+    for (let cx = xa, i = (cy - y0) * W + (xa - x0); cx <= xb; cx++, i++) out[i] = acc[i]! * inv;
+  return { out, W, H };
+}
+
+interface Box {
+  /** Template centres to score, in window pixels. */
+  xa: number;
+  ya: number;
+  xb: number;
+  yb: number;
+  /** Window pixel of the score map's (0, 0), and the map's width. */
+  ox: number;
+  oy: number;
+  W: number;
+}
+
+/** One channel's ZNCC for a dense square template, with window sums from integral images. */
+function denseChannel(img: Float32Array, pw: number, ph: number, tz: Float32Array, tn: number, h: number, b: Box, acc: Float32Array): void {
+  const side = 2 * h + 1;
+  const n = side * side;
+  const iw = pw + 1;
+  const I1 = new Float64Array(iw * (ph + 1));
+  const I2 = new Float64Array(iw * (ph + 1));
+  for (let y = 0; y < ph; y++) {
+    let r1 = 0;
+    let r2 = 0;
+    for (let x = 0; x < pw; x++) {
+      const v = img[y * pw + x]!;
+      r1 += v;
+      r2 += v * v;
+      I1[(y + 1) * iw + x + 1] = I1[y * iw + x + 1]! + r1;
+      I2[(y + 1) * iw + x + 1] = I2[y * iw + x + 1]! + r2;
+    }
+  }
+  for (let ly = b.ya; ly <= b.yb; ly++) {
+    for (let lx = b.xa; lx <= b.xb; lx++) {
+      let s = 0;
+      let q = 0;
+      for (let j = 0; j < side; j++) {
+        let k = (ly - h + j) * pw + (lx - h);
+        const end = k + side;
+        while (k < end) s += tz[q++]! * img[k++]!;
+      }
+      const a = (ly - h) * iw + (lx - h);
+      const s1 = I1[a + side * iw + side]! - I1[a + side]! - I1[a + side * iw]! + I1[a]!;
+      const s2 = I2[a + side * iw + side]! - I2[a + side]! - I2[a + side * iw]! + I2[a]!;
+      const varI = s2 - (s1 * s1) / n;
+      if (varI > 1e-6 * n) acc[(ly - b.oy) * b.W + (lx - b.ox)]! += s / (tn * Math.sqrt(varI));
+    }
+  }
+}
+
+/** One channel's ZNCC for a template sampled on a grid. */
+function sparseChannel(img: Float32Array, pw: number, T: Template, c: number, b: Box, acc: Float32Array): void {
+  const n = T.dx.length;
+  const tz = T.z[c]!;
+  const tn = T.norm[c]!;
+  const off = new Int32Array(n);
+  for (let q = 0; q < n; q++) off[q] = T.dy[q]! * pw + T.dx[q]!;
+  for (let ly = b.ya; ly <= b.yb; ly++) {
+    for (let lx = b.xa; lx <= b.xb; lx++) {
+      const base = ly * pw + lx;
+      let s = 0;
+      let s1 = 0;
+      let s2 = 0;
+      for (let q = 0; q < n; q++) {
+        const v = img[base + off[q]!]!;
+        s += tz[q]! * v;
+        s1 += v;
+        s2 += v * v;
+      }
+      const varI = s2 - (s1 * s1) / n;
+      if (varI > 1e-6 * n) acc[(ly - b.oy) * b.W + (lx - b.ox)]! += s / (tn * Math.sqrt(varI));
+    }
+  }
+}
+
+/** Best score in a map, refined to sub-pixel by a parabola through its neighbours in x and in y. */
+function peak(m: { out: Float32Array; W: number; H: number }, x0: number, y0: number): { x: number; y: number; score: number } {
+  const { out, W, H } = m;
+  let best = -2;
+  let bi = 0;
+  for (let i = 0; i < out.length; i++)
+    if (out[i]! > best) {
+      best = out[i]!;
+      bi = i;
+    }
+  const px = bi % W;
+  const py = (bi - px) / W;
+  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= W || y >= H || out[y * W + x]! <= -1 ? best : out[y * W + x]!);
+  const sub = (a: number, b: number, c: number) => {
+    const d = a - 2 * b + c;
+    return d < 0 ? Math.max(-0.5, Math.min(0.5, (a - c) / (2 * d))) : 0;
+  };
+  return { x: x0 + px + sub(at(px - 1, py), best, at(px + 1, py)), y: y0 + py + sub(at(px, py - 1), best, at(px, py + 1)), score: best };
+}
+
+// ---------------------------------------------------------------- object size and colour
+
+/**
+ * The radius of the object under a mark: the ρ that best separates a disc of radius ρ around the
+ * mark from the ring ρ to 1.5ρ around it (largest difference of mean colour), like a blob detector.
+ * Averaging over the disc makes it robust to highlights and shading. Between 3 and `maxR` pixels;
+ * 8 when nothing stands out.
+ */
+export function estimateRadius(f: Frame, at: Point, maxR = 80): number {
+  const outer = Math.ceil(1.5 * maxR) + 1;
+  const cx = at[0];
+  const cy = at[1];
+  const p = readPlanes(f, Math.floor(cx - outer), Math.floor(cy - outer), Math.ceil(cx + outer) + 1, Math.ceil(cy + outer) + 1);
+  if (!p) return 8;
+  // Colour sums and pixel counts per ring of whole-pixel radius, then cumulative (a disc up to ρ).
+  const sum = [new Float64Array(outer + 2), new Float64Array(outer + 2), new Float64Array(outer + 2)];
+  const cnt = new Float64Array(outer + 2);
+  for (let y = 0; y < p.h; y++)
+    for (let x = 0; x < p.w; x++) {
+      const ring = Math.ceil(Math.hypot(p.x + x + 0.5 - cx, p.y + y + 0.5 - cy));
+      if (ring > outer) continue;
+      const i = y * p.w + x;
+      for (let c = 0; c < 3; c++) sum[c]![ring]! += p.c[c]![i]!;
+      cnt[ring]!++;
+    }
+  for (let ring = 1; ring <= outer; ring++) {
+    for (let c = 0; c < 3; c++) sum[c]![ring]! += sum[c]![ring - 1]!;
+    cnt[ring]! += cnt[ring - 1]!;
+  }
+  let best = 0;
+  let bestR = 0;
+  for (let r = 3; r <= maxR; r++) {
+    const o = Math.min(outer, Math.round(1.5 * r));
+    const nIn = cnt[r]!;
+    const nOut = cnt[o]! - nIn;
+    if (!nIn || !nOut) continue;
+    let d2 = 0;
+    for (let c = 0; c < 3; c++) {
+      const a = sum[c]![r]! / nIn;
+      const b = (sum[c]![o]! - sum[c]![r]!) / nOut;
+      d2 += (a - b) * (a - b);
+    }
+    const d = Math.sqrt(d2);
+    if (d > best) {
+      best = d;
+      bestR = r;
+    }
+  }
+  return best < 20 ? 8 : bestR;
+}
+
+/** Colour model of the object: its mean colour, a distance threshold, and whether it stands out from its surroundings. */
+interface Colour {
+  c: [number, number, number];
+  thr: number;
+  distinct: boolean;
+}
+
+function colourModel(f: Frame, at: Point, r: number): Colour | null {
+  const p = readPlanes(f, Math.floor(at[0] - 3 * r), Math.floor(at[1] - 3 * r), Math.ceil(at[0] + 3 * r) + 1, Math.ceil(at[1] + 3 * r) + 1);
+  if (!p) return null;
+  const s = [0, 0, 0];
+  let n = 0;
+  const each = (fn: (i: number, d: number) => void) => {
+    for (let y = 0; y < p.h; y++)
+      for (let x = 0; x < p.w; x++) fn(y * p.w + x, Math.hypot(p.x + x + 0.5 - at[0], p.y + y + 0.5 - at[1]));
+  };
+  each((i, d) => {
+    if (d <= 0.6 * r) {
+      for (let c = 0; c < 3; c++) s[c]! += p.c[c]![i]!;
+      n++;
+    }
+  });
+  if (!n) return null;
+  const c: Colour['c'] = [s[0]! / n, s[1]! / n, s[2]! / n];
+  const dist = (i: number) => Math.hypot(p.c[0][i]! - c[0], p.c[1][i]! - c[1], p.c[2][i]! - c[2]);
+  const inner: number[] = [];
+  const ring: number[] = [];
+  each((i, d) => {
+    if (d <= 0.7 * r) inner.push(dist(i));
+    else if (d >= 1.8 * r && d <= 3 * r) ring.push(dist(i));
+  });
+  if (!inner.length || !ring.length) return null;
+  inner.sort((a, b) => a - b);
+  ring.sort((a, b) => a - b);
+  const dIn = inner[Math.floor(inner.length * 0.9)]!;
+  const dOut = ring[Math.floor(ring.length * 0.05)]!;
+  return { c, thr: dOut > dIn ? (dIn + dOut) / 2 : dIn * 1.2, distinct: dOut > 1.5 * Math.max(1, dIn) };
+}
+
+/** The centre of the blob of the object's colour nearest (px, py), within `rad`; null if none of a plausible size. */
+function findByColour(f: Frame, col: Colour, px: number, py: number, rad: number, area: number): Point | null {
+  const R = Math.ceil(rad);
+  const p = readPlanes(f, Math.round(px) - R, Math.round(py) - R, Math.round(px) + R + 1, Math.round(py) + R + 1);
+  if (!p) return null;
+  const { w, h } = p;
+  const mask = new Uint8Array(w * h);
+  const t2 = col.thr * col.thr;
+  for (let i = 0; i < mask.length; i++) {
+    const a = p.c[0][i]! - col.c[0];
+    const b = p.c[1][i]! - col.c[1];
+    const c = p.c[2][i]! - col.c[2];
+    mask[i] = a * a + b * b + c * c < t2 ? 1 : 0;
+  }
+  // 4-connected components; keep the plausible one nearest the prediction.
+  const seen = new Uint8Array(w * h);
+  const stack: number[] = [];
+  let best: Point | null = null;
+  let bd = Infinity;
+  for (let i = 0; i < mask.length; i++) {
+    if (!mask[i] || seen[i]) continue;
+    let n = 0;
+    let sx = 0;
+    let sy = 0;
+    seen[i] = 1;
+    stack.push(i);
+    while (stack.length) {
+      const k = stack.pop()!;
+      const x = k % w;
+      const y = (k - x) / w;
+      n++;
+      sx += x;
+      sy += y;
+      if (x > 0 && mask[k - 1] && !seen[k - 1]) (seen[k - 1] = 1), stack.push(k - 1);
+      if (x < w - 1 && mask[k + 1] && !seen[k + 1]) (seen[k + 1] = 1), stack.push(k + 1);
+      if (y > 0 && mask[k - w] && !seen[k - w]) (seen[k - w] = 1), stack.push(k - w);
+      if (y < h - 1 && mask[k + w] && !seen[k + w]) (seen[k + w] = 1), stack.push(k + w);
+    }
+    if (n < 0.15 * area || n > 4 * area) continue;
+    const c: Point = [p.x + sx / n + 0.5, p.y + sy / n + 0.5];
+    const d = Math.hypot(c[0] - px, c[1] - py);
+    if (d < bd) {
+      bd = d;
+      best = c;
+    }
+  }
+  return best;
+}
+
+// ---------------------------------------------------------------- the tracker
+
+export interface Tracker {
+  /** Object radius used, in pixels. */
+  readonly radius: number;
+  /** Find the object near a predicted position (`rad`: how far it may be from it). */
+  step(f: Frame, pred: Point, rad: number): Match;
+}
+
+/**
+ * A tracker for the object at `at` on frame `f` (the student's mark). `radius` overrides the
+ * estimated object size. Returns null if the mark is too near the edge of the frame for a template.
+ */
+export function createTracker(f: Frame, at: Point, radius?: number): Tracker | null {
+  // Near the edge of the frame, a smaller template that fits (an object entering the view).
+  const room = Math.min(at[0], at[1], f.width - at[0], f.height - at[1]) / 1.25 - 1.5;
+  const r = Math.max(3, Math.min(radius ?? estimateRadius(f, at), room));
+  const half = Math.max(5, Math.round(1.25 * r));
+  const s = Math.max(1, Math.ceil((2 * half + 1) / COARSE_SIDE));
+  const halfC = Math.max(3, Math.round(half / s));
+  const k = Math.max(1, Math.round((2 * half + 1) / FINE_SIDE));
+  const col = colourModel(f, at, r);
+  const distinct = !!col?.distinct;
+  const area = Math.PI * r * r;
+
+  /** Templates of the object around a point: the template centres on a whole pixel, and the
+   *  student's point keeps its offset `off` from it. `dC` is the fine template's centre relative
+   *  to the coarse one's, in full-resolution pixels. */
+  interface Look {
+    T: Template;
+    Tc: Template;
+    off: Point;
+    dC: Point;
+  }
+  const look = (fr: Frame, p: Point): Look | null => {
+    const cx = Math.floor(p[0]);
+    const cy = Math.floor(p[1]);
+    const fine = readPlanes(fr, cx - half, cy - half, cx + half + 1, cy + half + 1);
+    const CX = Math.floor(p[0] / s);
+    const CY = Math.floor(p[1] / s);
+    const coarse = readCoarse(fr, s, CX - halfC, CY - halfC, CX + halfC + 1, CY + halfC + 1);
+    const T = fine && template(fine, cx, cy, half, k);
+    const Tc = coarse && template(coarse, CX, CY, halfC, 1);
+    if (!T || !Tc) return null;
+    // Coarse pixel X covers full-resolution pixels [sX, sX + s), so its centre is at sX + (s - 1) / 2.
+    return { T, Tc, off: [p[0] - cx, p[1] - cy], dC: [cx - (CX * s + (s - 1) / 2), cy - (CY * s + (s - 1) / 2)] };
+  };
+  /** The student's own template (kept for good), and the one in use (new after finding the object by colour). */
+  const original = look(f, at);
+  if (!original) return null;
+  let current = original;
+  // Where the student's point sits relative to the colour blob, for finding it again by colour.
+  const blob = distinct ? findByColour(f, col!, at[0], at[1], 1.5 * r, area) : null;
+  const fromBlob: Point | null = blob ? [at[0] - blob[0], at[1] - blob[1]] : null;
+
+  /** Best match of a look within `rad` of the student's point p: coarse, then full resolution. Returns the point. */
+  const search = (fr: Frame, L: Look, p: Point, rad: number) => {
+    let cx = p[0] - L.off[0];
+    let cy = p[1] - L.off[1];
+    const none = { x: p[0], y: p[1], score: -1 };
+    if (s > 1) {
+      const R = Math.ceil(rad / s) + 1;
+      const X = Math.round((cx - L.dC[0] - (s - 1) / 2) / s);
+      const Y = Math.round((cy - L.dC[1] - (s - 1) / 2) / s);
+      const coarse = readCoarse(fr, s, X - R - halfC, Y - R - halfC, X + R + halfC + 1, Y + R + halfC + 1);
+      if (!coarse) return none;
+      const m = peak(scoreMap(coarse, L.Tc, X - R, Y - R, X + R, Y + R), X - R, Y - R);
+      if (m.score <= -1) return none;
+      cx = m.x * s + (s - 1) / 2 + L.dC[0];
+      cy = m.y * s + (s - 1) / 2 + L.dC[1];
+    }
+    // The coarse peak is good to about half a coarse pixel; if the fine peak lands on the edge of
+    // its window, look once more around it.
+    const R = s > 1 ? Math.ceil(s / 2) + 1 : Math.ceil(rad);
+    let X = Math.round(cx);
+    let Y = Math.round(cy);
+    for (let tries = s > 1 ? 2 : 1; ; ) {
+      const fine = readPlanes(fr, X - R - L.T.half, Y - R - L.T.half, X + R + L.T.half + 1, Y + R + L.T.half + 1);
+      if (!fine) return none;
+      const m = peak(scoreMap(fine, L.T, X - R, Y - R, X + R, Y + R), X - R, Y - R);
+      const edge = Math.abs(Math.round(m.x) - X) >= R || Math.abs(Math.round(m.y) - Y) >= R;
+      if (!edge || --tries === 0) return { x: m.x + L.off[0], y: m.y + L.off[1], score: m.score };
+      X = Math.round(m.x);
+      Y = Math.round(m.y);
+    }
+  };
+  /** When the object's colour stands out, a match must show that colour (a template can match an
+   *  edge of the background instead, above all one taken where the background changes). */
+  const looksRight = (fr: Frame, p: Point) => {
+    if (!distinct || !fromBlob) return true;
+    const c = meanColour(fr, [p[0] - fromBlob[0], p[1] - fromBlob[1]], 0.6 * r);
+    return !!c && Math.hypot(c[0] - col!.c[0], c[1] - col!.c[1], c[2] - col!.c[2]) < col!.thr;
+  };
+  const best = (fr: Frame, pred: Point, rad: number) => {
+    let m = search(fr, current, pred, rad);
+    if (current !== original && m.score < SURE) {
+      const o = search(fr, original, pred, rad);
+      if (o.score > m.score) {
+        m = o;
+        current = original; // the object looks as it did at the start again
+      }
+    }
+    return m;
+  };
+
+  return {
+    radius: r,
+    step(fr, pred, rad) {
+      // The predicted radius first; at least 3 radii unless that match is sure (a still object may leap).
+      let m = best(fr, pred, rad);
+      if (rad < 3 * r && (m.score < SURE || !looksRight(fr, [m.x, m.y]))) {
+        const near = best(fr, pred, 3 * r);
+        if (near.score > m.score) m = near;
+      }
+      let again = false;
+      if (m.score < WIDE || !looksRight(fr, [m.x, m.y])) {
+        const wide = best(fr, pred, Math.min(Math.max(fr.width, fr.height) / 3, Math.max(8 * r, 3 * rad)));
+        if (wide.score > m.score + 0.05 && looksRight(fr, [wide.x, wide.y])) {
+          m = wide;
+          again = true;
+        }
+      }
+      const right = looksRight(fr, [m.x, m.y]);
+      if ((m.score < FOUND || !right) && distinct && fromBlob) {
+        // The look has changed (new background, blur): find the object by its colour, start a new template there.
+        const b = findByColour(fr, col!, pred[0] - fromBlob[0], pred[1] - fromBlob[1], Math.max(rad, 3 * r), area);
+        if (b) {
+          const p: Point = [b[0] + fromBlob[0], b[1] + fromBlob[1]];
+          const L = look(fr, p);
+          if (L) current = L;
+          return { x: p[0], y: p[1], score: m.score, found: true, uncertain: true };
+        }
+      }
+      const found = m.score >= FOUND && right;
+      return { x: m.x, y: m.y, score: m.score, found, uncertain: found && again };
+    },
+  };
+}
+
+/** Mean colour of the pixels within `rad` of p; null outside the frame. */
+function meanColour(f: Frame, p: Point, rad: number): [number, number, number] | null {
+  const q = readPlanes(f, Math.floor(p[0] - rad), Math.floor(p[1] - rad), Math.ceil(p[0] + rad) + 1, Math.ceil(p[1] + rad) + 1);
+  if (!q) return null;
+  const s = [0, 0, 0];
+  let n = 0;
+  for (let y = 0; y < q.h; y++)
+    for (let x = 0; x < q.w; x++)
+      if (Math.hypot(q.x + x + 0.5 - p[0], q.y + y + 0.5 - p[1]) <= rad) {
+        const i = y * q.w + x;
+        for (let c = 0; c < 3; c++) s[c]! += q.c[c]![i]!;
+        n++;
+      }
+  return n ? [s[0]! / n, s[1]! / n, s[2]! / n] : null;
+}
+
+// ---------------------------------------------------------------- prediction
+
+/**
+ * Where the object should be at step `t`, from up to four earlier marks within 10 steps: a
+ * least-squares quadratic in time (constant acceleration), a line through two, or the last mark.
+ * `speed` is in pixels per step. Null without earlier marks.
+ */
+export function predict(history: readonly (readonly [number, number, number])[], t: number): { x: number; y: number; speed: number } | null {
+  const v = history.filter((h) => h[0] < t && t - h[0] <= 10).slice(-4);
+  if (!v.length) return null;
+  const last = v.at(-1)!;
+  if (v.length === 1) return { x: last[1], y: last[2], speed: 0 };
+  if (v.length === 2) {
+    const a = v[0]!;
+    const dt = last[0] - a[0];
+    const vx = (last[1] - a[1]) / dt;
+    const vy = (last[2] - a[2]) / dt;
+    return { x: last[1] + vx * (t - last[0]), y: last[2] + vy * (t - last[0]), speed: Math.hypot(vx, vy) };
+  }
+  // Normal equations for c0 + c1 u + c2 u^2 with u = time - t: c0 is the prediction, c1 the velocity.
+  const S = [0, 0, 0, 0, 0];
+  const Bx = [0, 0, 0];
+  const By = [0, 0, 0];
+  for (const [ti, xi, yi] of v) {
+    const u = ti - t;
+    let p = 1;
+    for (let k = 0; k < 5; k++) {
+      S[k]! += p;
+      if (k < 3) {
+        Bx[k]! += p * xi;
+        By[k]! += p * yi;
+      }
+      p *= u;
+    }
+  }
+  const M = [
+    [S[0]!, S[1]!, S[2]!],
+    [S[1]!, S[2]!, S[3]!],
+    [S[2]!, S[3]!, S[4]!],
+  ];
+  const det = (m: number[][]) =>
+    m[0]![0]! * (m[1]![1]! * m[2]![2]! - m[1]![2]! * m[2]![1]!) -
+    m[0]![1]! * (m[1]![0]! * m[2]![2]! - m[1]![2]! * m[2]![0]!) +
+    m[0]![2]! * (m[1]![0]! * m[2]![1]! - m[1]![1]! * m[2]![0]!);
+  const D = det(M);
+  const solve = (B: number[], col: number) => det(M.map((row, i) => row.map((x, j) => (j === col ? B[i]! : x)))) / D;
+  const x = solve(Bx, 0);
+  const y = solve(By, 0);
+  return { x, y, speed: Math.hypot(solve(Bx, 1), solve(By, 1)) };
+}
+
+/** How far from the prediction to search: grows with speed, and after each step without a match. */
+export function searchRadius(r: number, speed: number, lost: number): number {
+  return Math.min(300, (1.5 * r + 0.6 * speed + 6) * (1 + 0.5 * lost));
+}

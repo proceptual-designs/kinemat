@@ -23,7 +23,6 @@ page is a plain summary. Plans change; nothing here is a promise of dates.
 ## Later (planned, not started)
 
 - Image sequences (a folder of photos instead of a video)
-- An autotracker that follows the object for you
 - More fits: sinusoidal, exponential, power, and your own formula
 - Custom table columns from formulas, and model curves drawn over the video
 - Mass for each object, with momentum and kinetic energy

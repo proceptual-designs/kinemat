@@ -46,6 +46,12 @@ Mark the object on each frame.
 - Drag a mark, or select it and use the arrow keys, to correct it. *Delete mark* removes it.
 - Missed frames show as gaps in the mark strip. *Go to gap* jumps to one. *Fill gaps by interpolation* fills them, but only do
   that if you are sure; otherwise leave gaps, because Kinemat never invents data across a gap.
+- **Autotrack** follows the object for you: mark it once, on the frame where you want to start, then tap
+  *Autotrack*. Kinemat marks each frame until the end of the clip, until the object leaves the view or is lost, or
+  until it reaches a mark you placed yourself. *Stop* ends it early; one *Undo* takes back the whole run. Where it
+  had to find the object again, the mark gets a dashed amber ring and *Check: frame n* takes you to it. If it
+  loses the object, mark it on that frame and tap *Autotrack* again. Check the trail: autotracking works best on a
+  ball or cart that stands out from the background, and cannot tell two identical objects apart after they touch.
 - **Add track** marks a second object (up to 8), each with its own colour and shape. Track options also show a trail
   and velocity and acceleration arrows on the video.
 

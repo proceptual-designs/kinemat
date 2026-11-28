@@ -116,6 +116,18 @@ async function exportCsv(page: Page): Promise<Record<string, number[]>> {
   return cols;
 }
 
+/** Leading coefficient of a least-squares quadratic y = a x² + b x + c. */
+function quadratic(x: number[], y: number[]): number {
+  const m = x.reduce((s, v) => s + v, 0) / x.length; // centre x for conditioning
+  const u = x.map((v) => v - m);
+  const S = (k: number) => u.reduce((s, v) => s + v ** k, 0);
+  const T = (k: number) => u.reduce((s, v, i) => s + v ** k * y[i]!, 0);
+  const M = [[S(4), S(3), S(2)], [S(3), S(2), S(1)], [S(2), S(1), x.length]];
+  const B = [T(2), T(1), T(0)];
+  const det = (A: number[][]) => A[0]![0]! * (A[1]![1]! * A[2]![2]! - A[1]![2]! * A[2]![1]!) - A[0]![1]! * (A[1]![0]! * A[2]![2]! - A[1]![2]! * A[2]![0]!) + A[0]![2]! * (A[1]![0]! * A[2]![1]! - A[1]![1]! * A[2]![0]!);
+  return det(M.map((r, i) => [B[i]!, r[1]!, r[2]!])) / det(M);
+}
+
 /** Least-squares slope of y on x over the points where both are numbers. */
 function slope(x: number[], y: number[]): number {
   const pts = x.map((v, i) => [v, y[i]!] as const).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b));
@@ -138,6 +150,39 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     expect(Math.abs(a! / (-num(t.truth.g) / 2) - 1)).toBeLessThan(0.02); // y = A t² + ...: A = -g/2, in m/s²
     const [vx] = await fit(page, 'x', 't', 'linear');
     expect(Math.abs(vx! / num(t.truth.vx0) - 1)).toBeLessThan(0.01);
+  });
+
+  test('Thrown ball, autotracked from one mark (FR-TRK-09): g from the flight; one undo takes it back', async ({ page }) => {
+    test.setTimeout(120_000);
+    const { truth: t } = clip('projectile');
+    await openSample(page, 'Thrown ball');
+    await setScale(page, t);
+    await page.getByRole('button', { name: /^4\. Track/ }).click();
+    // Autotrack needs a mark to start from.
+    await page.getByRole('button', { name: /^Autotrack/ }).click();
+    await expect(page.getByText('Mark the object on this frame first.')).toBeVisible();
+    // One mark on the resting ball, then autotrack: it follows the launch, the bounce, and stops as the ball leaves.
+    await markFrames(page, t.positions, 0, 1, t);
+    await page.getByRole('slider', { name: /Video/ }).focus();
+    await page.keyboard.press('Home');
+    await page.getByRole('button', { name: /^Autotrack/ }).click();
+    await expect(page.getByText(/^Autotrack marked \d+ frames/)).toBeVisible({ timeout: 60_000 });
+    const inViewCount = inView(t, t.positions, 0);
+    const marked = Number(/^Object 1, (\d+)/.exec((await page.getByRole('button', { name: /^Object 1, \d+/ }).getAttribute('aria-label'))!)![1]);
+    expect(Math.abs(marked - inViewCount)).toBeLessThanOrEqual(2); // to about where the ball leaves the view
+    const cols = await exportCsv(page);
+    // g from a quadratic through the flight (launch to bounce), against the true value.
+    const launch = num(t.truth.launchTime);
+    const bounce = launch + num(t.truth.flightTime);
+    const keep = cols['t']!.map((s, i) => s > launch + 0.02 && s < bounce - 0.02 && Number.isFinite((cols['y'] ?? cols['y Object 1'])![i]!));
+    const ts = cols['t']!.filter((_, i) => keep[i]);
+    const ys = (cols['y'] ?? cols['y Object 1'])!.filter((_, i) => keep[i]);
+    const a2 = quadratic(ts, ys);
+    expect(Math.abs(-2 * a2 / num(t.truth.g) - 1)).toBeLessThan(0.01);
+    // The whole run is one undo step: undo leaves just the student's mark.
+    await page.getByRole('button', { name: /^4\. Track/ }).click();
+    await page.getByRole('button', { name: /^Undo/ }).click();
+    await expect(page.getByRole('button', { name: 'Object 1, 1', exact: true })).toBeVisible();
   });
 
   test('Trolley: a steady 0.6 m/s once it starts', async ({ page }) => {
@@ -228,6 +273,45 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     expect(Math.abs(pBefore / num(t.truth.momentum) - 1)).toBeLessThan(0.01);
     expect(Math.abs(pAfter / pBefore - 1)).toBeLessThan(0.02);
     expect(Math.abs(after(xa) / num(t.truth.vAafter) - 1)).toBeLessThan(0.03);
+  });
+
+  test('Colliding carts, both autotracked (FR-TRK-09): momentum is the same before and after', async ({ page }) => {
+    test.setTimeout(150_000);
+    const { truth: t } = clip('collision');
+    await openSample(page, 'Colliding carts');
+    await setScale(page, t);
+    await page.getByRole('button', { name: /^4\. Track/ }).click();
+    const video = page.getByRole('slider', { name: /Video/ });
+    for (const [i, pos] of [t.positions, t.positions2!].entries()) {
+      if (i) await page.getByRole('button', { name: 'Add track' }).click();
+      await markFrames(page, pos, 0, 1, t);
+      await video.focus();
+      await page.keyboard.press('Home');
+      await page.getByRole('button', { name: /^Autotrack/ }).click();
+      // Done when the run has marked this cart up to the collision and beyond, and stopped.
+      const chip = page.getByRole('button', { name: new RegExp(`^Object ${i + 1}, `) });
+      await expect.poll(async () => Number(/, (\d+)/.exec((await chip.getAttribute('aria-label')) ?? '')?.[1] ?? 0), { timeout: 60_000 }).toBeGreaterThan(100);
+      await expect(page.getByRole('button', { name: /^Autotrack/ })).toBeVisible({ timeout: 60_000 });
+    }
+    // Both carts, analysed in turn.
+    await page.getByRole('button', { name: /^5\. Analyse/ }).click();
+    for (const name of ['Object 1', 'Object 2']) {
+      await page.getByRole('radio', { name }).click();
+      await expect(page.getByRole('slider', { name: new RegExp(`for ${name}, [0-9]+ points`) })).toBeVisible();
+    }
+    const cols = await exportCsv(page);
+    const time = cols['t']!;
+    const tc = num(t.truth.collisionTime);
+    const start = num(t.truth.startTime);
+    const v = (c: number[], keep: (s: number) => boolean) => slope(time.filter((s, i) => keep(s) && Number.isFinite(c[i]!)), c.filter((x, i) => keep(time[i]!) && Number.isFinite(x)));
+    const before = (c: number[]) => v(c, (s) => s > start + 0.05 && s < tc - 0.1);
+    const after = (c: number[]) => v(c, (s) => s > tc + 0.1);
+    const xa = cols['x Object 1']!;
+    const xb = cols['x Object 2']!;
+    const pBefore = num(t.truth.massA) * before(xa) + num(t.truth.massB) * before(xb);
+    const pAfter = num(t.truth.massA) * after(xa) + num(t.truth.massB) * after(xb);
+    expect(Math.abs(pBefore / num(t.truth.momentum) - 1)).toBeLessThan(0.01);
+    expect(Math.abs(pAfter / pBefore - 1)).toBeLessThan(0.02);
   });
 
   test('samples open with no network once the app has loaded (NFR-OFF-01)', async ({ page, context }) => {

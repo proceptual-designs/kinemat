@@ -21,6 +21,12 @@
     onoverlay,
     onfill,
     ondeletetrack,
+    autoRunning = false,
+    nextCheck,
+    checkCount = 0,
+    onauto,
+    onstopauto,
+    oncheck,
   }: {
     tracks: Track[];
     selected: string | null;
@@ -34,6 +40,14 @@
     onoverlay: (key: keyof Track['overlays'], on: boolean) => void;
     onfill: () => void;
     ondeletetrack: () => void;
+    /** Autotrack (FR-TRK-09): a run is going. */
+    autoRunning?: boolean;
+    /** The next of the selected track's marks to check, and how many there are. */
+    nextCheck?: number;
+    checkCount?: number;
+    onauto: () => void;
+    onstopauto: () => void;
+    oncheck: () => void;
   } = $props();
 
   const sel = $derived(tracks.find((tr) => tr.id === selected) ?? null);
@@ -83,6 +97,25 @@
       <button type="button" class="act gap" onclick={() => ongoto(nextGap)}>{t('track.goToGap', { n: nextGap })}</button>
     {/if}
   </div>
+
+  <div class="row">
+    {#if autoRunning}
+      <button type="button" class="act stop" aria-label={t('auto.stopLabel')} onclick={onstopauto}>
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" /></svg>
+        {t('auto.stop')}
+      </button>
+    {:else}
+      <button type="button" class="act" aria-label={sel ? t('auto.startLabel', { name: sel.name }) : t('auto.start')} onclick={onauto}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="2.5" /><path d="M8.5 15.5l4-5 3 2 4-6" /><path d="M16 6.5h3.5V10" /></svg>
+        {t('auto.start')}
+      </button>
+    {/if}
+    {#if nextCheck !== undefined && !autoRunning}
+      <button type="button" class="act check" aria-label={t('auto.checkLabel', { n: nextCheck, c: checkCount })} onclick={oncheck}>{t('auto.check', { n: nextCheck })}</button>
+    {/if}
+  </div>
+  <!-- Announced once at the start (not every frame); the end comes as a notice. -->
+  <p class="vh" role="status">{autoRunning ? t('auto.running') : ''}</p>
 </section>
 
 <Sheet {open} onclose={() => (open = false)} label={t('track.optionsTitle')}>
@@ -128,6 +161,9 @@
   }
   .act[aria-disabled='true'] { opacity: 0.45; }
   .act.gap, .act.danger { color: var(--danger-ink); border-color: var(--danger-line); }
+  .act.stop { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+  .act.check { border-style: dashed; border-width: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   h2 { margin: 0; font-size: 18px; }
   .field { display: flex; flex-direction: column; gap: 6px; }
   .lab { font-size: 13px; font-weight: 600; color: var(--ink-2); }

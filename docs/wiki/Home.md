@@ -27,5 +27,5 @@ visit. Your videos never leave your device.
 ## What Kinemat is not
 
 It is not a port of Tracker (Open Source Physics). It re-does the most useful parts of that kind of analysis as a web app
-for phones and tablets. If you need Tracker's advanced features (autotracking, models, data tools), Tracker is still
+for phones and tablets. If you need Tracker's advanced features (models, data tools, many more fits), Tracker is still
 the right tool for those.

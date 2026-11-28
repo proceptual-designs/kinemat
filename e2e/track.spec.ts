@@ -144,6 +144,11 @@ test.describe('Track step', () => {
     }));
     expect(fit.overflowsX).toBe(false);
     expect(fit.bottom).toBeLessThanOrEqual(fit.height);
+    // Autotrack (FR-TRK-09) is a full-size button; with no mark on this frame it says what to do first.
+    const autoBtn = page.getByRole('button', { name: /^Autotrack: follow Object 2/ });
+    expect((await autoBtn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await autoBtn.click();
+    await expect(page.getByText('Mark the object on this frame first.')).toBeVisible();
 
     // AT-07: close straight after placing a mark; it is there on reopen.
     await page.getByRole('button', { name: /^ball, 6$/ }).click();

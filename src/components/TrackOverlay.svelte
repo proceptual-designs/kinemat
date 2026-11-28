@@ -30,6 +30,7 @@
     zoom,
     hand,
     cursor = $bindable(),
+    check = [],
     onplace,
     onmovemark,
     onloupe,
@@ -46,6 +47,8 @@
     hand: boolean;
     /** Where the keyboard cursor is, in image pixels. */
     cursor: Point;
+    /** The selected track's marks to check after autotracking (FR-TRK-09): drawn with a dashed ring. */
+    check?: readonly number[];
     /** Place a mark; false if nothing was placed. */
     onplace: (p: Point) => boolean;
     onmovemark: (p: Point) => void;
@@ -238,6 +241,15 @@
         {/if}
       </g>
     {/each}
+    {#if sel}
+      {#each check as f (f)}
+        {@const p = getMark(sel, f)}
+        {#if p}
+          <circle cx={p[0]} cy={p[1]} r={12 * k} fill="none" stroke="var(--video-bg)" stroke-width={4 * k} aria-hidden="true" />
+          <circle cx={p[0]} cy={p[1]} r={12 * k} fill="none" stroke="var(--check)" stroke-width={2 * k} stroke-dasharray="{4 * k} {3 * k}" aria-hidden="true" />
+        {/if}
+      {/each}
+    {/if}
     {#if sel && selMark}
       <Handle
         at={selMark}

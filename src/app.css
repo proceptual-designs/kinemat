@@ -19,6 +19,7 @@
   --line-strong: #7f909c; /* control borders: 3:1 against the panels (WCAG 1.4.11) */
   --info-bg: #e7f0f7;
   --info-line: #bcd3e4;
+  --check: #f59f00; /* the dashed ring on autotracked marks to check, drawn over video (neutral dark in every theme) */
   --danger: #b3261e;
   --danger-ink: #8c1d18;
   --danger-line: #e3a9a5;
