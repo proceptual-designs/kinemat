@@ -8,8 +8,9 @@ animated with g = 9.8 m/s².
 2. **Clip.** The ball sits still for half a second before it is thrown. Drag the start handle to the frame where the
    ball leaves the floor (or open the clip chip and use *Use frame n*). Drag the end handle to just before the
    bounce.
-3. **Scale.** Already set: the stick lies on the 1 m ruler. Check it says *Scale: 300 px per m*.
-4. **Axes.** Already set: the origin is on the floor at the left, +x to the right and +y up. Leave it.
+3. **Scale.** Drag the two ends of the stick onto the two ends of the striped 1 m ruler, zooming in for accuracy, and
+   check the length says 1 m. The readout should be close to *Scale: 300 px per m*.
+4. **Axes.** Drag the origin to where the ball starts, on the floor. Leave the angle at 0°: +x to the right, +y up.
 5. **Track.** Tap the centre of the ball. Kinemat moves to the next frame by itself. Keep tapping until the end of
    the clip. On a phone, a magnifier (the loupe) shows what is under your finger; lift your finger when the
    cross-hair is on the centre.

@@ -1,5 +1,5 @@
 /**
- * Generates the animated sample clips (placeholders for FR-PRJ-06's filmed samples):
+ * Generates the animated sample clips (the shipped samples, FR-PRJ-06):
  *   npm run samples:make
  * For each scene in scenes.ts: draw every frame in Chromium, encode H.264 with WebCodecs, write a
  * plain MP4 (src/lib/video/testing/mp4Writer.ts) and a JSON file with the true positions.
@@ -70,7 +70,7 @@ for (const make of SCENES) {
           ctx.font = '600 16px system-ui, sans-serif';
           ctx.fillText(s.title, 16, 28);
           ctx.font = '13px system-ui, sans-serif';
-          ctx.fillText('Kinemat sample · animated · the ruler is 1 m', 16, 48);
+          ctx.fillText('Kinemat sample · the ruler is 1 m long', 16, 48);
         };
         const ruler = () => {
           const [ax, ay] = s.stickA;
