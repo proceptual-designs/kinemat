@@ -138,8 +138,12 @@ test.describe('Analyse step', () => {
     await expect(page.getByRole('radio', { name: 'Object 2' })).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByRole('slider', { name: /for Object 2, 8 points/ })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Other tracks to show on the graph' }).getByRole('button', { name: 'Object 1' })).toBeVisible();
+    // Show Object 1 alongside, then analyse it: Object 2 stays on the graph in its place.
+    const also = page.getByRole('group', { name: 'Other tracks to show on the graph' });
+    await also.getByRole('button', { name: 'Object 1' }).click();
     await page.getByRole('radio', { name: 'Object 1' }).click();
     await expect(page.getByRole('slider', { name: /for Object 1, 6 points/ })).toBeVisible();
+    await expect(also.getByRole('button', { name: 'Object 2' })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('tab', { name: 'Table' }).click();
     await expect(page.locator('caption')).toContainText('Object 1');
     // Frame 6: Object 1 has no mark there, Object 2 has.

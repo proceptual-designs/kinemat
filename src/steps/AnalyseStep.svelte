@@ -93,14 +93,19 @@
    *  starts from all of the new track's points. */
   function analyseTrack(id: string) {
     if (id === main?.id) return;
+    const old = main?.id;
     selected = id;
+    picked = null;
+    // A track shown alongside that becomes the analysed one swaps places with the old one, so the
+    // two stay compared on the graph.
+    const shown = graph?.tracks ?? [];
+    if (old && shown.includes(id)) onsetgraph({ x: xCol, y: yCol, ...(graph ?? {}), tracks: [...shown.filter((x) => x !== id && x !== old), old] });
     const tr = tracks.find((x) => x.id === id);
     if (!fit || !tr) return;
     const tab = trackTable(tr, clip, ptsUs, axes, cal, estimator);
     const vals = tab.cols[xCol].filter((v, i) => Number.isFinite(v) && Number.isFinite(tab.cols[yCol][i]!));
     if (vals.length && !vals.some((v) => v >= fit.range[0] - 1e-12 && v <= fit.range[1] + 1e-12))
       onsetfit({ graph: 0, family, range: [Math.min(...vals), Math.max(...vals)] });
-    picked = null;
   }
   /** Arrow keys move the choice along the tracks, as in any radio group. */
   function radioKeys(e: KeyboardEvent) {
