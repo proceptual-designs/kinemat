@@ -4,6 +4,7 @@
   import { t } from '../lib/i18n';
   import type { Clip } from '../lib/project/schema';
   import { holdRepeat } from '../lib/ui/holdRepeat';
+  import { MAX_WAIT_MS, playbackFrame } from '../lib/video/playback';
 
   let {
     ptsUs,
@@ -14,6 +15,7 @@
     stride = 1,
     min = 0,
     max,
+    ready = () => true,
   }: {
     ptsUs: readonly number[];
     clip: Clip;
@@ -24,6 +26,8 @@
     stride?: number;
     min?: number;
     max?: number;
+    /** Whether a frame is decoded and can be shown at once (the video source's `hasFrame`). */
+    ready?: (index: number) => boolean;
   } = $props();
 
   const hi = $derived(max ?? ptsUs.length - 1);
@@ -53,16 +57,30 @@
     let t0 = performance.now();
     let shown = index;
     let rate = speed;
+    let heldSince = -1;
     const tick = (now: number) => {
       if (mine !== run) return;
       if (index !== shown || speed !== rate) {
         startPts = ptsUs[index]!;
         t0 = now;
         rate = speed;
+        heldSince = -1;
       }
       const target = startPts + (now - t0) * 1000 * rate;
-      let f = index;
-      while (f < clip.end && ptsUs[f + 1]! <= target) f++;
+      let due = index;
+      while (due < clip.end && ptsUs[due + 1]! <= target) due++;
+      // Slow decoder: show the newest decoded frame and let the clock wait there (smooth, slower),
+      // unless one frame has waited too long, then ask for the due frame directly.
+      let f = playbackFrame(index, due, ready);
+      if (f === index && due > index) {
+        if (heldSince < 0) heldSince = now;
+        if (now - heldSince > MAX_WAIT_MS) f = due;
+      }
+      if (f !== due) {
+        startPts = ptsUs[f]!;
+        t0 = now;
+      }
+      if (f !== index) heldSince = -1;
       index = shown = f;
       if (f >= clip.end) {
         stopPlaying();

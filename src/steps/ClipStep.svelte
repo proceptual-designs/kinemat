@@ -13,7 +13,8 @@
     index = $bindable(0),
     playing = $bindable(false),
     speed = $bindable(0.5),
-  }: { ptsUs: readonly number[]; clip: Clip; index?: number; playing?: boolean; speed?: number } = $props();
+    ready,
+  }: { ptsUs: readonly number[]; clip: Clip; index?: number; playing?: boolean; speed?: number; ready?: (index: number) => boolean } = $props();
 
   const last = $derived(ptsUs.length - 1);
   const videoFps = $derived(Math.round(recordedFps(ptsUs) * 100) / 100);
@@ -80,7 +81,7 @@
     <span style:left={pos(clip.end)}>{t('clip.end')}</span>
   </div>
 
-  <Transport bind:this={transport} {ptsUs} {clip} bind:index bind:playing {speed} />
+  <Transport bind:this={transport} {ptsUs} {clip} bind:index bind:playing {speed} {ready} />
 </section>
 
 <p class="summary">

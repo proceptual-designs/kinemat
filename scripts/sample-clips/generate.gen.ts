@@ -198,7 +198,9 @@ for (const make of SCENES) {
             ctx.textAlign = 'left';
           }
           const frame = new VideoFrame(canvas, { timestamp: Math.round((i * 1e6) / s.fps), duration: Math.round(1e6 / s.fps) });
-          enc.encode(frame, { keyFrame: i % s.fps === 0 });
+          // A keyframe every quarter second: seeking and each decode window start close to one,
+          // so playback on slow devices wastes little decoding (costs a little file size).
+          enc.encode(frame, { keyFrame: i % Math.max(1, Math.round(s.fps / 4)) === 0 });
           frame.close();
           if (failure) throw failure;
           if (enc.encodeQueueSize > 4) await new Promise((r) => setTimeout(r, 0));

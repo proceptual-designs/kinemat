@@ -24,7 +24,8 @@ const clip = (name: string) => ({
 const num = (v: number | string | undefined) => Number(v);
 
 test.beforeEach(async ({ page }, info) => {
-  test.skip(info.project.name !== 'chromium', 'desktop Chromium only');
+  // Desktop Chromium and Firefox (WebKit on Windows cannot store videos; phones are covered by other specs).
+  test.skip(!['chromium', 'firefox'].includes(info.project.name), 'desktop Chromium and Firefox only');
   // Downloads, not a share sheet.
   await page.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true }));
   await page.setViewportSize({ width: 1100, height: 900 });

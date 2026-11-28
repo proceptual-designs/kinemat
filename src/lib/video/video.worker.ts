@@ -148,7 +148,9 @@ async function decode(id: number, from: number, to: number): Promise<void> {
   });
 
   try {
-    decoder.configure(config);
+    // Hand each frame over as soon as it is decoded, not when the decoder's buffer fills: the
+    // first frames of a window reach the screen sooner, so playback does not wait for the batch.
+    decoder.configure({ ...config, optimizeForLatency: true });
     // Read the span's bytes in one go when they sit close together, else sample by sample.
     const spanStart = Math.min(...t.decode.slice(start, end + 1).map((s) => s.offset));
     const spanEnd = Math.max(...t.decode.slice(start, end + 1).map((s) => s.offset + s.size));

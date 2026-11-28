@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { writeMp4 } from '../../src/lib/video/testing/mp4Writer';
 
 export const COUNTER = { width: 320, height: 180, frames: 60, fps: 30, gop: 30, bits: 10, block: 32, rowY: 74 };
@@ -113,5 +113,8 @@ export async function shownFrameNumber(page: Page): Promise<number> {
 /** Start a new project from a video, as a student does: Home, New project, Choose a video. */
 export async function chooseVideo(page: Page, file: { name: string; mimeType: string; buffer: Buffer }): Promise<void> {
   if (!/#\/new$/.test(page.url())) await page.goto('/#/new');
-  await page.locator('input[type=file][accept^="video"]').setInputFiles(file);
+  const input = page.locator('input[type=file][accept^="video"]');
+  // It is disabled until storage is ready (slower in some browsers); a student could not pick a file sooner.
+  await expect(input).toBeEnabled();
+  await input.setInputFiles(file);
 }
