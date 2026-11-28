@@ -1,36 +1,11 @@
 import { execSync } from 'node:child_process';
-import { rmSync } from 'node:fs';
-import { resolve } from 'node:path';
 import process from 'node:process';
-import { defineConfig, type Plugin } from 'vitest/config';
+import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { VitePWA } from 'vite-plugin-pwa';
 import { thirdPartyNotices } from './scripts/thirdPartyNotices.ts';
 
 const notices = thirdPartyNotices();
-
-/**
- * Temporary sample clips live in public/samples/ and are gitignored (see public/samples/SOURCES.md).
- * Leave them out of production builds so a deploy of dist/ never ships them.
- * For local production testing, build with KINEMAT_SAMPLES=1 to keep them.
- */
-function excludeSamples(): Plugin {
-  let outDir = 'dist';
-  return {
-    name: 'kinemat-exclude-samples',
-    apply: 'build',
-    configResolved(config) {
-      outDir = resolve(config.root, config.build.outDir);
-    },
-    closeBundle() {
-      if (process.env.KINEMAT_SAMPLES === '1') {
-        console.warn('\n[kinemat] KINEMAT_SAMPLES=1: dist/samples kept. Do not deploy this build.');
-        return;
-      }
-      rmSync(resolve(outDir, 'samples'), { recursive: true, force: true });
-    },
-  };
-}
 
 /** The version shown on Home: build date and short commit (Cloudflare gives the commit; locally, git). */
 function appVersion(): string {
@@ -50,7 +25,6 @@ export default defineConfig({
   worker: { format: 'es', plugins: () => [notices.worker()] },
   plugins: [
     svelte(),
-    excludeSamples(),
     notices.app,
     VitePWA({
       // 'prompt' lets the app show an "update ready" banner instead of reloading mid-lesson.
@@ -84,10 +58,9 @@ export default defineConfig({
       workbox: {
         // Precache the app shell and the shipped sample clips, so samples open offline (NFR-OFF-01,
         // FR-PRJ-06). NFR-OFF-04's 5 MB shell limit excludes the samples.
-        globPatterns: ['**/*.{js,css,html,svg,png,wasm,webmanifest}', 'third-party-licences.txt', 'sample-clips/*.mp4'],
-        // Temporary sample clips and their previews are never precached, even in a KINEMAT_SAMPLES=1
-        // build; nor are the store screenshots (only the install dialog shows them).
-        globIgnores: ['samples/**', 'screenshots/**'],
+        globPatterns: ['**/*.{js,css,html,svg,png,wasm,webmanifest}', 'third-party-licences.txt', 'third-party.json', 'sample-clips/*.mp4'],
+        // The store screenshots are only for the install dialog.
+        globIgnores: ['screenshots/**'],
         navigateFallback: '/index.html',
       },
     }),

@@ -18,11 +18,12 @@ visit. Your videos never leave your device.
 | [Quick start](Quick-start.md) | Analyse a built-in sample in about five minutes |
 | [The six steps](The-six-steps.md) | Clip, Scale, Axes, Track, Analyse and Export in detail |
 | [Filming your own experiments](Filming-your-own-experiments.md) | Getting a video that gives good data |
-| [Sample videos and datasets](Sample-videos-and-datasets.md) | The built-in samples, Physclips, and the Morpheus set of filmed experiments |
+| [Sample videos and datasets](Sample-videos-and-datasets.md) | The built-in samples, and free sources of filmed experiments (Physclips, Morpheus, Tracker's videos) |
 | [Sharing and export](Sharing-and-export.md) | CSV, graph images, project files, and handing work between devices |
 | [For teachers](For-teachers.md) | Classroom set-up, privacy, and activity ideas |
 | [Troubleshooting](Troubleshooting.md) | Videos that will not open, the timing badge, storage, updates |
 | [Roadmap](Roadmap.md) | What is done, what comes next, and what is planned later |
+| [Open-source software](Open-source-software.md) | The libraries Kinemat is built on, with versions and licences |
 
 ## What Kinemat is not
 

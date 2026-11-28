@@ -17,7 +17,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "samples:make": "playwright test -c scripts/sample-clips/playwright.config.ts",
-    "wiki:publish": "node scripts/publish-wiki.mjs"
+    "wiki:publish": "node scripts/publish-wiki.mjs",
+    "readme:gif": "playwright test -c scripts/readme-gif/playwright.config.ts && node scripts/readme-gif/run-python.mjs"
   },
   "dependencies": {
     "fflate": "^0.8.3",

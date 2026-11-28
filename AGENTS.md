@@ -24,7 +24,8 @@ follows the table.
 
 1. **Clean-room.** Never copy or adapt code from Tracker, TrackLab, jsTrack or trackTS (GPL or AGPL). Ideas and
    published formulas are fine. Do not look up their source to "check how they did it". Kinemat itself is
-   MIT-licensed (`LICENSE`); everything added to the repo (code, dependencies, sample clips) must be compatible.
+   MIT-licensed (`LICENSE`); the generated sample clips are CC0 1.0 (`public/sample-clips/LICENSE`). Everything
+   added to the repo (code, dependencies) must be compatible.
 2. **Mobile first.** Base CSS targets a 360 px portrait phone; add `min-width` queries at 600 px and 1024 px only.
    A container query is fine where a component must fit its own width (Home's title bar hides its centre icon
    on the narrowest phones).
@@ -73,6 +74,8 @@ npm run test:e2e   # Playwright on 5 projects (Chromium, Firefox, WebKit, Pixel 
 KINEMAT_URL=https://main.kinemat.pages.dev npm run test:e2e   # the same tests against a deployment
 KINEMAT_PERF=1 npx playwright test -g AT-12 --workers=1        # emulated performance run (alone; timing-sensitive)
 npm run samples:make # regenerate the animated sample clips in public/sample-clips/ (after npm run build)
+npm run readme:gif   # regenerate docs/images/six-steps.gif (after npm run build; needs Python with Pillow)
+npm run wiki:publish # publish docs/wiki/ to the GitHub wiki (commit docs/wiki first)
 ```
 
 `test:e2e` serves the **built** app with `vite preview` on port 4173, so run `npm run build` first. After any
@@ -106,7 +109,7 @@ src/lib/app/              library state, samples, PWA status
 src/lib/ui/               routing, view (zoom and pan), loupe placement, theme
 src/lib/i18n/             en-AU string table and t()
 src/screens/, src/steps/, src/components/   Svelte UI
-public/sample-clips/      the shipped animated samples and their truth files (MIT)
+public/sample-clips/      the shipped animated samples and their truth files (CC0 1.0)
 scripts/sample-clips/     the sample-clip generator (npm run samples:make)
 e2e/                      Playwright tests
 public/_headers           Cloudflare Pages CSP and cache headers
@@ -160,10 +163,8 @@ fallback path's frame accuracy on real devices.
 - **Step 5 leftovers:** Space-drag panning (UX-02) is not built. The Table and Graph tabs on the phone Track
   screen come with Analyse (step 6). Pinch, the loupe and touch dragging are tested only with emulated pointer
   events; check them on a real phone and iPad. A drag that turns into a pinch keeps moving the dragged handle.
-- **Temporary dataset clips** (MIT, gitignored, `public/samples/SOURCES.md`) are not shipped. If Simon chooses to ship
-  them, they need their attribution notice; otherwise remove the `.gitignore` line and the `excludeSamples` plugin.
-- **Animated sample clips** (`public/sample-clips/`, MIT, `npm run samples:make`) are the shipped samples (New project
-  screen, precached for offline use). Filmed samples could be added beside them.
+- **Animated sample clips** (`public/sample-clips/`, CC0 1.0, `npm run samples:make`) are the shipped samples (New project
+  screen, precached for offline use).
 - **Thumbnails** come from about 0.1 s into the video, not yet from the clip's start frame (needs the clip, step 3).
 - **Safari OPFS writes:** `mediaStore.put` needs `createWritable`. If an older Safari lacks it, add a worker that
   writes with `createSyncAccessHandle`.
@@ -256,5 +257,5 @@ and choose between `fake-indexeddb` (a dev dependency; ask first) and a Playwrig
 - Test on real devices when you can. When you cannot, say exactly what was not verified.
 - Keep private material out of the repo, commits and PRs: personal notes, email addresses and student data. No student
   video is ever stored in this repo. Sample clips are committed directly (no Git LFS) with their licence
-  notice beside them: the generated clips in `public/sample-clips/` are MIT like the app; filmed clips from Simon
-  may be MIT or CC0.
+  notice beside them: the generated clips in `public/sample-clips/` are CC0 1.0. Kinemat ships no filmed clips
+  (Simon, 2026-11-28): the wiki links to free sources of filmed experiments instead.
