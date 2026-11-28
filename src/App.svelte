@@ -40,7 +40,7 @@
 {:else if route.name === 'bin'}
   <Bin {library} {toast} />
 {:else if route.name === 'project'}
-  <Workspace {library} id={route.id} {toast} />
+  <Workspace {library} id={route.id} {toast} dismissToast={() => message?.undo && (message = null)} />
 {:else}
   <Home {library} {toast} />
 {/if}

@@ -36,9 +36,6 @@ export function fitLines(model: GraphModel, sf = 2): string[] {
     const u = coefficientUnit(model, p);
     lines.push(`${LETTERS[d - p]} = ${formatPM(f.coefficients[p]!, f.uncertainties[p]!, sf)}${u ? ` ${u}` : ''}`);
   }
-  if (d === 2 && model.xCol === 't' && (model.yCol === 'x' || model.yCol === 'y')) {
-    lines.push(`2A = ${formatPM(2 * f.coefficients[2]!, 2 * f.uncertainties[2]!, sf)} ${coefficientUnit({ ...model, yCol: 'ay', xCol: 't' }, 0)} (${t('analyse.accel')})`);
-  }
   const xu = coefficientUnit({ ...model, yCol: model.xCol }, 0);
   lines.push(
     t('graphExport.summary', {

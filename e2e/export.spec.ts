@@ -34,6 +34,7 @@ test.describe('Export step', () => {
     await page.getByRole('button', { name: /^5\. Analyse/ }).click();
     await page.getByLabel('Model to fit').selectOption('quadratic');
     await page.getByRole('button', { name: /^6\. Export/ }).click();
+    await expect(page.getByRole('button', { name: /^Undo/ })).toHaveCount(0); // no undo or redo on Export
 
     // CSV with a header and a units row (FR-EXP-01).
     const csv = await save(page, () => page.getByRole('button', { name: 'Share or save' }).click());

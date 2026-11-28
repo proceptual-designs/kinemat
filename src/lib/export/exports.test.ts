@@ -103,7 +103,7 @@ describe('graph SVG (FR-EXP-03)', () => {
     const lines = fitLines(m);
     expect(lines[0]).toBe('y = A t² + B t + C');
     expect(lines[1]).toMatch(/^A = −4\.9\d* ± 0 m\/s²$/);
-    expect(lines.some((l) => l.startsWith('2A = −9.8'))).toBe(true);
+    expect(lines.some((l) => l.startsWith('2A'))).toBe(false); // 2A is not shown (Simon, 2026-11-28)
     expect(lines.some((l) => l.startsWith('R² = 1.00000, 21 points'))).toBe(true);
     for (const l of lines) expect(svg).toContain(escapeXml(l));
   });

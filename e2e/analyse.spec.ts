@@ -36,10 +36,15 @@ test.describe('Analyse step', () => {
     await expect(results.getByText('y = A t² + B t + C')).toBeVisible();
     await expect(results.getByText('px/s²').first()).toBeVisible();
     await expect(results.getByText(/±/).first()).toBeVisible();
-    await expect(results.getByText('(acceleration)')).toBeVisible();
+    await expect(results.getByText(/^2A\b/)).toHaveCount(0); // not shown
+    await expect(results.getByText(/RMS residual/)).toBeVisible();
     await expect(results.locator('.r2')).toContainText(/R² (0\.99\d+|1\.00000)/); // exact clicks: about 1
-    await results.getByRole('button', { name: /Residuals/ }).click();
-    await expect(results.getByRole('img', { name: /Residual plot: 16 residuals/ })).toBeVisible();
+    // Residuals: off by default; the toggle shows them under the graph, on the same time axis.
+    await expect(page.locator('g.resid')).toHaveCount(0);
+    await results.getByRole('button', { name: 'Show residuals under the graph' }).click();
+    await expect(page.locator('g.resid circle.dot')).toHaveCount(16);
+    await expect(page.getByText(/Residuals shown under the graph: 16 points/)).toBeAttached();
+    await results.getByRole('button', { name: /RMS residual/ }).click(); // the summary opens the details
     await expect(results.getByText(/degrees of freedom/)).toContainText('13 degrees of freedom');
 
     // The graph and the video move together (UX-04): keys step through the points.
@@ -96,6 +101,10 @@ test.describe('Analyse step', () => {
     await page.getByRole('checkbox', { name: /^ay \(px\/s²\)/ }).check();
     await page.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(table.getByRole('columnheader', { name: 'ay (px/s²)' })).toBeVisible();
+    await page.getByRole('button', { name: 'Columns' }).click();
+    await page.getByRole('checkbox', { name: /^residual/ }).check();
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(table.getByRole('columnheader', { name: /^residual \(px\)$/ })).toBeVisible();
     await page.getByRole('button', { name: '5-point' }).click();
     await expect(page.getByText('Velocity and acceleration: 5-point local quadratic (smoother).')).toBeVisible();
 

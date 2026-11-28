@@ -38,6 +38,8 @@
     onrange,
     onstep,
     onpick,
+    residuals = null,
+    residualLabel = '',
   }: {
     series: GraphSeries[];
     xLabel: string;
@@ -54,7 +56,13 @@
     onstep: (dir: 1 | -1 | 'first' | 'last') => void;
     /** Enter or Space on the graph: open the current point (keyboard path to its actions). */
     onpick?: () => void;
+    /** Residuals (point minus fit) to draw in a strip under the plot, on the same x scale. */
+    residuals?: { x: number; r: number }[] | null;
+    residualLabel?: string;
   } = $props();
+
+  /** Height of the residual strip when shown. */
+  const RH = 72;
 
   const uid = $props.id();
   const clipId = `plot-clip-${uid}`; // unique per graph
@@ -103,6 +111,16 @@
   const main = $derived(series.find((s) => s.main));
   const frames = $derived((main?.points ?? []).map((p) => p.frame).sort((a, b) => a - b));
   const current = $derived(main?.points.find((p) => p.frame === frame) ?? null);
+
+  /** A round top value for the residual strip that the largest residual fits under. */
+  function resScale(rs: { r: number }[]): number {
+    let m = 0;
+    for (const p of rs) m = Math.max(m, Math.abs(p.r));
+    if (!(m > 0)) return 1;
+    const p10 = 10 ** Math.floor(Math.log10(m));
+    return [1, 2, 5, 10].map((k) => k * p10).find((v) => v >= m) ?? 10 * p10;
+  }
+  const fmtRes = (v: number) => (v >= 100 ? v.toFixed(0) : Number(v.toPrecision(2)).toString());
 
   function curve(from: number, to: number): string {
     if (!fit) return '';
@@ -181,8 +199,8 @@
 <div class="graph" bind:this={box}>
   <svg
     width={W}
-    height={H}
-    viewBox="0 0 {W} {H}"
+    height={H + (residuals ? RH : 0)}
+    viewBox="0 0 {W} {H + (residuals ? RH : 0)}"
     role="slider"
     tabindex="0"
     aria-label={label}
@@ -236,6 +254,22 @@
       {#if current}
         <circle class="ring" cx={sx(current.x)} cy={sy(current.y)} r="8" />
       {/if}
+      {#if residuals && residuals.length}
+        {@const top = resScale(residuals)}
+        {@const mid = H + RH / 2 + 4}
+        {@const ry = (r: number) => mid - (r / top) * (RH / 2 - 12)}
+        <g class="resid" aria-hidden="true">
+          <text x="4" y={H + 12} class="title">{residualLabel}</text>
+          <line x1={M.l} x2={W - M.r} y1={mid} y2={mid} class="zero" />
+          <text x={M.l - 5} y={ry(top) + 3.5} text-anchor="end">+{fmtRes(top)}</text>
+          <text x={M.l - 5} y={mid + 3.5} text-anchor="end">0</text>
+          <text x={M.l - 5} y={ry(-top) + 3.5} text-anchor="end">{'\u2212'}{fmtRes(top)}</text>
+          {#each residuals as p}
+            <line x1={sx(p.x)} x2={sx(p.x)} y1={mid} y2={ry(p.r)} class="stem" />
+            <circle cx={sx(p.x)} cy={ry(p.r)} r="2.6" class="dot" />
+          {/each}
+        </g>
+      {/if}
       <rect class="hit" x={M.l} y={0} width={W - M.l} height={H} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => ((press = null), (dragRange = null))} role="presentation" />
     {/if}
   </svg>
@@ -256,4 +290,9 @@
   .ring { fill: none; stroke: var(--brand); stroke-width: 2.5; }
   .hit { fill: transparent; cursor: crosshair; }
   .empty { font-size: 13px; fill: var(--muted); }
+  .resid text { font-size: 10px; fill: var(--muted); }
+  .resid .title { font-size: 11px; font-weight: 600; fill: var(--ink-2); }
+  .resid .zero { stroke: var(--line-strong); }
+  .resid .stem { stroke: var(--fit); stroke-opacity: 0.4; }
+  .resid .dot { fill: var(--fit); }
 </style>

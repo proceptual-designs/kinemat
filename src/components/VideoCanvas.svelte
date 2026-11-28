@@ -238,11 +238,12 @@
   const loupeAt = $derived.by(() => {
     if (!loupe || !stage || !canvas) return null;
     const r = stage.getBoundingClientRect();
-    return { x: loupe.clientX - r.left, y: loupe.clientY - r.top, corner: loupe.pointerType === 'mouse' };
+    return { x: loupe.clientX - r.left, y: loupe.clientY - r.top };
   });
 </script>
 
-<div class="stage" class:hand bind:this={stage}>
+<!-- No context menu over the video: a long press there is for lining up a mark. -->
+<div class="stage" class:hand bind:this={stage} oncontextmenu={(e) => e.preventDefault()} role="presentation">
   <div class="view" style:transform="translate({view.tx}px, {view.ty}px) scale({view.zoom})">
     <div
       class="frame"
@@ -271,7 +272,7 @@
     </button>
   </div>
   {#if loupe && loupeAt && canvas}
-    <Loupe {canvas} at={loupe.at} x={loupeAt.x} y={loupeAt.y} corner={loupeAt.corner} stageWidth={stageW} stageHeight={stageH} {screenPerImagePx} frame={drawn} />
+    <Loupe {canvas} at={loupe.at} x={loupeAt.x} y={loupeAt.y} stageWidth={stageW} stageHeight={stageH} {screenPerImagePx} frame={drawn} topOnly={loupe.pointerType === 'mouse'} />
   {/if}
   {#if hint && !problem && (!loupe || loupe.pointerType === 'mouse')}<p class="hint">{hint}</p>{/if}
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
@@ -279,7 +280,10 @@
 
 <style>
   /* touch-action: none so pinch and drag work the video, not the page (the workspace does not scroll). */
-  .stage { position: relative; height: 240px; background: var(--video-bg); overflow: hidden; touch-action: none; }
+  .stage {
+    position: relative; height: 240px; background: var(--video-bg); overflow: hidden; touch-action: none;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  }
   .view { position: absolute; inset: 0; transform-origin: 0 0; }
   .frame { position: absolute; inset: 0; }
   .frame:focus-visible { outline-offset: -3px; }

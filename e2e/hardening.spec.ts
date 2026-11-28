@@ -191,6 +191,9 @@ test.describe('hardening (step 8)', () => {
   });
 
   test('AT-12 (emulated): start, first frame, 1080p frame steps and mark latency are within target', async ({ page }) => {
+    // Timing depends on how busy the machine is, so this runs only on request and alone:
+    // KINEMAT_PERF=1 npx playwright test -g AT-12 --workers=1
+    test.skip(!process.env.KINEMAT_PERF, 'performance run: set KINEMAT_PERF=1 and use --workers=1');
     await page.goto('/?diag=1');
     await expect(page.getByLabel('Performance readout')).toBeVisible();
     const readStart = () => page.evaluate(() => (window as unknown as { kinematDiag: { startMs: number } }).kinematDiag.startMs);

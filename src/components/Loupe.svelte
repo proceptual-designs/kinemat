@@ -1,11 +1,12 @@
 <script lang="ts">
-  /** Magnifier (FR-TRK-03, UX-01): 4x what is on screen around `at`, drawn above the finger
-   *  (below it near the top edge), or fixed in the corner for a mouse. A crosshair marks the
+  /** Magnifier (FR-TRK-03, UX-01): 4x what is on screen around `at`, in the corner of the video
+   *  farthest from the finger or pointer, staying there for the gesture. A crosshair marks the
    *  exact point that will be placed. */
+  import { untrack } from 'svelte';
   import type { Point } from '../lib/project/schema';
+  import { cornerBox, nextCorner, type Corner } from '../lib/ui/loupePlace';
 
   const SIZE = 112;
-  const GAP = 44; // clear of the fingertip
   const MAGNIFICATION = 4;
 
   let {
@@ -13,10 +14,10 @@
     at,
     x,
     y,
-    corner,
     stageWidth,
     stageHeight,
     screenPerImagePx,
+    topOnly = false,
     frame = 0,
   }: {
     canvas: HTMLCanvasElement;
@@ -24,27 +25,25 @@
     /** Finger position in stage pixels. */
     x: number;
     y: number;
-    corner: boolean;
     stageWidth: number;
     stageHeight: number;
     screenPerImagePx: number;
+    /** Keep to the top corners (a mouse: the hint is along the bottom). */
+    topOnly?: boolean;
     /** Changes whenever the video canvas is redrawn. */
     frame?: number;
   } = $props();
 
   let el: HTMLCanvasElement | undefined = $state();
 
-  /** Above the finger if it fits, else below; on a short video neither may fit, so then beside
-   *  it (right, or left near the right edge). Never under the finger. */
-  const place = $derived.by(() => {
-    if (corner) return { left: stageWidth - SIZE - 8, top: 52 };
-    const clampX = (v: number) => Math.max(4, Math.min(stageWidth - SIZE - 4, v));
-    const clampY = (v: number) => Math.max(4, Math.min(stageHeight - SIZE - 4, v));
-    if (y - GAP - SIZE >= 4) return { left: clampX(x - SIZE / 2), top: y - GAP - SIZE };
-    if (y + GAP + SIZE <= stageHeight - 4) return { left: clampX(x - SIZE / 2), top: y + GAP };
-    const right = x + GAP + SIZE <= stageWidth - 4;
-    return { left: right ? x + GAP : Math.max(4, x - GAP - SIZE), top: clampY(y - SIZE / 2) };
+  // A corner of the video, chosen when the gesture starts and kept while the finger moves (it
+  // moves only if the finger reaches it), so it never jumps about near an edge.
+  let corner = $state<Corner | null>(null);
+  $effect(() => {
+    const next = nextCorner(untrack(() => corner), x, y, stageWidth, stageHeight, SIZE, 24, topOnly);
+    if (next !== untrack(() => corner)) corner = next;
   });
+  const place = $derived(cornerBox(corner ?? nextCorner(null, x, y, stageWidth, stageHeight, SIZE, 24, topOnly), stageWidth, stageHeight, SIZE));
   const left = $derived(place.left);
   const top = $derived(place.top);
 

@@ -160,3 +160,14 @@ clean-room implementation, so do not copy code from GPL or AGPL projects such as
 - The theme is set before the first paint by `public/theme.js` (a same-origin script, so the CSP allows it), and the browser's own bar colour (meta theme-color) follows the theme.
 - AT-13 check: the first 30 frames, read in one block. If the check itself fails (a decoder error), the video opens normally; only a confirmed wrong order switches to the fallback. The check reads timestamps only: a decoder that returned pictures in the wrong order but restamped them in rising order would pass it, so AT-13 still needs the real-Safari check. Only the video's own stepping steers the prefetch direction (thumbnails and exports do not).
 
+### Changes after Simon's first live look, 2026-11-28
+
+- Notices (toasts) close with a button or a sideways swipe (finger, pen or mouse); a short swipe springs back.
+- No context menu over the video: a long press there (touch laptops, phones) is for lining up a mark.
+- The loupe goes to the corner of the video farthest from the finger or pointer when a gesture starts and stays there, moving only if the finger reaches it. Placing it above the finger made it jump near the edges of the image.
+- 2A (acceleration from a quadratic) is no longer shown on the fit card or in graph exports.
+- "RMS" is now labelled "RMS residual" and explained in the fit details: the typical distance of the points from the fitted curve.
+- Residuals: off by default. A "Residuals" toggle on the fit card shows them in a strip under the graph, on the graph's own x axis; the table has an optional "residual" column (points in the fit range only).
+- Undo and redo (buttons and keys) are not offered on the Export step.
+- The emulated AT-12 performance test runs only on request (`KINEMAT_PERF=1`, one worker): its timing depends on machine load and made the full suite flaky.
+

@@ -81,12 +81,26 @@ test.describe('Track step', () => {
     expect(await frame(page)).toBe(3);
     await page.getByRole('button', { name: 'Delete mark' }).click();
     await expect(page.getByText('Mark on frame 3 deleted')).toBeVisible();
+    // The notice can be dismissed with its button (or a swipe, below).
+    await page.getByRole('button', { name: 'Dismiss' }).click();
+    await expect(page.getByText('Mark on frame 3 deleted')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Object 1, 5 · 1 gap$/ })).toBeVisible();
     await page.getByRole('button', { name: 'Go to gap: frame 3' }).click();
     expect(await frame(page)).toBe(3);
 
     // Undo (header) brings it back; Shift+Z redoes; Z undoes again (UX-06, UX-07).
     await page.getByRole('button', { name: 'Undo: delete mark on frame 3' }).click();
+    // A sideways swipe (here with the mouse) dismisses the notice.
+    const note = page.locator('.toast');
+    await expect(note).toBeVisible();
+    const nb = (await note.boundingBox())!;
+    await page.mouse.move(nb.x + 30, nb.y + nb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(nb.x + 200, nb.y + nb.height / 2, { steps: 6 });
+    await page.mouse.up();
+    await expect(page.locator('.toast')).toHaveCount(0);
+    // No context menu over the video (a long press there lines up a mark).
+    expect(await page.locator('.stage').evaluate((el) => !el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })))).toBe(true);
     await expect(page.getByRole('button', { name: /^Object 1, 6$/ })).toBeVisible();
     await page.locator('body').press('Shift+Z');
     await expect(page.getByRole('button', { name: /^Object 1, 5 · 1 gap$/ })).toBeVisible();

@@ -69,6 +69,7 @@ npm test           # Vitest unit tests (src/**/*.test.ts, node environment)
 npm run build      # production build into dist/; must succeed
 npm run test:e2e   # Playwright on 5 projects (Chromium, Firefox, WebKit, Pixel 7, iPhone 14)
 KINEMAT_URL=https://main.kinemat.pages.dev npm run test:e2e   # the same tests against a deployment
+KINEMAT_PERF=1 npx playwright test -g AT-12 --workers=1        # emulated performance run (alone; timing-sensitive)
 ```
 
 `test:e2e` serves the **built** app with `vite preview` on port 4173, so run `npm run build` first. After any

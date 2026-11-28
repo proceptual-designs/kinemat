@@ -38,7 +38,14 @@
     library,
     id,
     toast,
-  }: { library: Library; id: string; toast: (text: string, undo?: () => void | Promise<void>) => void } = $props();
+    dismissToast = () => {},
+  }: {
+    library: Library;
+    id: string;
+    toast: (text: string, undo?: () => void | Promise<void>) => void;
+    /** Close the current notice if it offers Undo (other notices stay). */
+    dismissToast?: () => void;
+  } = $props();
 
   const record = $derived(library.find(id));
   let project = $state<Project | null>(null);
@@ -231,15 +238,20 @@
     editSeq++;
     changed();
   }
+  // Undo and redo are not offered on Export: an Undo notice from an earlier step closes there.
+  $effect(() => {
+    if (step === 'export') dismissToast();
+  });
+
   function undo() {
-    if (!project) return;
+    if (!project || step === 'export') return;
     const r = history.undo(editable());
     if (!r) return;
     restore(r.state);
     toast(t('history.undid', { what: r.label }));
   }
   function redo() {
-    if (!project) return;
+    if (!project || step === 'export') return;
     const r = history.redo(editable());
     if (!r) return;
     restore(r.state);
@@ -254,7 +266,7 @@
   }
 
   function onKeys(e: KeyboardEvent) {
-    if (e.altKey || e.defaultPrevented) return;
+    if (e.altKey || e.defaultPrevented || step === 'export') return;
     const el = e.target as HTMLElement | null;
     if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
     if (el?.closest?.('dialog')) return; // never change the project behind an open sheet
@@ -480,12 +492,14 @@
       <h1>{project?.name ?? record?.project.name ?? ''}</h1>
       <span class="status" role="status">{t(saveState === 'saved' ? 'save.saved' : saveState === 'saving' ? 'save.saving' : 'save.failed')}</span>
     </div>
+    {#if step !== 'export'}
     <button type="button" class="icon-btn" aria-label={undoLabel ? t('history.undoWhat', { what: undoLabel }) : t('history.undo')} aria-disabled={!canUndo} onclick={undo}>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg>
     </button>
     <button type="button" class="icon-btn" aria-label={redoLabel ? t('history.redoWhat', { what: redoLabel }) : t('history.redo')} aria-disabled={!canRedo} onclick={redo}>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5" /><path d="M20 9H10a6 6 0 0 0 0 12h3" /></svg>
     </button>
+    {/if}
   </header>
 
   <Stepper current={step} {done} onselect={(s) => (step = s)} />

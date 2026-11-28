@@ -180,18 +180,14 @@
     }
     return out;
   });
-  /** For a quadratic of a position against time, 2A is the acceleration students are after. */
-  const twoA = $derived(
-    result && degree === 2 && xCol === 't' && (yCol === 'x' || yCol === 'y')
-      ? { val: formatPM(2 * result.coefficients[2]!, 2 * result.uncertainties[2]!, sf), unit: unitText(COLUMN_DIMS.ay, unit) }
-      : null,
-  );
+  // Residuals (point minus fit): off until asked for, then under the graph and as a table column.
+  let showRes = $state(false);
+  let resColumn = $state(false);
+  const residualPoints = $derived(result ? inRange.map((p, i) => ({ x: p.x, r: result.residuals[i]!, frame: p.frame })) : []);
+  const residualOf = $derived(new Map(residualPoints.map((p) => [p.frame, p.r])));
   const usesEstimate = $derived(!['t', 'x', 'y', 's'].includes(xCol) || !['t', 'x', 'y', 's'].includes(yCol));
   const estimatorText = $derived(t(estimator === 'central3' ? 'analyse.est3' : 'analyse.est5'));
 
-  // Residual plot scale.
-  const resMax = $derived(result ? Math.max(...result.residuals.map(Math.abs), 1e-15) : 1);
-  const resTop = $derived(Number(resMax.toPrecision(1)) >= resMax ? Number(resMax.toPrecision(1)) : Number((resMax * 1.5).toPrecision(1)));
   const tableFor = $derived(main ? tables.get(main.id) : undefined);
 </script>
 
@@ -252,7 +248,13 @@
     onrange={setRange}
     onstep={step}
     onpick={pickCurrent}
+    residuals={showRes && result ? residualPoints : null}
+    residualLabel={t('analyse.resTitle', { unit: colUnit(yCol) })}
   />
+  {#if showRes && result}
+    <!-- The residual strip is drawn in the graph; this is its text alternative (NFR-A11Y-05). -->
+    <p class="vh" aria-live="polite">{t('analyse.resLabel', { n: result.residuals.length, max: fmt(Math.max(...result.residuals.map(Math.abs))), unit: colUnit(yCol) })}</p>
+  {/if}
 
   <div class="range">
     <div class="rangehead">
@@ -303,26 +305,15 @@
             <div class="row between"><b class="eqn">{eqn}</b><span class="small r2"><i>R</i>² {result.rSquared > 0.999 ? result.rSquared.toFixed(5) : result.rSquared.toFixed(3)}</span></div>
             <div class="params">
               {#each params as q}<span class="pn">{q.name}</span><span class="pv">{q.val}</span><span class="pu">{q.unit}</span>{/each}
-              {#if twoA}<span class="pn">2A</span><span class="pv">{twoA.val}</span><span class="pu">{twoA.unit} <span class="muted2">({t('analyse.accel')})</span></span>{/if}
             </div>
           </div>
-          <button type="button" class="fold" aria-expanded={details} onclick={() => (details = !details)}>
-            <span class="grow">{t('analyse.fitOver', { n: inRange.length, a: fmt(range![0]), b: fmt(range![1]), unit: xUnitOnly })} · {t('analyse.rms', { v: fmt(result.rms), unit: colUnit(yCol) })}</span>
-            <span class="lnk">{t('analyse.residuals')}</span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class:flip={details}><path d="M6 9l6 6 6-6" /></svg>
-          </button>
-          {#if details}
-            <svg class="res" viewBox="0 0 328 72" role="img" aria-label={t('analyse.resLabel', { n: result.residuals.length, max: fmt(resMax), unit: colUnit(yCol) })}>
-              <text x="4" y="12" class="rt">{t('analyse.resTitle', { unit: colUnit(yCol) })}</text>
-              <line x1="40" y1="41" x2="320" y2="41" class="zero" />
-              <text x="34" y="24" text-anchor="end" class="rt">+{fmt(resTop)}</text><text x="34" y="44" text-anchor="end" class="rt">0</text><text x="34" y="64" text-anchor="end" class="rt">{'−'}{fmt(resTop)}</text>
-              {#each inRange as p, i}
-                {@const x = 40 + (inRange.length > 1 ? (i / (inRange.length - 1)) * 280 : 140)}
-                {@const y = 41 - (result.residuals[i]! / resTop) * 20}
-                <line x1={x} y1="41" x2={x} y2={y} class="stem" /><circle cx={x} cy={y} r="2.6" class="dot" />
-              {/each}
-            </svg>
-          {/if}
+          <div class="foldrow">
+            <button type="button" class="fold" aria-expanded={details} onclick={() => (details = !details)}>
+              <span class="grow">{t('analyse.fitOver', { n: inRange.length, a: fmt(range![0]), b: fmt(range![1]), unit: xUnitOnly })} · {t('analyse.rms', { v: fmt(result.rms), unit: colUnit(yCol) })}</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class:flip={details}><path d="M6 9l6 6 6-6" /></svg>
+            </button>
+            <button type="button" class="restog" aria-pressed={showRes} aria-label={t('analyse.showResiduals')} onclick={() => (showRes = !showRes)}>{t('analyse.residuals')}</button>
+          </div>
           {#if pattern}
             <p class="note warnbox">{t('analyse.pattern')}</p>
           {/if}
@@ -362,13 +353,14 @@
           <table>
             <caption class="vh">{t('analyse.tableCaption', { name: main.name })}</caption>
             <thead>
-              <tr><th scope="col">{t('analyse.frameCol')}</th>{#each columns as c}<th scope="col">{colLabel(c)}</th>{/each}</tr>
+              <tr><th scope="col">{t('analyse.frameCol')}</th>{#each columns as c}<th scope="col">{colLabel(c)}</th>{/each}{#if resColumn}<th scope="col">{t('analyse.resColumn')} ({colUnit(yCol)})</th>{/if}</tr>
             </thead>
             <tbody>
               {#each tableFor.frames as f, i (f)}
                 <tr class:cur={f === index} aria-current={f === index ? 'true' : undefined}>
                   <th scope="row"><button type="button" class="rowbtn" onclick={() => (index = f)} aria-label={t('analyse.goFrame', { n: f })}>{f}</button></th>
                   {#each columns as c}<td>{c === 't' ? tableFor.cols.t[i]!.toFixed(3) : fmt(tableFor.cols[c][i]!)}</td>{/each}
+                  {#if resColumn}<td>{residualOf.has(f) ? fmt(residualOf.get(f)!) : '\u2014'}</td>{/if}
                 </tr>
               {/each}
             </tbody>
@@ -387,6 +379,7 @@
     {#each COLUMN_IDS as c}
       <label class="chk"><input type="checkbox" checked={columns.includes(c)} onchange={(e) => (columns = e.currentTarget.checked ? COLUMN_IDS.filter((x) => x === c || columns.includes(x)) : columns.filter((x) => x !== c))} />{colLabel(c)} <span class="muted2">{colName(c)}</span></label>
     {/each}
+    <label class="chk"><input type="checkbox" bind:checked={resColumn} />{t('analyse.resColumn')} <span class="muted2">{t('analyse.resColumnHelp')}</span></label>
   </div>
   <button type="button" class="btn" onclick={() => (columnsOpen = false)}>{t('clip.done')}</button>
 </Sheet>
@@ -446,14 +439,11 @@
   .pn { font-weight: 700; font-style: italic; }
   .pv { text-align: right; }
   .pu { font-size: 13px; color: var(--ink-2); min-width: 40px; }
-  .fold { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--tap); padding: 0 12px; border: 0; background: transparent; font-size: 13px; color: var(--ink-2); text-align: left; }
-  .lnk { color: var(--brand); font-weight: 600; }
+  .foldrow { display: flex; align-items: center; gap: 6px; padding-right: 8px; }
+  .fold { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: var(--tap); padding: 0 12px; border: 0; background: transparent; font-size: 13px; color: var(--ink-2); text-align: left; }
+  .restog { flex: none; min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--brand); font-size: 13px; font-weight: 600; }
+  .restog[aria-pressed='true'] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
   .flip { transform: rotate(180deg); }
-  .res { display: block; width: 100%; border-top: 1px solid var(--line); }
-  .rt { font-size: 10px; fill: var(--muted); }
-  .zero { stroke: var(--line-strong); }
-  .stem { stroke: var(--fit); stroke-opacity: 0.35; }
-  .dot { fill: var(--fit); }
   .sfrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; }
   .explain { margin: 4px 12px 10px; line-height: 1.35; }
   .seg { display: flex; }
