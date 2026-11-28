@@ -15,7 +15,8 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "samples:make": "playwright test -c scripts/sample-clips/playwright.config.ts"
   },
   "dependencies": {
     "fflate": "^0.8.3",

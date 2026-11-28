@@ -70,6 +70,7 @@ npm run build      # production build into dist/; must succeed
 npm run test:e2e   # Playwright on 5 projects (Chromium, Firefox, WebKit, Pixel 7, iPhone 14)
 KINEMAT_URL=https://main.kinemat.pages.dev npm run test:e2e   # the same tests against a deployment
 KINEMAT_PERF=1 npx playwright test -g AT-12 --workers=1        # emulated performance run (alone; timing-sensitive)
+npm run samples:make # regenerate the animated sample clips in public/sample-clips/ (after npm run build)
 ```
 
 `test:e2e` serves the **built** app with `vite preview` on port 4173, so run `npm run build` first. After any
@@ -113,7 +114,8 @@ Workers live next to their module as `*.worker.ts` and are loaded with
 ## 6. Current state (updated 2026-11-28)
 
 **Build steps 1 to 8 are done** (storage and project list, video layer, Clip, Scale and Axes, Track, Analyse,
-Export, hardening), except the sample projects (FR-PRJ-06), which wait for Simon's CC0 clips, and the real-device
+Export, hardening), except the sample projects screen (FR-PRJ-06; animated placeholder clips are ready in
+`public/sample-clips/`), and the real-device
 checks in `docs/DEVICE-TESTING.md`. On 2026-11-28 `check` (0 errors), `test` (258 passed), `build` (main JS about
 85 kB gzip; mp4box only in the video worker) and `test:e2e` (33 passed, the rest skipped by design) were green.
 
@@ -149,15 +151,17 @@ fallback path's frame accuracy on real devices.
 - **Step 5 leftovers:** Space-drag panning (UX-02) is not built. The Table and Graph tabs on the phone Track
   screen come with Analyse (step 6). Pinch, the loupe and touch dragging are tested only with emulated pointer
   events; check them on a real phone and iPad. A drag that turns into a pinch keeps moving the dragged handle.
-- **Temporary sample clips** (MIT, gitignored, `public/samples/SOURCES.md`) must be replaced by Simon's CC0 clips
-  before release; then remove the `.gitignore` line and the `excludeSamples` plugin in `vite.config.ts`.
+- **Temporary dataset clips** (MIT, gitignored, `public/samples/SOURCES.md`) are not shipped. If Simon chooses to ship
+  them, they need their attribution notice; otherwise remove the `.gitignore` line and the `excludeSamples` plugin.
+- **Animated sample clips** (`public/sample-clips/`, MIT, `npm run samples:make`) are placeholders for filmed samples
+  and are not yet offered in the app.
 - **Thumbnails** come from about 0.1 s into the video, not yet from the clip's start frame (needs the clip, step 3).
 - **Safari OPFS writes:** `mediaStore.put` needs `createWritable`. If an older Safari lacks it, add a worker that
   writes with `createSyncAccessHandle`.
 - **Step 8 leftovers:** everything in `docs/DEVICE-TESTING.md` (real-device AT-01, AT-09 with screen readers,
   AT-10, AT-12 numbers, AT-13 on Safari, touch, sharing, storage). Settings (theme choice, text size), the update
   banner and the first-load progress screen are still not built.
-- **Step 7 leftovers:** sample projects (FR-PRJ-06) need Simon's CC0 clips. Allowing a re-encoded copy of the video
+- **Step 7 leftovers:** the sample projects screen (FR-PRJ-06), using the animated clips until filmed ones arrive. Allowing a re-encoded copy of the video
   for an analysis-only file (it would need re-timing the marks) is not built. No ZIP64, so project files stay under 4 GB.
 - **Step 6 leftovers:** graph pan and zoom (FR-ANL-04), the table rounding setting (FR-ANL-10, with Settings), saving
   the estimator choice, and storing cached fit results in `project.fits` (export should compute them).
@@ -240,5 +244,6 @@ and choose between `fake-indexeddb` (a dev dependency; ask first) and a Playwrig
 - Update section 6 of this file when a build step finishes or a known gap is fixed.
 - Test on real devices when you can. When you cannot, say exactly what was not verified.
 - Keep private material out of the repo, commits and PRs: personal notes, email addresses and student data. No student
-  video is ever stored in this repo. Sample clips are Simon's, released as CC0, and committed directly (no Git LFS);
-  keep the CC0 notice next to them.
+  video is ever stored in this repo. Sample clips are committed directly (no Git LFS) with their licence
+  notice beside them: the generated clips in `public/sample-clips/` are MIT like the app; filmed clips from Simon
+  may be MIT or CC0.
