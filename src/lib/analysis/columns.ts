@@ -139,10 +139,22 @@ export function niceTicks(lo: number, hi: number, target = 5): { ticks: number[]
   return { ticks, step, decimals };
 }
 
+/** Smallest and largest value, by a loop (spreading a long array into Math.min can overflow the stack). */
+export function minMax(vals: readonly number[]): [number, number] {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const v of vals) {
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  return [lo, hi];
+}
+
 /** Axis limits on whole tick steps around the data; a flat series gets a step either side. */
 export function axisBounds(vals: readonly number[], step: number): [number, number] {
-  const lo = Math.floor(Math.min(...vals) / step + 1e-9) * step;
-  const hi = Math.ceil(Math.max(...vals) / step - 1e-9) * step;
+  const [min, max] = minMax(vals);
+  const lo = Math.floor(min / step + 1e-9) * step;
+  const hi = Math.ceil(max / step - 1e-9) * step;
   const z = (v: number) => (v === 0 ? 0 : v); // no -0
   return hi > lo ? [z(lo), z(hi)] : [z(lo - step), z(lo + step)];
 }

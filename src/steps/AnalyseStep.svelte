@@ -6,8 +6,9 @@
   import FrameThumb from '../components/FrameThumb.svelte';
   import Graph, { type GraphSeries } from '../components/Graph.svelte';
   import Sheet from '../components/Sheet.svelte';
-  import { COLUMN_DIMS, COLUMN_IDS, coefficientDim, trackTable, unitText, type ColumnId, type Estimator, type TrackTable } from '../lib/analysis/columns';
-  import { formatPM, polyfit, residualPattern, type PolyFit } from '../lib/analysis/fit';
+  import { COLUMN_DIMS, COLUMN_IDS, coefficientDim, trackTable, unitText, type ColumnId, type Estimator } from '../lib/analysis/columns';
+  import { formatPM, residualPattern } from '../lib/analysis/fit';
+  import { columnLabel, FAMILIES, graphModel, type Family } from '../lib/analysis/graphModel';
   import { t, type StringKey } from '../lib/i18n';
   import { frameTime } from '../lib/project/clip';
   import type { Axes, Calibration, Clip, Fit, Graph as GraphSpec, Track } from '../lib/project/schema';
@@ -15,8 +16,6 @@
   import { markerPath } from '../lib/ui/markers';
   import type { FrameSource } from '../lib/video/types';
 
-  const FAMILIES = ['none', 'linear', 'quadratic', 'cubic', 'quartic'] as const;
-  type Family = (typeof FAMILIES)[number];
   const LETTERS = ['A', 'B', 'C', 'D', 'E'];
   const SUP = ['', '', '²', '³', '⁴'];
 
@@ -56,12 +55,30 @@
     ondeletemark: (trackId: string, frame: number) => void;
   } = $props();
 
-  // Graph choice (saved in the project): y against x for the selected track plus any others shown.
-  const isCol = (v: string): v is ColumnId => (COLUMN_IDS as readonly string[]).includes(v);
-  const xCol = $derived<ColumnId>(graph && isCol(graph.x) ? graph.x : 't');
-  const yCol = $derived<ColumnId>(graph && isCol(graph.y) ? graph.y : 'y');
-  const main = $derived(tracks.find((tr) => tr.id === selected) ?? tracks[0] ?? null);
-  const shown = $derived(tracks.filter((tr) => tr.id === main?.id || graph?.tracks.includes(tr.id)));
+  // What is plotted and fitted comes from the shared model, so exports match the screen.
+  const model = $derived(graphModel({ tracks, clip, ptsUs, axes, cal, graph, fit, selected, estimator }));
+  const xCol = $derived(model.xCol);
+  const yCol = $derived(model.yCol);
+  const main = $derived(tracks.find((tr) => tr.id === model.mainId) ?? null);
+  const tables = $derived(model.tables);
+  const unit = $derived(model.unit);
+  const series = $derived<GraphSeries[]>(model.series);
+  const mainPts = $derived(series.find((s) => s.main)?.points ?? []);
+  /** Main points in x order, for the range handles. */
+  const byX = $derived(model.byX);
+  // Fit (saved in the project): family 'none' keeps a range without a model.
+  const family = $derived<Family>(model.family);
+  const range = $derived(model.range);
+  const degree = $derived(model.degree);
+  const inRange = $derived(model.inRange);
+  const attempt = $derived({ fit: model.fit, failed: model.failed });
+  const result = $derived(model.fit);
+  const tooFew = $derived(degree >= 1 && !!range && inRange.length < degree + 2);
+
+  const colUnit = (c: ColumnId) => unitText(COLUMN_DIMS[c], unit);
+  const colLabel = (c: ColumnId) => columnLabel(c, unit);
+  const colName = (c: ColumnId) => t(`col.${c}` as StringKey);
+
   const setAxes = (x: ColumnId, y: ColumnId) => {
     onsetgraph({ ...(graph ?? { tracks: [] }), x, y });
     // A range is in the horizontal column's units: a new column starts from all its points.
@@ -71,33 +88,6 @@
     const now = graph?.tracks ?? [];
     onsetgraph({ x: xCol, y: yCol, ...(graph ?? {}), tracks: now.includes(id) ? now.filter((x) => x !== id) : [...now, id] });
   };
-
-  const tables = $derived(new Map(shown.map((tr) => [tr.id, trackTable(tr, clip, ptsUs, axes, cal, estimator)] as const)));
-  const unit = $derived(main ? (tables.get(main.id)?.unit ?? 'px') : cal ? 'm' : 'px');
-  const colUnit = (c: ColumnId) => unitText(COLUMN_DIMS[c], unit);
-  const colLabel = (c: ColumnId) => (colUnit(c) ? `${c} (${colUnit(c)})` : c);
-  const colName = (c: ColumnId) => t(`col.${c}` as StringKey);
-
-  function pointsOf(tab: TrackTable | undefined) {
-    if (!tab) return [];
-    const xs = tab.cols[xCol];
-    const ys = tab.cols[yCol];
-    return tab.frames.flatMap((f, i) => (Number.isFinite(xs[i]!) && Number.isFinite(ys[i]!) ? [{ x: xs[i]!, y: ys[i]!, frame: f }] : []));
-  }
-  const series = $derived<GraphSeries[]>(
-    shown.map((tr) => {
-      const st = trackStyle(tr);
-      return { id: tr.id, name: tr.name, ink: st.ink, shape: st.shape, points: pointsOf(tables.get(tr.id)), main: tr.id === main?.id };
-    }),
-  );
-  const mainPts = $derived(series.find((s) => s.main)?.points ?? []);
-  /** Main points in x order, for the range handles. */
-  const byX = $derived([...mainPts].sort((a, b) => a.x - b.x));
-
-  // Fit (saved in the project): family 'none' keeps a range without a model.
-  const family = $derived<Family>(fit && (FAMILIES as readonly string[]).includes(fit.family) ? (fit.family as Family) : 'none');
-  const range = $derived<[number, number] | null>(fit ? fit.range : null);
-  const degree = $derived(FAMILIES.indexOf(family));
   const fullRange = (): [number, number] => (byX.length ? [byX[0]!.x, byX.at(-1)!.x] : [0, 0]);
   /** Full range of column `c` over the points actually plotted (x and y both known). */
   function fullRangeOf(c: ColumnId, yc: ColumnId = yCol, est: Estimator = estimator): [number, number] {
@@ -113,18 +103,6 @@
   }
   const setFamily = (f: Family) => onsetfit({ graph: 0, family: f, range: range ?? fullRange() });
   const setRange = (r: [number, number]) => onsetfit({ graph: 0, family, range: r });
-
-  const inRange = $derived(range ? byX.filter((p) => p.x >= range[0] - 1e-12 && p.x <= range[1] + 1e-12) : []);
-  const attempt = $derived.by<{ fit: PolyFit | null; failed: boolean }>(() => {
-    if (degree < 1 || inRange.length < degree + 2) return { fit: null, failed: false };
-    try {
-      return { fit: polyfit(inRange.map((p) => p.x), inRange.map((p) => p.y), degree), failed: false };
-    } catch {
-      return { fit: null, failed: true }; // e.g. every point at the same x (S5 "fit failed")
-    }
-  });
-  const result = $derived(attempt.fit);
-  const tooFew = $derived(degree >= 1 && !!range && inRange.length < degree + 2);
   const pattern = $derived(result ? residualPattern(result.residuals) : false);
 
   // Range handles: indexes into the main points in x order. A range with no points in it (marks
@@ -253,7 +231,7 @@
     <div class="series" role="group" aria-label={t('analyse.series')}>
       {#each tracks as tr (tr.id)}
         {@const st = trackStyle(tr)}
-        <button type="button" class="chip" aria-pressed={shown.some((s) => s.id === tr.id)} disabled={tr.id === main?.id} onclick={() => toggleTrack(tr.id)}>
+        <button type="button" class="chip" aria-pressed={series.some((s) => s.id === tr.id)} disabled={tr.id === main?.id} onclick={() => toggleTrack(tr.id)}>
           <svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"><path d={markerPath(st.shape, 4.5)} fill="none" stroke={st.ink} stroke-width="2.2" /></svg>
           {tr.name}
         </button>

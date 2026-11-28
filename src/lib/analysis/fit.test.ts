@@ -23,6 +23,12 @@ describe('polyfit', () => {
     expect(fit.rSquared).toBeGreaterThan(0.99);
   });
 
+  it('refuses x values that differ only by rounding', () => {
+    const x = [0.8, 0.8000000000000002, 0.7999999999999998, 0.8, 0.8000000000000003];
+    expect(() => polyfit(x, [1, 2, 3, 4, 5], 1)).toThrow(/not distinct/);
+    expect(polyfit(x, [1, 2, 3, 4, 5], 0).coefficients[0]).toBeCloseTo(3, 12); // a constant is fine
+  });
+
   it('rejects too few points', () => {
     expect(() => polyfit([0, 1], [0, 1], 2)).toThrow();
   });

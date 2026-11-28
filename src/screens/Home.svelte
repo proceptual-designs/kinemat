@@ -45,6 +45,30 @@
     }
   }
 
+  async function chooseProjectFile(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    problem = '';
+    busy = { name: file.name, fraction: 0 };
+    try {
+      const r = await library.importFile(file, (f) => busy && (busy.fraction = f));
+      if (!r.ok) {
+        problem = r.message;
+        return;
+      }
+      // Without video storage the workspace explains that; otherwise say the video is needed.
+      if (r.needsVideo && !library.mediaProblem) toast(t('import.needsVideo'));
+      location.hash = routeHref({ name: 'project', id: r.id });
+    } catch (err) {
+      if (!library.storageFull) problem = err instanceof Error ? err.message : String(err);
+    } finally {
+      busy = null;
+      now = Date.now();
+    }
+  }
+
   /** Run a library action; a failure shows a message instead of failing silently. */
   async function attempt(fn: () => Promise<void>) {
     problem = '';
@@ -153,6 +177,10 @@
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
       {t('home.newProject')}
       <input class="visually-hidden" type="file" accept="video/*,.mov,.mp4,.webm" disabled={busy !== null || library.mediaProblem !== '' || library.status !== 'ready'} onchange={chooseVideo} />
+    </label>
+    <label class="btn-2" class:disabled={busy !== null || library.status !== 'ready'}>
+      {t('import.open')}
+      <input class="visually-hidden" type="file" accept=".kinemat,application/zip,application/vnd.kinemat+zip" disabled={busy !== null || library.status !== 'ready'} onchange={chooseProjectFile} />
     </label>
   </div>
 </div>

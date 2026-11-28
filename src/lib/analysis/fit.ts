@@ -28,8 +28,11 @@ export function polyfit(x: readonly number[], y: readonly number[], degree: numb
   if (n < m) throw new Error(`need at least ${m} points for degree ${degree}`);
 
   const x0 = x.reduce((s, v) => s + v, 0) / n;
-  const sx = Math.max(...x.map((v) => Math.abs(v - x0))) || 1;
-  const u = x.map((v) => (v - x0) / sx);
+  const sx = Math.max(...x.map((v) => Math.abs(v - x0)));
+  // x values that differ only by rounding (a constant column) give no information about a slope;
+  // scaling would magnify the rounding into a confident-looking nonsense fit.
+  if (degree > 0 && !(sx > 1e-9 * Math.max(1, Math.abs(x0)))) throw new Error('singular system: points are not distinct enough for this degree');
+  const u = x.map((v) => (v - x0) / (sx || 1));
 
   // Normal equations (A^T A) c = A^T y in u.
   const ata: number[][] = Array.from({ length: m }, () => new Array<number>(m).fill(0));
@@ -46,10 +49,10 @@ export function polyfit(x: readonly number[], y: readonly number[], degree: numb
   const cu = inv.map((row) => row.reduce((s, v, k) => s + v * aty[k]!, 0));
 
   // Map u-coefficients to x-coefficients: c_x = T c_u (linear), so cov_x = T cov_u T^T.
-  const T = toPowersOfX(m, x0, sx);
+  const T = toPowersOfX(m, x0, sx || 1);
   const coefficients = T.map((row) => row.reduce((s, v, j) => s + v * cu[j]!, 0));
 
-  const evaluate = (v: number) => cu.reduce((s, c, k) => s + c * ((v - x0) / sx) ** k, 0);
+  const evaluate = (v: number) => cu.reduce((s, c, k) => s + c * ((v - x0) / (sx || 1)) ** k, 0);
   const residuals = x.map((v, i) => y[i]! - evaluate(v));
   const yMean = y.reduce((s, v) => s + v, 0) / n;
   const ssRes = residuals.reduce((s, r) => s + r * r, 0);

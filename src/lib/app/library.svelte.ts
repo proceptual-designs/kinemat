@@ -7,8 +7,9 @@ import { requestPersistence, storageInfo, type StorageInfo } from '../storage/pe
 import { clearRescue, rescueIds, takeRescue } from '../storage/rescue';
 import { openProjectStore, type ProjectStore } from '../storage/projectStore';
 import {
-  activeProjects, binnedProjects, bytesFreedBy, duplicateRecord, isExpired, unreferencedMedia, type ProjectRecord,
+  activeProjects, binnedProjects, bytesFreedBy, duplicateRecord, isExpired, referencedMedia, unreferencedMedia, type ProjectRecord,
 } from '../storage/rules';
+import { BundleError, readBundle } from '../export/bundle';
 import { probeVideo } from '../video/probe';
 
 export class Library {
@@ -99,6 +100,67 @@ export class Library {
   async mediaFile(hash: string): Promise<File> {
     if (!this.media) throw new Error(this.mediaProblem);
     return this.media.get(hash);
+  }
+
+  /** True when this device has the project's video. */
+  async hasMedia(hash: string): Promise<boolean> {
+    return !!this.media && (await this.media.has(hash));
+  }
+
+  /**
+   * Open a `.kinemat` file (FR-PRJ-04, AT-05). A whole-project file brings its video; an
+   * analysis-only file needs the video attached later (`needsVideo`). An id already in use (the
+   * same project imported twice) gets a new id and a "(imported)" name, so nothing is overwritten.
+   * A file that is not a usable project comes back as `{ ok: false, message }` (plain English).
+   * Where video storage cannot open, the analysis is still imported (the video is left out).
+   */
+  async importFile(
+    file: File,
+    onProgress?: (fraction: number) => void,
+  ): Promise<{ ok: true; id: string; needsVideo: boolean } | { ok: false; message: string }> {
+    let b;
+    try {
+      b = await readBundle(file);
+    } catch (err) {
+      if (err instanceof BundleError) return { ok: false, message: err.message };
+      throw err;
+    }
+    let project = b.project;
+    if (this.find(project.id)) project = { ...project, id: crypto.randomUUID(), name: t('import.copyName', { name: project.name }) };
+    const media = this.media;
+    if (b.media && media) {
+      const video = new File([b.media], project.media.name, { type: project.media.mimeType || 'video/mp4' });
+      const sha256 = await this.guard(project.name, () => media.put(video, onProgress));
+      if (sha256 !== project.media.sha256) {
+        // Damaged in transit, or swapped: the marks would point at the wrong frames. Remove the
+        // stored copy unless another project uses that exact video.
+        if (!referencedMedia(this.records).has(sha256)) await media.remove(sha256);
+        return { ok: false, message: t('bundle.wrongVideo') };
+      }
+    }
+    project = { ...project, modified: new Date().toISOString() };
+    await this.write({ project, deletedAt: null, thumbnail: b.thumbnail });
+    await this.refresh();
+    return { ok: true, id: project.id, needsVideo: !(await this.hasMedia(project.media.sha256)) };
+  }
+
+  /**
+   * Attach the video an analysis-only project needs. It must be the same file (same SHA-256), so
+   * frame numbers and times mean what they meant when the marks were made.
+   */
+  async attachMedia(id: string, file: File, onProgress?: (fraction: number) => void): Promise<'ok' | 'mismatch'> {
+    const rec = this.find(id);
+    const media = this.media;
+    if (!rec) return 'mismatch';
+    if (!media) throw new Error(this.mediaProblem);
+    if (file.size !== rec.project.media.bytes) return 'mismatch'; // a different size cannot be the same file
+    // One pass: store it (hashing as it goes), then compare; a different file is removed again.
+    const hash = await this.guard(rec.project.name, () => media.put(file, onProgress));
+    if (hash !== rec.project.media.sha256) {
+      if (!referencedMedia(this.records).has(hash)) await media.remove(hash);
+      return 'mismatch';
+    }
+    return 'ok';
   }
 
   /** Make a project from a chosen video: check it plays, store it once by hash, then save the project. */

@@ -21,7 +21,7 @@
   /** A plot of one column against another (FR-ANL-04, UX-04, UX-05). Tap a point to seek the video
    *  to it; drag across the plot to choose the fit range; arrow keys move between points. The
    *  table is the text alternative (NFR-A11Y-05). */
-  import { axisBounds, niceTicks } from '../lib/analysis/columns';
+  import { axisBounds, minMax, niceTicks } from '../lib/analysis/columns';
   import { evaluatePoly } from '../lib/analysis/fit';
   import { markerPath } from '../lib/ui/markers';
 
@@ -82,8 +82,8 @@
   });
 
   const all = $derived(series.flatMap((s) => s.points));
-  const xt = $derived(niceTicks(Math.min(...all.map((p) => p.x)), Math.max(...all.map((p) => p.x)), Math.max(3, Math.round(W / 70))));
-  const yt = $derived(niceTicks(Math.min(...all.map((p) => p.y)), Math.max(...all.map((p) => p.y)), 4));
+  const xt = $derived(niceTicks(...minMax(all.map((p) => p.x)), Math.max(3, Math.round(W / 70))));
+  const yt = $derived(niceTicks(...minMax(all.map((p) => p.y)), 4));
   const xb = $derived(axisBounds(all.map((p) => p.x), xt.step));
   const yb = $derived(axisBounds(all.map((p) => p.y), yt.step));
   const x0 = $derived(xb[0]);
@@ -215,7 +215,7 @@
         <clipPath id={clipId}><rect x={M.l} y={M.t} width={W - M.l - M.r} height={H - M.t - M.b} /></clipPath>
         <g clip-path="url(#{clipId})">
           <polyline points={curve(x0, x1)} class="fit-all" />
-          {#if range}<polyline points={curve(Math.max(x0, range[0]), Math.min(x1, range[1]))} class="fit-in" />{/if}
+          {#if range && Math.max(x0, range[0]) < Math.min(x1, range[1])}<polyline points={curve(Math.max(x0, range[0]), Math.min(x1, range[1]))} class="fit-in" />{/if}
         </g>
       {/if}
       {#if current}

@@ -11,7 +11,7 @@ test.describe('project library (IndexedDB and OPFS)', () => {
     await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
 
     const video = await makeWebm(page);
-    await page.locator('input[type=file]').setInputFiles({ name: 'ball toss.webm', mimeType: 'video/webm', buffer: video });
+    await page.locator('input[type=file]').first().setInputFiles({ name: 'ball toss.webm', mimeType: 'video/webm', buffer: video });
 
     // Creating a project opens it.
     await expect(page).toHaveURL(/#\/project\/[0-9a-f-]{36}$/);

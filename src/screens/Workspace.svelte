@@ -13,7 +13,7 @@
   import { defaultCalibration, pixelsPerMetre } from '../lib/analysis/calibration';
   import { COLUMN_IDS, trackTable, type ColumnId, type Estimator } from '../lib/analysis/columns';
   import type { Library } from '../lib/app/library.svelte';
-  import { t } from '../lib/i18n';
+  import { formatBytes, t } from '../lib/i18n';
   import { frameTime, normaliseClip } from '../lib/project/clip';
   import { History } from '../lib/project/history';
   import type { Axes, Calibration, Fit, Graph, Point, Project, Track } from '../lib/project/schema';
@@ -28,6 +28,7 @@
   import type { FrameSource } from '../lib/video/types';
   import AnalyseStep from '../steps/AnalyseStep.svelte';
   import AxesStep from '../steps/AxesStep.svelte';
+  import ExportStep from '../steps/ExportStep.svelte';
   import ClipStep from '../steps/ClipStep.svelte';
   import ScaleStep from '../steps/ScaleStep.svelte';
   import TrackStep from '../steps/TrackStep.svelte';
@@ -43,6 +44,12 @@
   // Raw, not deep: the source and its frame times never need to be reactive proxies.
   let source = $state.raw<FrameSource | null>(null);
   let openError = $state('');
+  /** The project's video is not on this device (an analysis-only file): ask for it (AT-05). */
+  let missingVideo = $state(false);
+  let attachState = $state<'' | 'checking' | 'mismatch'>('');
+  let attachError = $state('');
+  /** The video is stored on this device and readable (whole-project export needs it). */
+  let videoAvailable = $state(false);
   let index = $state(0);
   let playing = $state(false);
   let step = $state<StepId>('clip');
@@ -83,7 +90,7 @@
 
   /** One frame table for counting, limits and timing: the source is aligned to the stored exact
    *  times when there are some, so its ptsUs are those times. */
-  const ptsUs = $derived(source?.ptsUs ?? []);
+  const ptsUs = $derived(source?.ptsUs ?? project?.media.ptsUs ?? []);
 
   $effect(() => {
     if (library.status === 'ready' && !record) location.hash = routeHref({ name: 'home' });
@@ -101,7 +108,19 @@
 
   async function openSource() {
     if (!project) return;
+    missingVideo = false;
+    videoAvailable = false;
     try {
+      if (library.mediaProblem) {
+        openError = library.mediaProblem; // video storage cannot open here: say so, do not ask for a file
+        return;
+      }
+      if (!(await library.hasMedia(project.media.sha256))) {
+        missingVideo = true;
+        return;
+      }
+      missingVideo = false;
+      videoAvailable = true;
       const file = await library.mediaFile(project.media.sha256);
       const opened = await openVideo(file);
       if (destroyed) {
@@ -138,6 +157,23 @@
       if (dirty) changed();
     } catch (err) {
       openError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function attach(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || !project) return;
+    attachState = 'checking';
+    attachError = '';
+    try {
+      const r = await library.attachMedia(project.id, file);
+      attachState = r === 'ok' ? '' : 'mismatch';
+      if (r === 'ok') await openSource();
+    } catch (err) {
+      attachState = '';
+      if (!library.storageFull) attachError = t('attach.failed', { detail: err instanceof Error ? err.message : String(err) });
     }
   }
 
@@ -449,7 +485,31 @@
 
   <Stepper current={step} {done} onselect={(s) => (step = s)} />
 
-  {#if source && project && step === 'analyse'}
+  {#if project && step === 'export'}
+    <ExportStep
+      {project}
+      {source}
+      {ptsUs}
+      {index}
+      {selected}
+      {estimator}
+      hasVideo={videoAvailable}
+      getMedia={() => library.mediaFile(project!.media.sha256)}
+      thumbnail={record?.thumbnail ?? null}
+      {toast}
+    />
+  {:else if project && missingVideo}
+    <section class="attach" aria-labelledby="attach-title">
+      <h2 id="attach-title">{t('attach.title')}</h2>
+      <p>{t('attach.body', { name: project.media.name, size: formatBytes(project.media.bytes) })}</p>
+      {#if attachError}<p class="problem" role="alert">{attachError}</p>{/if}
+      {#if attachState === 'mismatch'}<p class="problem" role="alert">{t('attach.mismatch', { name: project.media.name, size: formatBytes(project.media.bytes) })}</p>{/if}
+      <label class="btn" class:disabled={attachState === 'checking'}>
+        {attachState === 'checking' ? t('attach.checking') : t('attach.choose')}
+        <input class="visually-hidden" type="file" accept="video/*,.mov,.mp4,.webm" disabled={attachState === 'checking'} onchange={attach} />
+      </label>
+    </section>
+  {:else if source && project && step === 'analyse'}
     <AnalyseStep
       {source}
       tracks={project.tracks}
@@ -566,5 +626,10 @@
   .opening { margin: 0; padding: 48px 16px; text-align: center; background: var(--video-bg); color: #cfd8de; }
   .problem { margin: 16px; padding: 12px; border: 2px solid var(--danger); border-radius: var(--radius); background: var(--surface); font-size: 15px; line-height: 1.45; }
   .later { margin: 16px; color: var(--muted); font-size: 14px; }
+  .attach { margin: 16px; padding: 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+  .attach h2 { margin: 0; font-size: 17px; }
+  .attach p { margin: 0; font-size: 15px; line-height: 1.45; }
+  .attach .problem { margin: 0; }
+  .attach .disabled { opacity: 0.6; pointer-events: none; }
   header .icon-btn[aria-disabled='true'] { opacity: 0.45; }
 </style>
