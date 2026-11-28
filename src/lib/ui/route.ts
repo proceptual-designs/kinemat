@@ -3,12 +3,14 @@ export type Route =
   | { name: 'home' }
   | { name: 'bin' }
   | { name: 'new' }
+  | { name: 'about' }
   | { name: 'project'; id: string };
 
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#/, '').replace(/\/+$/, '');
   if (path === '/bin') return { name: 'bin' };
   if (path === '/new') return { name: 'new' };
+  if (path === '/about') return { name: 'about' };
   const m = /^\/project\/([A-Za-z0-9_-]{1,64})$/.exec(path);
   if (m) return { name: 'project', id: m[1]! };
   return { name: 'home' };
@@ -22,6 +24,8 @@ export function routeHref(route: Route): string {
       return '#/bin';
     case 'new':
       return '#/new';
+    case 'about':
+      return '#/about';
     case 'project':
       return `#/project/${route.id}`;
   }

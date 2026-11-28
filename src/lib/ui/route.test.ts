@@ -18,3 +18,10 @@ describe('parseRoute', () => {
     }
   });
 });
+
+describe('the About screen route', () => {
+  it('round-trips', () => {
+    expect(parseRoute('#/about')).toEqual({ name: 'about' });
+    expect(routeHref({ name: 'about' })).toBe('#/about');
+  });
+});

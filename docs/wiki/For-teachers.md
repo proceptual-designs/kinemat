@@ -4,7 +4,8 @@
 
 There is nothing to install or sign in to. Share the link https://kinemat.pages.dev. Students open it once while
 online; after that it works with no network, including in an exam room or on a field trip. There are no accounts,
-no analytics and no ads, and videos never leave the device.
+no analytics and no ads, and videos never leave the device (the privacy statement is under *About Kinemat* in the
+**Kinemat** menu). Students can also install it as an app (see [Home](Home.md)).
 
 On shared or managed devices, browser storage may be cleared between sessions. Have students export a whole project
 (`.kinemat`) at the end of a lesson.

@@ -22,11 +22,17 @@ export interface VersionServer {
   url: string;
   /** Serve sw.js with one extra line from now on: the browser sees a new version. */
   deployNewVersion(): void;
+  /** A slow network: hold every sw.js answer this long (0 to stop). */
+  delaySw(ms: number): void;
+  /** An unreliable network: cut the connection on every sw.js request (false to stop). */
+  dropSw(drop: boolean): void;
   close(): Promise<void>;
 }
 
 export async function startVersionServer(root = 'dist'): Promise<VersionServer> {
   let version = 1;
+  let swDelay = 0;
+  let swDrop = false;
   const server: Server = createServer(async (req, res) => {
     let rel: string;
     try {
@@ -40,6 +46,11 @@ export async function startVersionServer(root = 'dist'): Promise<VersionServer> 
       res.writeHead(403).end();
       return;
     }
+    if (rel === 'sw.js' && swDrop) {
+      res.socket?.destroy();
+      return;
+    }
+    if (rel === 'sw.js' && swDelay > 0) await new Promise((r) => setTimeout(r, swDelay));
     try {
       let body: Buffer | string = await readFile(join(root, rel));
       if (rel === 'sw.js' && version > 1) body = body.toString('utf8') + `\n// version ${version}\n`;
@@ -55,6 +66,8 @@ export async function startVersionServer(root = 'dist'): Promise<VersionServer> 
   return {
     url: `http://localhost:${port}`,
     deployNewVersion: () => void version++,
+    delaySw: (ms) => void (swDelay = ms),
+    dropSw: (drop) => void (swDrop = drop),
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };
 }

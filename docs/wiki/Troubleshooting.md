@@ -23,8 +23,9 @@ adding Kinemat to the Home Screen makes Safari much less likely to clear its sto
 needs. Use a normal window.
 
 **A new version is available.** Kinemat looks for a new version when you are on the Home screen and online, never
-while you are working in a project. A new version installs itself when you next open Kinemat (or come back to it after a while), before you start
-anything, and never in the middle of your work. If one is waiting, Home shows *A new version of Kinemat is ready* with
-an **Update now** button. Your projects are saved and stay as they are.
+while you are working in a project. To look now, open the **Kinemat** menu (or the *Ready offline* button) and choose
+*Check for updates*. A new version installs itself when you next open Kinemat (or come back to it after a while), before you start
+anything, and never in the middle of your work. If one is waiting, the *Ready offline* button at the top of Home turns into
+**Update now**. Your projects are saved and stay as they are.
 
 Still stuck? Tell your teacher, and say which device and browser you used.

@@ -1,0 +1,70 @@
+<script lang="ts">
+  /** About Kinemat: who made it, the licence, privacy, disclaimers and third-party notices. */
+  import AppIcon from '../components/AppIcon.svelte';
+  import { APP_VERSION } from '../lib/app/pwa.svelte';
+  import { HELP_URL, SOURCE_URL, TRACKER_URL } from '../lib/app/links';
+  import { t } from '../lib/i18n';
+  import { routeHref } from '../lib/ui/route';
+</script>
+
+<div class="page">
+  <header>
+    <a class="icon-btn" href={routeHref({ name: 'home' })} aria-label={t('app.backToProjects')}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+    </a>
+    <h1>{t('about.title')}</h1>
+  </header>
+
+  <main>
+    <div class="hero">
+      <AppIcon size={64} />
+      <div>
+        <p class="name">{t('app.name')}</p>
+        <p class="muted">{t('update.version', { v: APP_VERSION })}</p>
+      </div>
+    </div>
+    <p>{t('about.what')}</p>
+    <p>{t('about.made')}</p>
+    <p>{t('about.inspired')} <a href={TRACKER_URL} target="_blank" rel="noopener noreferrer">{t('about.trackerLink')}</a></p>
+    <p><a href={HELP_URL} target="_blank" rel="noopener noreferrer">{t('menu.help')}</a></p>
+
+    <section aria-labelledby="h-privacy">
+      <h2 id="h-privacy">{t('about.privacyTitle')}</h2>
+      <p>{t('about.privacy1')}</p>
+      <p>{t('about.privacy2')}</p>
+    </section>
+
+    <section aria-labelledby="h-licence">
+      <h2 id="h-licence">{t('about.licenceTitle')}</h2>
+      <p>{t('about.licence')}</p>
+      <p><a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">{t('about.source')}</a></p>
+    </section>
+
+    <section aria-labelledby="h-disclaimer">
+      <h2 id="h-disclaimer">{t('about.disclaimerTitle')}</h2>
+      <p>{t('about.disclaimer1')}</p>
+      <p>{t('about.disclaimer2')}</p>
+      <p>{t('about.disclaimer3')}</p>
+    </section>
+
+    <section aria-labelledby="h-third">
+      <h2 id="h-third">{t('about.thirdTitle')}</h2>
+      <p>{t('about.third')}</p>
+      <p><a href="third-party-licences.txt" target="_blank" rel="noopener">{t('about.thirdLink')}</a></p>
+    </section>
+  </main>
+</div>
+
+<style>
+  .page { display: flex; flex-direction: column; min-height: 100dvh; max-width: 760px; margin: 0 auto; background: var(--page); }
+  header { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 4px; background: var(--bar); color: var(--on-bar); }
+  h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  main { padding: 16px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.5; color: var(--ink); }
+  p { margin: 0; }
+  .hero { display: flex; align-items: center; gap: 14px; }
+  .name { font-size: 22px; font-weight: 700; }
+  .muted { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+  section { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+  h2 { margin: 0; font-size: 16px; }
+  main a { color: var(--brand); }
+</style>
