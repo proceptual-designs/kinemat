@@ -1,6 +1,6 @@
 {
   "name": "kinemat",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Free, open, offline-first video motion analysis for the classroom. Web and mobile first.",
   "license": "MIT",
@@ -18,6 +18,7 @@
     "test:e2e": "playwright test",
     "samples:make": "playwright test -c scripts/sample-clips/playwright.config.ts",
     "wiki:publish": "node scripts/publish-wiki.mjs",
+    "icons:beta": "python scripts/icons/beta_icons.py",
     "readme:gif": "playwright test -c scripts/readme-gif/playwright.config.ts && node scripts/readme-gif/run-python.mjs"
   },
   "dependencies": {
