@@ -39,8 +39,15 @@
     // A change that changes nothing must not save (and mark the project as edited).
     if (JSON.stringify(next) !== JSON.stringify(clip)) clip = next;
   }
-  const setStart = (v: number) => setClip({ start: Math.min(v, clip.end - 2) });
-  const setEnd = (v: number) => setClip({ end: Math.max(v, clip.start + 2) });
+  // Moving an end past the current frame takes the frame along, so it stays in the clip (Simon).
+  const setStart = (v: number) => {
+    setClip({ start: Math.min(v, clip.end - 2) });
+    if (index < clip.start) index = clip.start;
+  };
+  const setEnd = (v: number) => {
+    setClip({ end: Math.max(v, clip.start + 2) });
+    if (index > clip.end) index = clip.end;
+  };
 
   function commitFps() {
     const v = Number.parseFloat(fpsText.replace(',', '.'));
