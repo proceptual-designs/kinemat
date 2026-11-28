@@ -77,10 +77,16 @@ export async function autotrack(o: RunOptions): Promise<RunResult> {
     last = f;
     o.onstep?.(f);
     if (m.found) {
-      const typical = recent.length >= 3 ? [...recent].sort((a, b) => a - b)[recent.length >> 1]! : 1;
-      if (m.score < typical - DROP) m.uncertain = true;
-      recent.push(m.score);
-      if (recent.length > 15) recent.shift();
+      // Found again (wider or by colour): already flagged, and its score says nothing about the run.
+      const refound = m.uncertain;
+      if (!refound && recent.length >= 3) {
+        const typical = [...recent].sort((a, b) => a - b)[recent.length >> 1]!;
+        if (m.score < typical - DROP) m.uncertain = true;
+      }
+      if (!refound) {
+        recent.push(m.score);
+        if (recent.length > 15) recent.shift();
+      }
       known.push([t(f), m.x, m.y]);
       misses = 0;
       marked++;

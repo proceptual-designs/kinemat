@@ -250,18 +250,18 @@
   function undo() {
     if (!project || step === 'export') return;
     stopAuto();
-    autoMarks.clear(); // marks restored by undo count as the student's: a later run stops at them
     const r = history.undo(editable());
     if (!r) return;
+    forgetChanged(r.state);
     restore(r.state);
     toast(t('history.undid', { what: r.label }));
   }
   function redo() {
     if (!project || step === 'export') return;
     stopAuto();
-    autoMarks.clear();
     const r = history.redo(editable());
     if (!r) return;
+    forgetChanged(r.state);
     restore(r.state);
     toast(t('history.redid', { what: r.label }));
   }
@@ -298,6 +298,7 @@
   document.addEventListener('visibilitychange', onVisibility);
   onDestroy(() => {
     destroyed = true;
+    stopAuto();
     diag.openedAt = 0;
     removeEventListener('pagehide', flush);
     removeEventListener('keydown', onKeys);
@@ -464,6 +465,24 @@
     index = f;
     checked(selTrack.id, f); // looked at
   }
+  /** Before an undo or redo restores `next`: marks it changes are no longer a run's (a later run
+   *  stops at them) and lose their check flags; marks it leaves alone keep both. */
+  function forgetChanged(next: Editable) {
+    let flags = toCheck;
+    for (const tr of project!.tracks) {
+      const after = next.tracks.find((x) => x.id === tr.id);
+      const same = (f: number) => {
+        const a = getMark(tr, f);
+        const b = after && getMark(after, f);
+        return !!a && !!b && a[0] === b[0] && a[1] === b[1];
+      };
+      const mine = autoMarks.get(tr.id);
+      if (mine) for (const f of [...mine]) if (!same(f)) mine.delete(f);
+      const list = flags[tr.id];
+      if (list?.some((f) => !same(f))) flags = { ...flags, [tr.id]: list.filter(same) };
+    }
+    toCheck = flags;
+  }
   function stopAuto() {
     if (auto) auto.stop = true;
   }
@@ -530,7 +549,7 @@
           index = f; // the video follows the run
         },
         // Any other change (an edit, undo, leaving Track) stops the run.
-        stopped: () => run.stop || editSeq !== seq || !project,
+        stopped: () => run.stop || editSeq !== seq || !project || destroyed,
       });
     } catch (e) {
       console.error(e);
@@ -539,6 +558,7 @@
     } finally {
       auto = null;
     }
+    if (destroyed) return; // left the project: its marks are saved; nothing to say
     toCheck = { ...toCheck, [id]: [...flagged].sort((a, b) => a - b) };
     rebaseFitRange();
     if (result.end === 'edge') {

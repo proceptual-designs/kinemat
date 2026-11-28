@@ -242,7 +242,8 @@
       </g>
     {/each}
     {#if sel}
-      {#each check as f (f)}
+      <!-- With the trail on, every mark to check is ringed; otherwise only this frame's. -->
+      {#each check.filter((f) => sel.overlays.trail || f === frame) as f (f)}
         {@const p = getMark(sel, f)}
         {#if p}
           <circle cx={p[0]} cy={p[1]} r={12 * k} fill="none" stroke="var(--video-bg)" stroke-width={4 * k} aria-hidden="true" />
