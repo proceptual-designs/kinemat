@@ -88,6 +88,31 @@
     const now = graph?.tracks ?? [];
     onsetgraph({ x: xCol, y: yCol, ...(graph ?? {}), tracks: now.includes(id) ? now.filter((x) => x !== id) : [...now, id] });
   };
+  /** Choose the track that the graph's fit, the point card and the table are for (several tracks:
+   *  a collision). The fit keeps its range when the new track has points in it, otherwise it
+   *  starts from all of the new track's points. */
+  function analyseTrack(id: string) {
+    if (id === main?.id) return;
+    selected = id;
+    const tr = tracks.find((x) => x.id === id);
+    if (!fit || !tr) return;
+    const tab = trackTable(tr, clip, ptsUs, axes, cal, estimator);
+    const vals = tab.cols[xCol].filter((v, i) => Number.isFinite(v) && Number.isFinite(tab.cols[yCol][i]!));
+    if (vals.length && !vals.some((v) => v >= fit.range[0] - 1e-12 && v <= fit.range[1] + 1e-12))
+      onsetfit({ graph: 0, family, range: [Math.min(...vals), Math.max(...vals)] });
+    picked = null;
+  }
+  /** Arrow keys move the choice along the tracks, as in any radio group. */
+  function radioKeys(e: KeyboardEvent) {
+    const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const i = tracks.findIndex((x) => x.id === main?.id);
+    const next = tracks[(i + d + tracks.length) % tracks.length]!;
+    analyseTrack(next.id);
+    const group = (e.currentTarget as HTMLElement).parentElement;
+    requestAnimationFrame(() => group?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus());
+  }
   const fullRange = (): [number, number] => (byX.length ? [byX[0]!.x, byX.at(-1)!.x] : [0, 0]);
   /** Full range of column `c` over the points actually plotted (x and y both known). */
   function fullRangeOf(c: ColumnId, yc: ColumnId = yCol, est: Estimator = estimator): [number, number] {
@@ -206,6 +231,19 @@
     </div>
   </div>
 
+  {#if tracks.length > 1}
+    <div class="which" role="radiogroup" aria-label={t('analyse.trackPick')}>
+      <span class="whichlab" aria-hidden="true">{t('analyse.trackPick')}</span>
+      {#each tracks as tr (tr.id)}
+        {@const st = trackStyle(tr)}
+        <button type="button" class="chip" role="radio" aria-checked={tr.id === main?.id} tabindex={tr.id === main?.id ? 0 : -1} onclick={() => analyseTrack(tr.id)} onkeydown={radioKeys}>
+          <svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"><path d={markerPath(st.shape, 4.5)} fill="none" stroke={st.ink} stroke-width="2.2" /></svg>
+          {tr.name}
+        </button>
+      {/each}
+    </div>
+  {/if}
+
   {#if tab === 'graph'}
   <div class="pickers">
     <label class="vh" for="an-y">{t('analyse.yAxis')}</label>
@@ -225,9 +263,10 @@
 
   {#if tracks.length > 1}
     <div class="series" role="group" aria-label={t('analyse.series')}>
-      {#each tracks as tr (tr.id)}
+      <span class="whichlab" aria-hidden="true">{t('analyse.alsoShow')}</span>
+      {#each tracks.filter((x) => x.id !== main?.id) as tr (tr.id)}
         {@const st = trackStyle(tr)}
-        <button type="button" class="chip" aria-pressed={series.some((s) => s.id === tr.id)} disabled={tr.id === main?.id} onclick={() => toggleTrack(tr.id)}>
+        <button type="button" class="chip" aria-pressed={series.some((s) => s.id === tr.id)} onclick={() => toggleTrack(tr.id)}>
           <svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"><path d={markerPath(st.shape, 4.5)} fill="none" stroke={st.ink} stroke-width="2.2" /></svg>
           {tr.name}
         </button>
@@ -397,10 +436,13 @@
   .pick.fam { flex: 1.2; }
   .vs { font-size: 13px; color: var(--muted); }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .series { display: flex; gap: 6px; overflow-x: auto; }
+  .series { display: flex; align-items: center; gap: 6px; overflow-x: auto; }
   .chip { flex: none; display: flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 10px; border-radius: 18px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: 13px; }
   .chip[aria-pressed='true'] { background: var(--info-bg); border-color: var(--brand); }
-  .chip:disabled { opacity: 1; }
+  .which { display: flex; align-items: center; gap: 6px; overflow-x: auto; }
+  .whichlab { flex: none; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+  .chip[aria-checked='true'] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); font-weight: 600; }
+  .chip[aria-checked='true'] path { stroke: currentColor; }
   .range { display: flex; flex-direction: column; }
   .rangehead { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
   .dr { position: relative; height: 44px; margin: 0 12px; }

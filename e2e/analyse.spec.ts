@@ -117,4 +117,37 @@ test.describe('Analyse step', () => {
     await expect(page.getByLabel('Vertical axis')).toHaveValue('vy');
     await expect(page.getByLabel('Model to fit')).toHaveValue('quartic');
   });
+  test('with two tracks, either can be analysed, on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 670 });
+    await page.goto('/');
+    const mp4 = await makeCounterMp4(page);
+    test.skip(mp4 === null, 'This browser cannot encode H.264');
+    await chooseVideo(page, { name: 'counter.mp4', mimeType: 'video/mp4', buffer: mp4! });
+    await page.getByRole('button', { name: /^4\. Track/ }).click();
+    const box = (await page.locator('rect.surface').boundingBox())!;
+    const video = page.getByRole('slider', { name: /Video/ });
+    // Object 1 moves right on frames 0 to 5; Object 2 moves down on frames 0 to 7.
+    for (let i = 0; i < 6; i++) await page.mouse.click(box.x + box.width * (0.2 + 0.1 * i), box.y + box.height * 0.3);
+    await page.getByRole('button', { name: 'Add track' }).click();
+    await video.focus();
+    await page.keyboard.press('Home');
+    for (let i = 0; i < 8; i++) await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * (0.2 + 0.08 * i));
+
+    await page.getByRole('button', { name: /^5\. Analyse/ }).click();
+    // The track last chosen in Track is analysed first; the other can be shown alongside or chosen.
+    await expect(page.getByRole('radio', { name: 'Object 2' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('slider', { name: /for Object 2, 8 points/ })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Other tracks to show on the graph' }).getByRole('button', { name: 'Object 1' })).toBeVisible();
+    await page.getByRole('radio', { name: 'Object 1' }).click();
+    await expect(page.getByRole('slider', { name: /for Object 1, 6 points/ })).toBeVisible();
+    await page.getByRole('tab', { name: 'Table' }).click();
+    await expect(page.locator('caption')).toContainText('Object 1');
+    // Frame 6: Object 1 has no mark there, Object 2 has.
+    const xAt6 = page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Go to frame 6' }) }).locator('td').nth(1);
+    await expect(xAt6).toHaveText('—');
+    await page.getByRole('radio', { name: 'Object 2' }).click();
+    await expect(page.locator('caption')).toContainText('Object 2');
+    await expect(xAt6).toHaveText(/\d/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
 });

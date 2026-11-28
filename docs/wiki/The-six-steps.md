@@ -53,6 +53,9 @@ Mark the same point on the object every time (the centre of a ball, a dot on a c
 
 ## 5. Analyse
 
+- With more than one track (a collision), **Analyse** chooses which object the graph's fit and the table are for.
+  *Also show* draws the other objects on the same graph. For momentum, fit each object in turn before and after the
+  collision.
 - Choose what to plot: any column against any other (*y* against *t*, *vx* against *t*, *y* against *x*...).
 - Tap a point to see that frame of the video. Tap *Adjust this mark* to fix it.
 - Drag across the graph (or use the range handles) to choose the **fit range**: only those points are fitted.

@@ -194,6 +194,24 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     await markFrames(page, t.positions, 0, inView(t, t.positions, 0), t);
     await page.getByRole('button', { name: 'Add track' }).click();
     await markFrames(page, t.positions2!, 0, inView(t, t.positions2!, 0), t);
+    // Analyse either cart: the choice moves the fit and the table to that track.
+    const slopes: Record<string, number> = {};
+    for (const name of ['Object 1', 'Object 2']) {
+      await page.getByRole('button', { name: /^5\. Analyse/ }).click();
+      await page.getByRole('radio', { name }).click();
+      await expect(page.getByRole('radio', { name })).toHaveAttribute('aria-checked', 'true');
+      slopes[name] = (await fit(page, 'x', 't', 'linear'))[0]!;
+      await expect(page.getByRole('slider', { name: new RegExp(`for ${name},`) })).toBeVisible();
+      await page.getByRole('tab', { name: 'Table' }).click();
+      await expect(page.locator('caption')).toContainText(name);
+      await page.getByRole('tab', { name: 'Graph' }).click();
+    }
+    // Arrow keys move the choice, as in any radio group.
+    await page.getByRole('radio', { name: 'Object 2' }).press('ArrowLeft');
+    await expect(page.getByRole('radio', { name: 'Object 1' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('radio', { name: 'Object 1' })).toBeFocused();
+    expect(slopes['Object 1']).toBeLessThan(0); // A bounces back
+    expect(slopes['Object 2']).toBeGreaterThan(0); // B moves off forwards
     const cols = await exportCsv(page);
     const time = cols['t']!;
     const xa = cols['x Object 1']!;
