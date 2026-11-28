@@ -6,9 +6,8 @@ equations. It runs in the browser on phones, tablets, Chromebooks and laptops, a
 visit. Your videos never leave your device.
 
 - **Open it:** https://kinemat.pages.dev
-- **Install it (optional):** in Chrome, Edge or on Android, open the **Kinemat** menu (top left) or the *Ready
-  offline* button (top right) and choose *Install Kinemat as an app*. On iPhone or iPad tap Share, then *Add to Home
-  Screen*. Installed, it opens like an app and the browser is less likely to clear your projects.
+- **Install it (optional):** choose *Install Kinemat as an app* in the **Kinemat** menu, or use your browser's *Add to
+  Home Screen*. It then opens like an app.
 - **About, privacy and licence:** open the **Kinemat** menu, then *About Kinemat*.
 
 ## Pages
@@ -18,7 +17,7 @@ visit. Your videos never leave your device.
 | [Quick start](Quick-start.md) | Analyse a built-in sample in about five minutes |
 | [The six steps](The-six-steps.md) | Clip, Scale, Axes, Track, Analyse and Export in detail |
 | [Filming your own experiments](Filming-your-own-experiments.md) | Getting a video that gives good data |
-| [Sample videos and datasets](Sample-videos-and-datasets.md) | The built-in samples, and free sources of filmed experiments (Physclips, Morpheus, Tracker's videos) |
+| [Sample videos and datasets](Sample-videos-and-datasets.md) | The built-in samples, ready-converted real experiments (kinemat-videos), and other free sources |
 | [Sharing and export](Sharing-and-export.md) | CSV, graph images, project files, and handing work between devices |
 | [For teachers](For-teachers.md) | Classroom set-up, privacy, and activity ideas |
 | [Troubleshooting](Troubleshooting.md) | Videos that will not open, the timing badge, storage, updates |

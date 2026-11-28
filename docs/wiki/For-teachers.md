@@ -26,6 +26,9 @@ On shared or managed devices, browser storage may be cleared between sessions. H
   amplitude or a large bob makes T longer than 2π√(L/g).
 - **Collisions:** two tracks; momentum and kinetic energy before and after; elastic or inelastic?
 - **Bounces:** the coefficient of restitution from successive bounce heights (e = √(h₂/h₁)).
+- **Real experiments, no filming:** the collision clips in
+  [kinemat-videos](https://github.com/proceptual-designs/kinemat-videos) show a 30 cm ruler; check momentum before and
+  after a real collision.
 - **Real or fake?** Analyse a real clip and an AI-generated clip of the same experiment from the Morpheus dataset (see
   [Sample videos and datasets](Sample-videos-and-datasets.md)) and decide which obeys g = 9.8 m/s².
 - **Maths:** the samples give clean quadratics, so they suit teaching curve fitting, residuals and the meaning of
