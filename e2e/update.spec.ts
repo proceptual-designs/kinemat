@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { startVersionServer, type VersionServer } from './support/versionServer';
 
@@ -200,6 +201,17 @@ test.describe('Kinemat menu and About', () => {
     const href = await page.getByRole('link', { name: 'Their licences and notices' }).getAttribute('href');
     const text = await page.evaluate(async (h) => (await fetch(h!)).text(), href);
     for (const pkg of ['fflate', 'idb', 'mp4box', 'svelte']) expect(text).toContain(pkg);
+    // About lists each library with its version, and the wiki's list matches what ships.
+    const shipped = (await page.evaluate(async () => (await fetch('third-party.json')).json())) as { name: string; version: string; licence: string }[];
+    const libs = page.locator('.libs li');
+    await expect(libs).toHaveCount(shipped.length);
+    for (const [i, lib] of shipped.entries()) {
+      expect(lib.version).toMatch(/^\d/);
+      await expect(libs.nth(i)).toHaveText(`${lib.name} ${lib.version} · ${lib.licence}`);
+    }
+    const wiki = readFileSync('docs/wiki/Open-source-software.md', 'utf8');
+    const rows = [...wiki.matchAll(/^\| ([\w@/.-]+) \| (\d[^ |]*) \|/gm)].map((m) => `${m[1]} ${m[2]}`);
+    expect(rows).toEqual(shipped.map((l) => `${l.name} ${l.version}`));
   });
 
   test('Install appears where the browser offers it, and opens its dialog', async ({ page }) => {

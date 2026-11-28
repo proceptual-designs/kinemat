@@ -18,14 +18,23 @@ The samples are 960 × 540 pixels, the same 16:9 shape as landscape phone video.
 (`public/sample-clips/*.json`) with the exact values used.
 
 Because they are animations, the samples are clean: no blur, noise or lens distortion. Real video is never this tidy.
-That is a good discussion point. Compare a sample with your own filmed experiment, or with the real-world sets below.
+That is a good discussion point. Compare a sample with your own filmed experiment, or with the collections below.
 
-## Physclips (UNSW)
+The samples are dedicated to the public domain (CC0 1.0): use them for anything, no credit needed.
+
+## Free sources of filmed experiments
+
+Kinemat ships only the animated samples. For real experiments, film your own (see
+[Filming your own experiments](Filming-your-own-experiments.md)) or use one of these free collections. Each has its own
+terms: check them before sharing videos with a class, and keep their credits with the videos.
+
+### Physclips (UNSW)
 
 [Physclips](https://www.animations.physics.unsw.edu.au/mechanics/) is a set of multimedia mechanics lessons by Joe
 Wolfe and George Hatsidimitris at UNSW Sydney, with filmed demonstrations of projectiles, falling objects, collisions,
-pendulums and more. Its [downloads page](https://www.animations.physics.unsw.edu.au/downloads.htm) offers the film
-clips in zip files.
+pendulums and more. Each chapter page offers its film clips as zipped MP4 files: for example the
+[projectiles chapter](https://www.animations.physics.unsw.edu.au/mechanics/chapter2_projectiles.html) has a thrown apple,
+balls, billiard balls, a hammer and lead weights. Unzip a clip, then open the MP4 in Kinemat.
 
 - The clips are free for educational use. Keep the Physclips credit and link with them, and read the site's terms
   before using them with a class. They are **not** part of Kinemat and are not redistributed with it.
@@ -34,7 +43,7 @@ clips in zip files.
 - Check whether the clip shows a scale (a ruler, a grid, or an object of known size) before you rely on it for
   measurements.
 
-## Morpheus real-world dataset
+### Morpheus real-world dataset
 
 The [Morpheus dataset](https://huggingface.co/datasets/physics-from-video/morpheus-real-world) on Hugging Face holds
 filmed physics experiments (falling, bouncing and thrown balls, pendulums, collisions, rolling and sliding on ramps, a
@@ -50,6 +59,13 @@ mass on a spring), recorded by researchers to test whether AI video generators o
   the ratio of bounce heights, need no scale.
 - **Format:** the originals are an older MPEG-4 format that browsers cannot decode frame by frame. Convert to H.264
   first (below). The clips are 30 fps.
+
+### Tracker's sample videos (Open Source Physics)
+
+The [Tracker website](https://opensourcephysics.github.io/tracker-website/) offers a free
+[zip of mechanics videos](https://opensourcephysics.github.io/tracker-website/download/mechanics_videos.zip) made for
+video analysis (falling, rolling, colliding and swinging objects, many with a scale in the frame). Older clips may need
+converting to MP4 first (below).
 
 ## Converting a video to MP4 (H.264)
 

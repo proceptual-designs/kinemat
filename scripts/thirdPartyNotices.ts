@@ -1,8 +1,10 @@
 /**
  * Third-party notices. The MIT, ISC and BSD licences of the libraries bundled into Kinemat ask for
  * their copyright notices to ship with it. This Vite plugin records every npm package that ends up
- * in the app or the video worker and writes their licence texts to `third-party-licences.txt`,
- * linked from the About screen (and precached, so it opens offline).
+ * in the app or the video worker and writes their licence texts to `third-party-licences.txt`, and
+ * their names, versions and licences to `third-party.json` (the About screen lists them; both are
+ * precached, so they open offline). The wiki's Open-source software page lists the same packages;
+ * `e2e/update.spec.ts` checks the two agree.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -47,7 +49,11 @@ export function thirdPartyNotices(): { app: Plugin; worker: () => Plugin } {
     apply: 'build',
     generateBundle(_, bundle) {
       collect(bundle as never);
-      const sections = [...found].sort((a, b) => a[1].localeCompare(b[1])).map(([dir, name]) => notice(dir, name));
+      const sorted = [...found].sort((a, b) => a[1].localeCompare(b[1]));
+      const sections = sorted.map(([dir, name]) => notice(dir, name));
+      // One row per name and version (a package can be bundled from two folders).
+      const rows = [...new Map(sorted.map(([dir, name]) => summary(dir, name)).map((r) => [`${r.name}@${r.version}`, r])).values()];
+      this.emitFile({ type: 'asset', fileName: 'third-party.json', source: JSON.stringify(rows, null, 2) + '\n' });
       this.emitFile({
         type: 'asset',
         fileName: 'third-party-licences.txt',
@@ -60,6 +66,13 @@ export function thirdPartyNotices(): { app: Plugin; worker: () => Plugin } {
     },
   };
   return { app, worker };
+}
+
+/** Name, version and licence, for the About screen's list. */
+function summary(dir: string, name: string): { name: string; version: string; licence: string } {
+  if (!existsSync(join(dir, 'package.json'))) return { name, version: '', licence: 'unknown' };
+  const meta = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { version?: string; license?: string };
+  return { name, version: meta.version ?? '', licence: meta.license ?? 'unknown' };
 }
 
 function notice(dir: string, pkg: string): string {

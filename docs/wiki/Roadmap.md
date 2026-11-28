@@ -15,12 +15,10 @@ page is a plain summary. Plans change; nothing here is a promise of dates.
 
 ## Next
 
-- Testing on real phones, tablets and Chromebooks (touch, sharing, storage, slow devices)
 - Settings: choose the colour theme and text size; rounding in tables
 - Graphs: pan and zoom
 - A progress screen on the very first visit
 - Exact frame times for more video types (WebM, fragmented MP4)
-- Filmed sample experiments beside the animated ones
 
 ## Later (planned, not started)
 
@@ -30,6 +28,5 @@ page is a plain summary. Plans change; nothing here is a promise of dates.
 - Custom table columns from formulas, and model curves drawn over the video
 - Mass for each object, with momentum and kinetic energy
 - Recording video inside the app
-- A teacher's starter project with the scale and axes locked
 - Two graphs side by side on tablets and computers
 - Opening Tracker (.trz) files, and steadying a shaky video

@@ -5,6 +5,17 @@
   import { HELP_URL, SOURCE_URL, TRACKER_URL } from '../lib/app/links';
   import { t } from '../lib/i18n';
   import { routeHref } from '../lib/ui/route';
+
+  /** The open-source libraries bundled into this build (written at build time; precached). */
+  let libraries = $state<{ name: string; version: string; licence: string }[]>([]);
+  $effect(() => {
+    fetch('third-party.json')
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list: unknown) => {
+        if (Array.isArray(list)) libraries = list as typeof libraries;
+      })
+      .catch(() => undefined); // the list is a nicety; the licences link below still works
+  });
 </script>
 
 <div class="page">
@@ -37,6 +48,7 @@
     <section aria-labelledby="h-licence">
       <h2 id="h-licence">{t('about.licenceTitle')}</h2>
       <p>{t('about.licence')}</p>
+      <p>{t('about.samplesLicence')}</p>
       <p><a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">{t('about.source')}</a></p>
     </section>
 
@@ -50,6 +62,13 @@
     <section aria-labelledby="h-third">
       <h2 id="h-third">{t('about.thirdTitle')}</h2>
       <p>{t('about.third')}</p>
+      {#if libraries.length}
+        <ul class="libs">
+          {#each libraries as lib (`${lib.name}@${lib.version}`)}
+            <li><span class="lib">{lib.name}</span> <span class="muted">{lib.version} · {lib.licence}</span></li>
+          {/each}
+        </ul>
+      {/if}
       <p><a href="third-party-licences.txt" target="_blank" rel="noopener">{t('about.thirdLink')}</a></p>
     </section>
   </main>
@@ -67,4 +86,6 @@
   section { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
   h2 { margin: 0; font-size: 16px; }
   main a { color: var(--brand); }
+  .libs { margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 2px; }
+  .lib { font-weight: 600; }
 </style>

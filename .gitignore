@@ -31,6 +31,7 @@ playwright/.cache/
 # OS
 .DS_Store
 Thumbs.db
-
-# Temporary MIT-licensed sample clips (see public/samples/SOURCES.md); replace with CC0 clips, then remove this line
+# Frames captured for the README GIF (npm run readme:gif)
+scripts/readme-gif/frames/
+# Old development-only dataset clips (deleted 2026-11-28; never commit or ship them)
 public/samples/
