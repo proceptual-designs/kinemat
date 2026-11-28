@@ -35,7 +35,7 @@ export interface ApplyState {
   /** The student has tapped, clicked or typed since that launch. */
   interacted: boolean;
   /** The current screen. */
-  route: 'home' | 'new' | 'bin' | 'project';
+  route: 'home' | 'new' | 'bin' | 'project' | 'about';
   /** Another Kinemat tab or window is open (it would be running the old version). */
   otherTabs: boolean;
 }

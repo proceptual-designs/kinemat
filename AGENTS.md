@@ -11,9 +11,9 @@ Owner: Simon Tyler (maths teacher). Australian English in UI text, docs and comm
 ## 1. Sources of truth, in order of precedence
 
 1. **`docs/SRS.md`**: the requirements. IDs such as FR-TRK-03, NFR-OFF-01, UX-01, DM-04 and AT-05 refer to it.
-   The live copy is the claude.ai artifact `XWs32rm8S1yyZJmEy7oBic`. If the two differ, ask Simon to re-export it.
+   Simon keeps a live working copy elsewhere. If they differ, ask Simon to re-export it.
 2. **`docs/DECISIONS.md`**: the agreed stack and every later technical decision. Do not change the stack without asking.
-   UI work follows the phone-first mockups linked there; where a mockup and the SRS differ, the SRS wins.
+   UI work follows the phone-first mockups (kept privately by Simon); where a mockup and the SRS differ, the SRS wins.
 3. **This file**: how to work in the repo.
 
 If this file and the SRS disagree, the SRS wins. Tell Simon about the conflict instead of silently picking one.
@@ -26,6 +26,8 @@ follows the table.
    published formulas are fine. Do not look up their source to "check how they did it". Kinemat itself is
    MIT-licensed (`LICENSE`); everything added to the repo (code, dependencies, sample clips) must be compatible.
 2. **Mobile first.** Base CSS targets a 360 px portrait phone; add `min-width` queries at 600 px and 1024 px only.
+   A container query is fine where a component must fit its own width (Home's title bar hides its centre icon
+   on the narrowest phones).
    Primary touch targets are at least 44 px (`--tap`); frame-step buttons are at least 56 px (UX-03). Nothing
    depends on hover, right-click or a physical keyboard. No horizontal page scroll from 320 px.
 3. **Keyboard complete, WCAG 2.2 AA.** Every action, including placing a mark, also works by keyboard (NFR-A11Y-03).
@@ -111,7 +113,7 @@ public/_headers           Cloudflare Pages CSP and cache headers
 docs/SRS.md               requirements (source of truth)
 docs/DECISIONS.md         stack and decisions log
 docs/DEVICE-TESTING.md    real-device checklist
-docs/wiki/                user guide, written as wiki pages (the repo wiki needs a public repo or a paid plan)
+docs/wiki/                user guide, the source of the GitHub wiki (`npm run wiki:publish`); keep it true to the app
 ```
 
 Planned homes for new code: `src/lib/storage/` (IndexedDB, OPFS), `src/lib/video/` (FrameSource, workers),
@@ -138,7 +140,7 @@ checks in `docs/DEVICE-TESTING.md`. On 2026-11-28 `check` (0 errors), `test` (28
 | New project | The S2 New project screen (`src/screens/NewProject.svelte`, `#/new`): choose a video (probed with an HTMLVideoElement in `src/lib/video/probe.ts`: size, duration, thumbnail; stored and opened), open a project file, or start from one of five samples (`src/lib/app/samples.ts`) |
 | i18n | Typed en-AU string table (`src/lib/i18n/`); all new UI text goes through `t()` |
 | Themes | Colour tokens for light, dark and high contrast in `src/app.css`; no theme switch UI yet (Settings is not built) |
-| PWA | Ready-offline badge; updates (`src/lib/app/pwa.svelte.ts`, rules in `updatePolicy.ts`): checks only on Home (on arriving, on return to the screen, on reconnecting and hourly; at most every 15 min, only online); installs at a launch (fresh load or back after 30 min, on Home or New project, untouched, no other tab), else an Update now banner on Home. `e2e/update.spec.ts` serves a changing sw.js from a test server. No first-load progress screen yet |
+| PWA and app menu | Home's title is the Kinemat menu (About, Help and guides on the wiki, Check for updates, Install where the browser offers it); the Ready offline chip opens the same update and install items and turns into Update now when a version is waiting; no banners. Version on Home. About screen (credits, licence, privacy, disclaimers, third-party notices built by `scripts/thirdPartyNotices.ts`). Updates (`src/lib/app/pwa.svelte.ts`, rules in `updatePolicy.ts`, manual check in `manualCheck.ts`): checks only on Home, installs at a launch. Install: `install.svelte.ts`. `e2e/update.spec.ts` serves a changing, slow or failing sw.js from a test server. No first-load progress screen yet |
 | Video layer | `src/lib/video/`: demux (`demux.ts`, mp4box, reads only ftyp and moov), frame table with B-frame reordering (`frameTable.ts`), byte-capped LRU cache (`frameCache.ts`), WebCodecs worker (`video.worker.ts`, `webcodecsSource.ts`), element fallback with approximate timing (`elementSource.ts`), chooser with plain-English errors (`open.ts`). Pure parts unit tested; `e2e/video.spec.ts` checks every frame of a burned-in-counter H.264 clip in Chromium (AT-02 style), the WebM fallback badge and a non-video file (AT-11) |
 | Workspace | Header with save status, six-step `Stepper`, `VideoCanvas` (upright frame, timing badge, arrow keys, Space plays), autosave via `createAutosaver` (flushes on pagehide and when hidden). **Clip step** (`src/steps/ClipStep.svelte`): playhead plus start and end handles, hold-to-repeat stepping, playback 0.1x to 1x, clip settings sheet (nudge, type or use the current frame for each end, step size, real frame rate, t = 0, speed). Time model in `src/lib/project/clip.ts`, tested. **Scale step** (`ScaleStep.svelte`, `ScaleOverlay.svelte`): draggable stick ends, length and unit (m, cm, mm), scale readout, plane-of-motion reminder. **Axes step** (`AxesStep.svelte`, `AxesOverlay.svelte`): draggable origin, round turn handle, typed or nudged angle, snap to 5 degrees, grid. Handles (`Handle.svelte`) drag and move by keyboard. **Track step** (`TrackStep.svelte`, `TrackOverlay.svelte`, `Loupe.svelte`): tap with loupe, click, or keyboard cursor to mark; auto-advance; drag or nudge a mark; up to 8 tracks with colour and shape; trail, velocity and acceleration overlays; mark strip; Delete mark, Go to gap, Fill gaps. Track logic in `src/lib/project/tracks.ts`, tested. **Undo and redo** (`src/lib/project/history.ts`, AT-06 tested) for clip, stick, axes and marks; header buttons and Z / Shift+Z. **Zoom and pan** (`src/lib/ui/view.ts`): pinch, wheel, keys, Hand toggle. **Rescue copy** on page hide (`src/lib/storage/rescue.ts`, AT-07). **Analyse step** (`AnalyseStep.svelte`, `Graph.svelte`, `FrameThumb.svelte`): any column against any other, tap to seek, drag or handles for the fit range, linear to quartic fits with uncertainties, R squared and residuals, selected-point card, table with columns and estimator. **Export step** (`ExportStep.svelte`, `src/lib/export/`): CSV and clipboard, graph PNG and SVG, frame PNG, whole-project and analysis-only `.kinemat` files via share or download. **Import** on Home ("Open a project file") and attaching the video to an analysis-only project (AT-05 tested end to end) |
 | Git | `main` tracks `origin` (github.com/proceptual-designs/kinemat, private). `release` is Cloudflare's production branch (see Working style) |
@@ -234,6 +236,8 @@ and choose between `fake-indexeddb` (a dev dependency; ask first) and a Playwrig
 ## 9. Working style
 
 - Small commits with clear imperative messages that reference SRS IDs. Do not push or deploy unless asked.
+- No claude.ai links (session links, private artifacts) in commits, PR descriptions or repository files: they are
+  private and look like leaks in a public repository. Keep the `Co-Authored-By` trailer.
 - **Deploying.** Every push to `main` is a preview at `main.kinemat.pages.dev` (and a hash address). Production
   (`kinemat.pages.dev`) is the `release` branch: deploy only when Simon asks, with `git push origin main:release`
   (fast-forward only; never force). Roll back in the Cloudflare dashboard or by moving `release` back.

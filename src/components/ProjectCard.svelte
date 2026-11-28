@@ -3,7 +3,7 @@
   import { markCount, type ProjectRecord } from '../lib/storage/rules';
   import { routeHref } from '../lib/ui/route';
 
-  let { record, now, onmenu }: { record: ProjectRecord; now: number; onmenu: (r: ProjectRecord) => void } = $props();
+  let { record, now, onmenu }: { record: ProjectRecord; now: number; onmenu: (r: ProjectRecord, button: HTMLElement) => void } = $props();
 
   let thumbUrl = $state<string | null>(null);
   $effect(() => {
@@ -40,7 +40,7 @@
     class="icon-btn menu"
     aria-label={t('home.optionsFor', { name: record.project.name })}
     aria-haspopup="dialog"
-    onclick={() => onmenu(record)}
+    onclick={(e) => onmenu(record, e.currentTarget)}
   >
     <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"
       ><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg

@@ -13,7 +13,8 @@ Choose which part of the video to analyse.
 - **Step size:** mark every frame, or every 2nd, 3rd... frame for long or slow motion.
 - **Real frame rate:** leave it empty unless the video was filmed in slow motion. A phone's 240 fps slow-mo is often
   saved as a 30 fps file; type 240 here so the times are right. Clear the box to undo.
-- **t = 0:** times are measured from the clip start by default.
+- **Time zero:** times are measured from the clip start, unless you choose another frame for t = 0 in the clip
+  settings.
 - Pinch or scroll to zoom; the hand button pans.
 
 The badge at the top left says *Exact frame times* when Kinemat read the time of every frame from the file. If it says
@@ -43,7 +44,7 @@ Mark the object on each frame.
 - **Keyboard:** the arrow keys move a cross-hair (Shift for 10 pixels); Enter places a mark.
 - After each mark Kinemat moves to the next frame (turn this off in *Track options*).
 - Drag a mark, or select it and use the arrow keys, to correct it. *Delete mark* removes it.
-- Missed frames show as gaps in the mark strip. *Go to gap* jumps to one. *Fill gaps* interpolates them, but only do
+- Missed frames show as gaps in the mark strip. *Go to gap* jumps to one. *Fill gaps by interpolation* fills them, but only do
   that if you are sure; otherwise leave gaps, because Kinemat never invents data across a gap.
 - **Add track** marks a second object (up to 8), each with its own colour and shape. Track options also show a trail
   and velocity and acceleration arrows on the video.

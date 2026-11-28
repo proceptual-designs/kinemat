@@ -4,9 +4,16 @@
  *  otherwise Home offers "Update now". */
 import { registerSW } from 'virtual:pwa-register';
 import { parseRoute } from '../ui/route';
+import { manualCheck, type CheckResult } from './manualCheck';
 import { CHECK_INTERVAL_MS, isRelaunch, shouldApplyNow, shouldCheck } from './updatePolicy';
 
-export const pwa = $state({ offlineReady: false, updateReady: false });
+export const pwa = $state<{ offlineReady: boolean; updateReady: boolean; checking: boolean; checked: CheckResult | null }>({
+  offlineReady: false,
+  updateReady: false,
+  /** Home's manual check: kept here so leaving Home and coming back keeps its progress and result. */
+  checking: false,
+  checked: null,
+});
 
 let updateSW: ((reload?: boolean) => Promise<void>) | null = null;
 let registration: ServiceWorkerRegistration | null = null;
@@ -20,6 +27,26 @@ let installing = false;
 /** A new version took over while this tab was busy: reload when it is next on Home. */
 let reloadOnHome = false;
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('kinemat-tabs') : null;
+
+/** The version running: build date and commit (set at build time in vite.config.ts). */
+export const APP_VERSION = __APP_VERSION__;
+
+/** Home's "Check for updates": ask now, whatever the automatic schedule. Never throws; one at a time. */
+export async function checkNow(): Promise<void> {
+  if (pwa.checking) return;
+  pwa.checking = true;
+  pwa.checked = null;
+  lastCheck = Date.now();
+  try {
+    // Just after loading, registration may still be on its way: ask the browser for it.
+    registration ??= (await navigator.serviceWorker?.getRegistration().catch(() => undefined)) ?? null;
+    const result = await manualCheck(registration, navigator.onLine).catch((): CheckResult => 'failed');
+    if (result === 'ready') pwa.updateReady = true;
+    pwa.checked = result;
+  } finally {
+    pwa.checking = false;
+  }
+}
 
 /** Install the waiting version now (the page reloads). Home's "Update now" button. */
 export function applyUpdate(): void {
@@ -67,6 +94,7 @@ export function startServiceWorker(): void {
     },
     onNeedRefresh() {
       pwa.updateReady = true;
+      if (!pwa.checking) pwa.checked = null; // an older "up to date" or "downloading" no longer holds
       void maybeApply();
     },
     // A new version has taken over. The tab that asked for it reloads now; any other Kinemat tab
