@@ -4,7 +4,8 @@
  * An installed app on a phone or iPad is usually resumed, not reloaded, so it can go weeks
  * without the browser checking for an update, and a waiting update only installs once every
  * Kinemat window is closed, which on iOS hardly ever happens. Offline copies got stuck on old
- * versions. So Kinemat checks itself (on coming back to the screen, on reconnecting, and hourly),
+ * versions. So Kinemat checks itself while on Home (on arriving there, on coming back to the
+ * screen, on reconnecting, and hourly), never while a project is open,
  * and installs a waiting update at a "launch": the first moments after a fresh load, or after
  * coming back from a long time away, while on Home or New project, before the student has touched
  * anything, with no other Kinemat tab answering. Projects are saved as they change, so the reload
@@ -22,9 +23,10 @@ export const AWAY_COUNTS_AS_LAUNCH_MS = 30 * 60 * 1000;
  *  finish downloading within it; if it does not, it installs at the launch after.) */
 export const LAUNCH_WINDOW_MS = 15 * 1000;
 
-/** Whether to ask the server for a newer version now. */
-export function shouldCheck(now: number, lastCheck: number | null, online: boolean): boolean {
-  return online && (lastCheck === null || now - lastCheck >= CHECK_EVERY_MS);
+/** Whether to ask the server for a newer version now: only on Home (never during work in a
+ *  project, Simon's request), only online, and not too often. */
+export function shouldCheck(now: number, lastCheck: number | null, online: boolean, onHome: boolean): boolean {
+  return onHome && online && (lastCheck === null || now - lastCheck >= CHECK_EVERY_MS);
 }
 
 export interface ApplyState {

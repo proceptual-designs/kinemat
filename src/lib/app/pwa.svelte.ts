@@ -53,7 +53,9 @@ export function startServiceWorker(): void {
     void maybeApply();
   });
   addEventListener('hashchange', () => {
-    if (reloadOnHome && parseRoute(location.hash).name === 'home') location.reload();
+    if (parseRoute(location.hash).name !== 'home') return;
+    if (reloadOnHome) location.reload();
+    else check(); // arriving on Home: a good moment to look for a new version
   });
   addEventListener('online', check);
   setInterval(check, CHECK_INTERVAL_MS);
@@ -80,9 +82,11 @@ export function startServiceWorker(): void {
   });
 }
 
-/** Ask the server for a newer service worker (one small request; NFR-OFF-02 allows it). */
+/** Ask the server for a newer service worker (one small request; NFR-OFF-02 allows it), only on
+ *  Home. (The browser also checks by itself whenever a page is first loaded.) */
 function check(): void {
-  if (!registration || !shouldCheck(Date.now(), lastCheck, navigator.onLine)) return;
+  const onHome = parseRoute(location.hash).name === 'home';
+  if (!registration || !shouldCheck(Date.now(), lastCheck, navigator.onLine, onHome)) return;
   lastCheck = Date.now();
   registration.update().catch(() => undefined); // offline or a flaky network: try again later
 }

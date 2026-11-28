@@ -22,8 +22,8 @@ adding Kinemat to the Home Screen makes Safari much less likely to clear its sto
 **"This browser cannot store videos" in a private window.** Private and incognito windows often do not allow the storage Kinemat
 needs. Use a normal window.
 
-**A new version is available.** Kinemat looks for a new version whenever it is online, including when you come back
-to it. A new version installs itself when you next open Kinemat (or come back to it after a while), before you start
+**A new version is available.** Kinemat looks for a new version when you are on the Home screen and online, never
+while you are working in a project. A new version installs itself when you next open Kinemat (or come back to it after a while), before you start
 anything, and never in the middle of your work. If one is waiting, Home shows *A new version of Kinemat is ready* with
 an **Update now** button. Your projects are saved and stay as they are.
 
