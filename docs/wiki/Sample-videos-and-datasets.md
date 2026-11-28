@@ -28,6 +28,16 @@ Kinemat ships only the animated samples. For real experiments, film your own (se
 [Filming your own experiments](Filming-your-own-experiments.md)) or use one of these free collections. Each has its own
 terms: check them before sharing videos with a class, and keep their credits with the videos.
 
+### kinemat-videos: ready to open in Kinemat
+
+[**kinemat-videos**](https://github.com/proceptual-designs/kinemat-videos) is a companion collection of filmed
+experiments already converted to MP4 (H.264), so they open in Kinemat with exact frame times: no unzipping or converting.
+Download a clip (open it on GitHub, then *Download raw file*), then in Kinemat tap **New project** and **Choose a
+video**. Each source keeps its own licence and credit in its folder, and more sources will be added over time.
+
+It starts with 32 clips from the Morpheus dataset (below): two of each experiment, from falling and bouncing balls and
+a thrown ball to collisions on a 30 cm ruler, pendulums, rolling and sliding on a ramp, and a spring and mass.
+
 ### Physclips (UNSW)
 
 [Physclips](https://www.animations.physics.unsw.edu.au/mechanics/) is a set of multimedia mechanics lessons by Joe
@@ -45,20 +55,21 @@ balls, billiard balls, a hammer and lead weights. Unzip a clip, then open the MP
 
 ### Morpheus real-world dataset
 
-The [Morpheus dataset](https://huggingface.co/datasets/physics-from-video/morpheus-real-world) on Hugging Face holds
-filmed physics experiments (falling, bouncing and thrown balls, pendulums, collisions, rolling and sliding on ramps, a
-mass on a spring), recorded by researchers to test whether AI video generators obey Newton's laws. The project page is
+The [Morpheus dataset](https://huggingface.co/datasets/physics-from-video/morpheus-real-world) holds 123 filmed physics
+experiments (falling, bouncing and thrown balls, pendulums, collisions, rolling and sliding on ramps, a mass on a
+spring), recorded by researchers to test whether AI video generators obey Newton's laws. The project page is
 [physics-from-video.github.io/morpheus-bench](https://physics-from-video.github.io/morpheus-bench/).
 
-- **Use the `real-world` folders only.** The dataset also contains AI-generated videos, which are there to be compared
-  with the real ones. (Finding out whether an AI video obeys g = 9.8 m/s² is itself a good activity.)
-- **Licence:** MIT, as stated on the dataset card. Credit the authors: Tragoudaras et al., "Evaluating Newtonian
-  Mechanics in Video Generative Models with Real Physical Systems", ICML 2026.
-- **Scale:** only some clips show a ruler (for example the collision ones). For the others, measure the scale from an
-  object of known size in the frame, or analyse in pixels and look at shapes and ratios: the period of a pendulum, or
-  the ratio of bounce heights, need no scale.
-- **Format:** the originals are an older MPEG-4 format that browsers cannot decode frame by frame. Convert to H.264
-  first (below). The clips are 30 fps.
+- **Easiest:** use the converted clips in
+  [kinemat-videos](https://github.com/proceptual-designs/kinemat-videos/tree/main/sources/morpheus), which also lists
+  which clips show a scale.
+- **Licence and credit:** MIT, as stated on the dataset card. Credit the authors: Tragoudaras et al., "Evaluating
+  Newtonian Mechanics in Video Generative Models with Real Physical Systems", ICML 2026.
+- **From the original dataset:** use the `real-world-cropped` folder only. The dataset also contains AI-generated
+  videos, there to be compared with the real ones (finding out whether an AI video obeys g = 9.8 m/s² is itself a good
+  activity). The originals are an older MPEG-4 format that browsers cannot decode, so convert them first (below).
+- **Scale:** only the collision clips show one (a 30 cm ruler). For the others, analyse in pixels and use ratios (a
+  pendulum's period, the ratio of bounce heights), or set the scale from an object of known size.
 
 ### Tracker's sample videos (Open Source Physics)
 
