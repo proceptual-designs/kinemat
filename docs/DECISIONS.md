@@ -20,7 +20,7 @@ clean-room implementation, so do not copy code from GPL or AGPL projects such as
 ## Repository and hosting
 
 - Source: github.com/proceptual-designs/kinemat, in the `proceptual-designs` organisation (the `kinemat` org name on GitHub was already taken; a `kinemat-app` org was created and then renamed). Created private on 2026-11-27 because the licence is not chosen; make it public once a licence is added.
-- Hosting: Cloudflare Pages, build `npm run build`, output `dist`. Project name `kinemat` if available.
+- Hosting: Cloudflare Pages through its Git integration (connected in the Cloudflare dashboard): build `npm run build`, output `dist`, production branch `main`, other branches get preview deployments. Node 22 is pinned by `.node-version` (Vite 8 needs 20.19 or 22.12 and later). `public/_headers` sets the CSP and caching (hashed `/assets/*` cached for a year; `index.html`, `sw.js`, `theme.js` and the manifest always revalidated). GitHub Pages was considered on 2026-11-28 and set aside: the organisation's free plan has no Pages for private repos, and Pages ignores `_headers`. Project name `kinemat` if available.
 
 ## Decisions log
 
