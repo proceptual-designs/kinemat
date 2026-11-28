@@ -2,8 +2,10 @@
   /** A draggable point inside an SVG overlay whose user units are image pixels. It keeps a 44
    *  screen-pixel hit area whatever the video's display size (hard rule 2), keeps the grab offset
    *  so it never jumps under the finger, and moves by keyboard too (NFR-A11Y-03): arrow keys
-   *  nudge 1 image pixel, with Shift 10. */
+   *  nudge 1 image pixel, with Shift 10. While a finger or pen drags it, the loupe shows what is
+   *  under it (FR-TRK-03). */
   import { t } from '../lib/i18n';
+  import type { LoupeRequest } from './VideoCanvas.svelte';
   import type { Point } from '../lib/project/schema';
 
   let {
@@ -16,6 +18,11 @@
     onnudge,
     ondrag,
     keepOffset = true,
+    onloupe,
+    onenter,
+    ghost = false,
+    onreveal,
+    autofocus = false,
   }: {
     at: Point;
     label: string;
@@ -31,11 +38,36 @@
     /** Keep the grab offset (points). A turning knob uses the finger's own position instead,
      *  because a fixed offset would not turn with it. */
     keepOffset?: boolean;
+    onloupe?: (r: LoupeRequest | null) => void;
+    /** Enter or Space on the handle. */
+    onenter?: () => void;
+    /** A keyboard-only cursor: invisible until focused and never in the way of a tap. */
+    ghost?: boolean;
+    /** After a keyboard move: the point to keep in view when zoomed. */
+    onreveal?: (p: Point) => void;
+    /** Take focus when it appears (after Enter placed a mark, the new mark gets focus). */
+    autofocus?: boolean;
   } = $props();
+
+  let node: SVGGElement | undefined = $state();
+  $effect(() => {
+    if (autofocus) node?.focus({ preventScroll: true });
+  });
+  $effect(() => () => removeEventListener('pointerdown', other, true));
 
   const k = $derived(1 / (scale > 0 ? scale : 1)); // image pixels per screen pixel
   let focused = $state(false);
   let offset: Point | null = null;
+  let start: Point | null = null;
+  let dragId = -1;
+
+  /** A second finger means a pinch: put the handle back and stop dragging. */
+  function other(e: PointerEvent) {
+    if (!offset || e.pointerId === dragId) return;
+    const back = start;
+    up();
+    if (back) onmove(back);
+  }
 
   function toImage(node: SVGGraphicsElement, e: PointerEvent): Point | null {
     const ctm = node.ownerSVGElement?.getScreenCTM();
@@ -50,35 +82,58 @@
     if (!p) return;
     e.preventDefault();
     e.stopPropagation();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // the pointer is already gone (or synthetic); the drag still works without capture
+    }
     e.currentTarget.focus({ preventScroll: true });
     offset = keepOffset ? [at[0] - p[0], at[1] - p[1]] : [0, 0];
+    start = [at[0], at[1]];
+    dragId = e.pointerId;
+    addEventListener('pointerdown', other, true);
     ondrag?.(true);
   }
   function move(e: PointerEvent & { currentTarget: SVGGElement }) {
     if (!offset) return;
     const p = toImage(e.currentTarget, e);
-    if (p) onmove([p[0] + offset[0], p[1] + offset[1]]);
+    if (!p) return;
+    const next: Point = [p[0] + offset[0], p[1] + offset[1]];
+    onmove(next);
+    if (e.pointerType !== 'mouse') onloupe?.({ at: next, clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType });
   }
   const up = () => {
     if (!offset) return;
     offset = null;
+    start = null;
+    removeEventListener('pointerdown', other, true);
+    onloupe?.(null);
     ondrag?.(false);
   };
 
   function key(e: KeyboardEvent) {
     const d = e.shiftKey ? 10 : 1;
     const by: Record<string, [number, number]> = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] };
+    if ((e.key === 'Enter' || e.key === ' ') && onenter) {
+      e.preventDefault();
+      e.stopPropagation();
+      onenter();
+      return;
+    }
     const v = by[e.key];
     if (!v) return;
     e.preventDefault();
     e.stopPropagation(); // the video's own arrow keys step frames
     onnudge(v[0], v[1]);
+    onreveal?.([at[0] + v[0], at[1] + v[1]]);
   }
 </script>
 
 <g
+  bind:this={node}
   class="handle"
+  class:ghost
+  class:focused
   role="button"
   tabindex="0"
   aria-label={label}
@@ -106,5 +161,7 @@
 
 <style>
   .handle { cursor: grab; touch-action: none; pointer-events: all; outline: none; }
+  .handle.ghost { pointer-events: none; opacity: 0; }
+  .handle.ghost.focused { opacity: 1; }
   .handle:active { cursor: grabbing; }
 </style>

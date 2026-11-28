@@ -1,0 +1,267 @@
+<script lang="ts">
+  /** Track step drawing and marking (FR-TRK-02 to -07, UX-01, UX-07).
+   *  - Touch or pen: touch down shows the loupe, drag to adjust, lift to place.
+   *  - Mouse: click places; hovering shows the magnifier in the corner.
+   *  - Keyboard: a cursor (Tab to it) moves 1 px with the arrow keys (Shift 10); Enter places.
+   *  - The current step's mark of the selected track drags, or nudges with the arrow keys.
+   *  Marks off the clip's steps are drawn greyed and left out of trails and vectors. */
+  import { clampToImage } from '../lib/analysis/calibration';
+  import { t } from '../lib/i18n';
+  import type { Clip, Point, Track } from '../lib/project/schema';
+  import { getMark, imageSeries, marksOutsideClip, trackStyle } from '../lib/project/tracks';
+  import { markerPath } from '../lib/ui/markers';
+  import Handle from './Handle.svelte';
+  import Overlay from './Overlay.svelte';
+  import type { LoupeRequest } from './VideoCanvas.svelte';
+
+  /** Vector lengths drawn on the video: velocity x 0.1 s, acceleration x 0.02 s squared. */
+  const VEL_S = 0.1;
+  const ACC_S2 = 0.02;
+
+  let {
+    tracks,
+    selected,
+    clip,
+    ptsUs,
+    frame,
+    width,
+    height,
+    zoom,
+    hand,
+    cursor = $bindable(),
+    onplace,
+    onmovemark,
+    onloupe,
+    onreveal,
+  }: {
+    tracks: Track[];
+    selected: string | null;
+    clip: Clip;
+    ptsUs: readonly number[];
+    frame: number;
+    width: number;
+    height: number;
+    zoom: number;
+    hand: boolean;
+    /** Where the keyboard cursor is, in image pixels. */
+    cursor: Point;
+    onplace: (p: Point) => void;
+    onmovemark: (p: Point) => void;
+    onloupe: (r: LoupeRequest | null) => void;
+    onreveal?: (p: Point) => void;
+  } = $props();
+
+  /** Set for a moment after Enter places a mark, so the mark (or the cursor on the next step)
+   *  keeps keyboard focus. */
+  let wantFocus = $state(false);
+  function enter() {
+    wantFocus = true;
+    onplace(cursor);
+    setTimeout(() => (wantFocus = false), 0);
+  }
+
+  const sel = $derived(tracks.find((tr) => tr.id === selected) ?? null);
+  const selMark = $derived(sel ? getMark(sel, frame) : undefined);
+  const inside = (p: Point) => p[0] >= 0 && p[0] <= width && p[1] >= 0 && p[1] <= height;
+
+  const drawn = $derived(
+    tracks.map((tr) => {
+      const s = imageSeries(tr, clip, ptsUs);
+      // Trail: one polyline per run of consecutive marked steps, so a gap is never bridged.
+      const runs: Point[][] = [];
+      let run: Point[] = [];
+      s.frames.forEach((_, i) => {
+        if (Number.isNaN(s.x[i]!)) {
+          if (run.length) runs.push(run);
+          run = [];
+        } else run.push([s.x[i]!, s.y[i]!]);
+      });
+      if (run.length) runs.push(run);
+      const i = s.frames.indexOf(frame);
+      const at: Point | null = i >= 0 && !Number.isNaN(s.x[i]!) ? [s.x[i]!, s.y[i]!] : null;
+      const v: Point | null = i >= 0 && !Number.isNaN(s.vx[i]!) ? [s.vx[i]!, s.vy[i]!] : null;
+      const a: Point | null = i >= 0 && !Number.isNaN(s.ax[i]!) ? [s.ax[i]!, s.ay[i]!] : null;
+      const outside = marksOutsideClip(tr, clip).map((f) => tr.marks[String(f)]!);
+      const points = s.frames.flatMap((f, j) => (Number.isNaN(s.x[j]!) || f === frame ? [] : [[s.x[j]!, s.y[j]!] as Point]));
+      return { tr, style: trackStyle(tr), runs, points, outside, at, v, a };
+    }),
+  );
+
+  function arrow(from: Point, d: Point, k: number): string {
+    const to: Point = [from[0] + d[0], from[1] + d[1]];
+    const len = Math.hypot(d[0], d[1]);
+    if (len < 2 * k) return '';
+    const ux = d[0] / len;
+    const uy = d[1] / len;
+    const h = Math.min(9 * k, len / 2);
+    const l: Point = [to[0] - ux * h - uy * h * 0.5, to[1] - uy * h + ux * h * 0.5];
+    const r: Point = [to[0] - ux * h + uy * h * 0.5, to[1] - uy * h - ux * h * 0.5];
+    return `M${from[0]} ${from[1]}L${to[0]} ${to[1]}M${l[0]} ${l[1]}L${to[0]} ${to[1]}L${r[0]} ${r[1]}`;
+  }
+
+  /** Placing surface: one pointer places (with the loupe for touch and pen); a second finger
+   *  anywhere cancels, because it is a pinch, and nothing is placed until every finger is up. */
+  function surface(node: SVGRectElement) {
+    let active: { id: number; type: string } | null = null;
+    let pending: Point | null = null;
+    const touches = new Set<number>();
+    let pinched = false;
+    const onVideo = (e: PointerEvent) => {
+      const stage = node.ownerSVGElement?.closest('.stage');
+      return !!stage && e.target instanceof Node && stage.contains(e.target);
+    };
+    const touchDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch' || !onVideo(e)) return;
+      touches.add(e.pointerId);
+      if (touches.size > 1) pinched = true;
+    };
+    const touchUp = (e: PointerEvent) => {
+      touches.delete(e.pointerId);
+      if (touches.size === 0) setTimeout(() => (pinched = touches.size > 0 && pinched), 0);
+    };
+    addEventListener('pointerdown', touchDown, true);
+    addEventListener('pointerup', touchUp, true);
+    addEventListener('pointercancel', touchUp, true);
+    const toImage = (e: PointerEvent): Point | null => {
+      const ctm = node.ownerSVGElement?.getScreenCTM();
+      if (!ctm) return null;
+      const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+      return [p.x, p.y];
+    };
+    const cancel = () => {
+      active = null;
+      pending = null;
+      removeEventListener('pointerdown', other, true);
+      onloupe(null);
+    };
+    const other = (e: PointerEvent) => {
+      if (active && e.pointerId !== active.id && onVideo(e)) cancel();
+    };
+    const down = (e: PointerEvent) => {
+      if (hand || e.button !== 0) return;
+      if (active) return cancel();
+      if (pinched) return; // a finger of a pinch, not a tap
+      const p = toImage(e);
+      if (!p) return;
+      e.preventDefault();
+      try {
+        node.setPointerCapture?.(e.pointerId);
+      } catch {
+        // the pointer is already gone (or synthetic)
+      }
+      active = { id: e.pointerId, type: e.pointerType };
+      pending = p;
+      addEventListener('pointerdown', other, true);
+      if (e.pointerType !== 'mouse') onloupe({ at: p, clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType });
+    };
+    const move = (e: PointerEvent) => {
+      const p = toImage(e);
+      if (!p) return;
+      if (active && e.pointerId === active.id) {
+        pending = p;
+        if (active.type !== 'mouse') onloupe({ at: p, clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType });
+      } else if (!active && e.pointerType === 'mouse' && !hand && inside(p)) {
+        onloupe({ at: p, clientX: e.clientX, clientY: e.clientY, pointerType: 'mouse' }); // corner magnifier
+      }
+    };
+    const up = (e: PointerEvent) => {
+      if (!active || e.pointerId !== active.id) return;
+      if (pinched) return cancel();
+      const p = pending;
+      const wasMouse = active.type === 'mouse';
+      cancel();
+      if (p && inside(p)) onplace(p);
+      if (wasMouse) onloupe({ at: p ?? [0, 0], clientX: e.clientX, clientY: e.clientY, pointerType: 'mouse' });
+    };
+    const leave = (e: PointerEvent) => {
+      if (!active && e.pointerType === 'mouse') onloupe(null);
+    };
+    node.addEventListener('pointerdown', down);
+    node.addEventListener('pointermove', move);
+    node.addEventListener('pointerup', up);
+    node.addEventListener('pointercancel', cancel);
+    node.addEventListener('pointerleave', leave);
+    return {
+      destroy() {
+        cancel();
+        removeEventListener('pointerdown', touchDown, true);
+        removeEventListener('pointerup', touchUp, true);
+        removeEventListener('pointercancel', touchUp, true);
+        node.removeEventListener('pointerdown', down);
+        node.removeEventListener('pointermove', move);
+        node.removeEventListener('pointerup', up);
+        node.removeEventListener('pointercancel', cancel);
+        node.removeEventListener('pointerleave', leave);
+      },
+    };
+  }
+</script>
+
+<Overlay {width} {height} {zoom}>
+  {#snippet children(scale)}
+    {@const k = 1 / scale}
+    <rect class="surface" x="0" y="0" {width} {height} fill="transparent" use:surface />
+    {#each drawn as d (d.tr.id)}
+      {@const faded = d.tr.id !== selected}
+      <g opacity={faded ? 0.75 : 1} aria-hidden="true">
+        {#each d.outside as p}
+          <path d={markerPath(d.style.shape, 4 * k)} transform="translate({p[0]} {p[1]})" fill="none" stroke="#9aa7b0" stroke-width={1.5 * k} opacity="0.7" />
+        {/each}
+        {#if d.tr.overlays.trail}
+          {#each d.runs as run}
+            {#if run.length > 1}<polyline points={run.map((p) => p.join(',')).join(' ')} fill="none" stroke={d.style.colour} stroke-width={1.5 * k} stroke-opacity="0.8" />{/if}
+          {/each}
+          {#each d.points as p}
+            <path d={markerPath(d.style.shape, 4 * k)} transform="translate({p[0]} {p[1]})" fill="none" stroke="var(--video-bg)" stroke-width={3.5 * k} />
+            <path d={markerPath(d.style.shape, 4 * k)} transform="translate({p[0]} {p[1]})" fill="none" stroke={d.style.colour} stroke-width={2 * k} />
+          {/each}
+        {/if}
+        {#if d.at}
+          <path d={markerPath(d.style.shape, 7 * k)} transform="translate({d.at[0]} {d.at[1]})" fill="none" stroke="var(--video-bg)" stroke-width={4.5 * k} />
+          <path d={markerPath(d.style.shape, 7 * k)} transform="translate({d.at[0]} {d.at[1]})" fill="none" stroke={d.style.colour} stroke-width={2.5 * k} />
+          {#if d.tr.overlays.velocity && d.v}
+            {@const p = arrow(d.at, [d.v[0] * VEL_S, d.v[1] * VEL_S], k)}
+            <path d={p} fill="none" stroke="var(--video-bg)" stroke-width={4.5 * k} stroke-linecap="round" />
+            <path d={p} fill="none" stroke={d.style.colour} stroke-width={2.5 * k} stroke-linecap="round" />
+          {/if}
+          {#if d.tr.overlays.acceleration && d.a}
+            {@const p = arrow(d.at, [d.a[0] * ACC_S2, d.a[1] * ACC_S2], k)}
+            <path d={p} fill="none" stroke="var(--video-bg)" stroke-width={4.5 * k} stroke-linecap="round" />
+            <path d={p} fill="none" stroke={d.style.colour} stroke-width={2 * k} stroke-dasharray="{5 * k} {3 * k}" />
+          {/if}
+        {/if}
+      </g>
+    {/each}
+    {#if sel && selMark}
+      <Handle
+        at={selMark}
+        {scale}
+        kind="ring"
+        colour={trackStyle(sel).colour}
+        label={t('track.markHandle', { name: sel.name, n: frame })}
+        onmove={(p) => onmovemark(clampToImage(p, width, height))}
+        onnudge={(dx, dy) => onmovemark(clampToImage([selMark[0] + dx, selMark[1] + dy], width, height))}
+        {onloupe}
+        {onreveal}
+        autofocus={wantFocus}
+      />
+    {:else if !hand}
+      <Handle
+        ghost
+        at={cursor}
+        {scale}
+        colour="#ffffff"
+        label={t('track.cursor')}
+        onmove={() => {}}
+        onnudge={(dx, dy) => (cursor = clampToImage([cursor[0] + dx, cursor[1] + dy], width, height))}
+        onenter={enter}
+        {onreveal}
+        autofocus={wantFocus}
+      />
+    {/if}
+  {/snippet}
+</Overlay>
+
+<style>
+  .surface { pointer-events: all; cursor: crosshair; touch-action: none; }
+</style>

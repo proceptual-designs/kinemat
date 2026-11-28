@@ -1,0 +1,140 @@
+/**
+ * Tracks and marks (FR-TRK-01, -02, -05, -06). Marks are image-pixel floats keyed by frame index
+ * (DM-01). Only marks on the clip's steps are analysed; others are kept and shown greyed (design
+ * decision 2026-11-27: changing the clip never deletes marks).
+ */
+import { acceleration, velocity } from '../analysis/kinematics';
+import { clipFrames, frameTime } from './clip';
+import type { Clip, Point, Track } from './schema';
+
+export type MarkerShape = 'circle' | 'square' | 'triangle' | 'diamond' | 'plus' | 'cross' | 'down' | 'hexagon';
+
+/**
+ * Eight colour and shape pairs (NFR-A11Y-04: never colour alone). Colours are Okabe-Ito, with
+ * white in place of black so every track shows on dark video. `ink` is a darker shade of the same
+ * hue for drawing the track's icon on light panels (3:1 against white).
+ */
+export const TRACK_STYLES: readonly { colour: string; ink: string; shape: MarkerShape }[] = [
+  { colour: '#E69F00', ink: '#A66F00', shape: 'circle' },
+  { colour: '#56B4E9', ink: '#1F78AD', shape: 'square' },
+  { colour: '#009E73', ink: '#007A59', shape: 'triangle' },
+  { colour: '#F0E442', ink: '#857B00', shape: 'diamond' },
+  { colour: '#0072B2', ink: '#0072B2', shape: 'plus' },
+  { colour: '#D55E00', ink: '#B54F00', shape: 'cross' },
+  { colour: '#CC79A7', ink: '#A6487D', shape: 'down' },
+  { colour: '#FFFFFF', ink: '#5A6B78', shape: 'hexagon' },
+];
+export const MAX_TRACKS = TRACK_STYLES.length;
+
+export function trackStyle(track: Pick<Track, 'colour'>): (typeof TRACK_STYLES)[number] {
+  return TRACK_STYLES.find((s) => s.colour.toLowerCase() === track.colour.toLowerCase()) ?? TRACK_STYLES[0]!;
+}
+
+/** A new empty track in the first unused style, or null when all eight are in use. */
+export function newTrack(existing: readonly Track[], id: string, name: string): Track | null {
+  const used = new Set(existing.map((t) => t.colour.toLowerCase()));
+  const style = TRACK_STYLES.find((s) => !used.has(s.colour.toLowerCase()));
+  if (!style || existing.length >= MAX_TRACKS) return null;
+  return { id, name, colour: style.colour, marks: {}, overlays: { trail: true, velocity: false, acceleration: false } };
+}
+
+export function getMark(track: Track, frame: number): Point | undefined {
+  return Object.hasOwn(track.marks, String(frame)) ? track.marks[String(frame)] : undefined;
+}
+
+export function setMark(track: Track, frame: number, p: Point): Track {
+  return { ...track, marks: { ...track.marks, [String(frame)]: [p[0], p[1]] } };
+}
+
+export function removeMark(track: Track, frame: number): Track {
+  const marks = { ...track.marks };
+  delete marks[String(frame)];
+  return { ...track, marks };
+}
+
+/** Clip steps with a mark, in order. */
+export function markedSteps(track: Track, clip: Clip): number[] {
+  return clipFrames(clip).filter((f) => getMark(track, f) !== undefined);
+}
+
+/** Marked frames that are not analysed: outside the clip or off its step size. */
+export function marksOutsideClip(track: Track, clip: Clip): number[] {
+  const steps = new Set(clipFrames(clip));
+  return Object.keys(track.marks)
+    .map(Number)
+    .filter((f) => !steps.has(f))
+    .sort((a, b) => a - b);
+}
+
+/** Unmarked clip steps between the first and last marked step (FR-TRK-06). */
+export function gapFrames(track: Track, clip: Clip): number[] {
+  const frames = clipFrames(clip);
+  const marked = frames.map((f) => getMark(track, f) !== undefined);
+  const first = marked.indexOf(true);
+  const last = marked.lastIndexOf(true);
+  if (first < 0) return [];
+  return frames.slice(first, last + 1).filter((_, i) => !marked[first + i]);
+}
+
+/**
+ * Fill every gap by linear interpolation in time between the marked steps either side
+ * (FR-TRK-06: offered, never automatic). Returns the new track and how many marks were added.
+ */
+export function fillGaps(track: Track, clip: Clip, ptsUs: readonly number[]): { track: Track; added: number } {
+  const frames = clipFrames(clip);
+  const marks = { ...track.marks };
+  let added = 0;
+  let prev = -1; // index into frames of the last marked step
+  frames.forEach((f, i) => {
+    const m = getMark(track, f);
+    if (!m) return;
+    if (prev >= 0 && i - prev > 1) {
+      const a = getMark(track, frames[prev]!)!;
+      const ta = frameTime(ptsUs, clip, frames[prev]!);
+      const tb = frameTime(ptsUs, clip, f);
+      for (let j = prev + 1; j < i; j++) {
+        const u = tb > ta ? (frameTime(ptsUs, clip, frames[j]!) - ta) / (tb - ta) : (j - prev) / (i - prev);
+        marks[String(frames[j]!)] = [a[0] + u * (m[0] - a[0]), a[1] + u * (m[1] - a[1])];
+        added++;
+      }
+    }
+    prev = i;
+  });
+  return { track: { ...track, marks }, added };
+}
+
+export interface ImageSeries {
+  frames: number[];
+  t: number[];
+  x: number[];
+  y: number[];
+  vx: number[];
+  vy: number[];
+  ax: number[];
+  ay: number[];
+}
+
+/**
+ * Position, velocity and acceleration over the clip steps in image pixels (y down) and seconds,
+ * for drawing vectors on the video. NaN where a step has no mark or the estimate would span a gap.
+ */
+export function imageSeries(track: Track, clip: Clip, ptsUs: readonly number[]): ImageSeries {
+  const frames = clipFrames(clip);
+  const t = frames.map((f) => frameTime(ptsUs, clip, f));
+  const x = frames.map((f) => getMark(track, f)?.[0] ?? Number.NaN);
+  const y = frames.map((f) => getMark(track, f)?.[1] ?? Number.NaN);
+  return { frames, t, x, y, vx: velocity(t, x), vy: velocity(t, y), ax: acceleration(t, x), ay: acceleration(t, y) };
+}
+
+/** The clip step nearest a frame (for snapping the playhead in the Track step). */
+export function nearestStep(clip: Clip, frame: number): number {
+  const frames = clipFrames(clip);
+  let best = frames[0] ?? clip.start;
+  for (const f of frames) if (Math.abs(f - frame) < Math.abs(best - frame)) best = f;
+  return best;
+}
+
+/** The last clip step (the clip's end may fall between steps). */
+export function lastStep(clip: Clip): number {
+  return clip.start + Math.floor((clip.end - clip.start) / clip.step) * clip.step;
+}

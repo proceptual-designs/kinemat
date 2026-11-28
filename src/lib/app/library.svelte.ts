@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import { newProject, type Project } from '../project/schema';
 import { isQuotaError, openMediaStore, type MediaStore } from '../storage/mediaStore';
 import { requestPersistence, storageInfo, type StorageInfo } from '../storage/persist';
+import { clearRescue, rescueIds, takeRescue } from '../storage/rescue';
 import { openProjectStore, type ProjectStore } from '../storage/projectStore';
 import {
   activeProjects, binnedProjects, bytesFreedBy, duplicateRecord, isExpired, unreferencedMedia, type ProjectRecord,
@@ -45,6 +46,7 @@ export class Library {
     try {
       await this.housekeeping(now);
       await this.refresh();
+      await this.applyRescues();
       this.status = 'ready';
     } catch (err) {
       this.errorText = t('storage.unavailable', { detail: errorMessage(err) });
@@ -56,6 +58,26 @@ export class Library {
     this.records = await this.store.all();
     // The storage meter must never hold up the project list.
     void storageInfo().then((info) => (this.storage = info));
+  }
+
+  /** Save any rescue copy newer than its stored project (a tab closed mid-save, AT-07). */
+  private async applyRescues(): Promise<void> {
+    // Rescues of projects that no longer exist are dropped.
+    const known = new Set(this.records.map((r) => r.project.id));
+    for (const id of rescueIds()) if (!known.has(id)) clearRescue(id);
+    let any = false;
+    for (const r of this.records) {
+      const p = takeRescue(r.project.id, r.project.modified);
+      if (!p) continue;
+      try {
+        await this.write({ ...r, project: p });
+        clearRescue(r.project.id);
+        any = true;
+      } catch {
+        // Storage still full: keep the rescue; the workspace opens from it (NFR-REL-01).
+      }
+    }
+    if (any) await this.refresh();
   }
 
   /** Delete bin items older than 30 days, then any media no project uses. */
@@ -96,10 +118,13 @@ export class Library {
     return project.id;
   }
 
-  async saveProject(project: Project): Promise<void> {
+  /** Save a project as given. The workspace stamps `modified` when it captures a change, so the
+   *  stored time says how new the content is (the rescue copy compares against it). `quiet` (an
+   *  automatic retry) does not reopen the storage-full dialog. */
+  async saveProject(project: Project, opts: { quiet?: boolean } = {}): Promise<void> {
     const rec = this.find(project.id);
     if (!rec) return;
-    await this.write({ ...rec, project: { ...project, modified: new Date().toISOString() } });
+    await this.write({ ...rec, project }, opts.quiet);
     await this.refresh();
   }
 
@@ -138,7 +163,10 @@ export class Library {
 
   /** Delete binned projects for good, then any media nothing else uses. */
   async deleteForGood(ids: string[]): Promise<void> {
-    for (const id of ids) await this.store.remove(id);
+    for (const id of ids) {
+      await this.store.remove(id);
+      clearRescue(id);
+    }
     await this.housekeeping(Date.now());
     await this.refresh();
   }
@@ -148,15 +176,15 @@ export class Library {
   }
 
   /** Write a record; a full device opens the storage-full dialog instead of losing the change silently. */
-  private async write(record: ProjectRecord): Promise<void> {
-    await this.guard(record.project.name, () => this.store.put($state.snapshot(record) as ProjectRecord));
+  private async write(record: ProjectRecord, quiet = false): Promise<void> {
+    await this.guard(record.project.name, () => this.store.put($state.snapshot(record) as ProjectRecord), quiet);
   }
 
-  private async guard<T>(name: string, fn: () => Promise<T>): Promise<T> {
+  private async guard<T>(name: string, fn: () => Promise<T>, quiet = false): Promise<T> {
     try {
       return await fn();
     } catch (err) {
-      if (isQuotaError(err)) this.storageFull = { name };
+      if (isQuotaError(err) && !quiet) this.storageFull = { name };
       throw err;
     }
   }

@@ -7,6 +7,7 @@
   import type { Axes, Calibration, Point } from '../lib/project/schema';
   import Handle from './Handle.svelte';
   import Overlay from './Overlay.svelte';
+  import type { LoupeRequest } from './VideoCanvas.svelte';
 
   let {
     axes,
@@ -14,8 +15,21 @@
     width,
     height,
     snap,
+    zoom = 1,
     onchange,
-  }: { axes: Axes; cal?: Calibration; width: number; height: number; snap: boolean; onchange: (a: Axes) => void } = $props();
+    onloupe,
+    onreveal,
+  }: {
+    axes: Axes;
+    cal?: Calibration;
+    width: number;
+    height: number;
+    snap: boolean;
+    zoom?: number;
+    onchange: (a: Axes) => void;
+    onloupe?: (r: LoupeRequest | null) => void;
+    onreveal?: (p: Point) => void;
+  } = $props();
 
   // Which side of the origin the turn knob sits on is fixed for the length of a drag, so +x
   // never flips by 180 degrees under the finger when the knob's usual spot comes back into view.
@@ -61,7 +75,7 @@
   }
 </script>
 
-<Overlay {width} {height}>
+<Overlay {width} {height} {zoom}>
   {#snippet children(scale)}
     {@const k = 1 / scale}
     {@const o = axes.origin}
@@ -90,7 +104,7 @@
     </g>
     <text x={plusX[0] + 6 * k} y={plusX[1] + 18 * k} font-size={12 * k} font-weight="700" fill="var(--axes-label)" aria-hidden="true">{t('axes.plusX')}</text>
     <text x={plusY[0] + 8 * k} y={plusY[1] + 4 * k} font-size={12 * k} font-weight="700" fill="var(--axes-label)" aria-hidden="true">{t('axes.plusY')}</text>
-    <Handle at={o} {scale} kind="ring" colour="var(--axes)" label={t('axes.origin')} onmove={moveOrigin} onnudge={(dx, dy) => moveOrigin([o[0] + dx, o[1] + dy])} />
-    <Handle at={knob} {scale} kind="turn" colour="var(--axes)" label={t('axes.turn', { deg: th.toFixed(1) })} keepOffset={false} onmove={(p) => turn(p, side)} onnudge={turnBy} ondrag={(on) => (dragSide = on ? side : null)} />
+    <Handle {onloupe} {onreveal} at={o} {scale} kind="ring" colour="var(--axes)" label={t('axes.origin')} onmove={moveOrigin} onnudge={(dx, dy) => moveOrigin([o[0] + dx, o[1] + dy])} />
+    <Handle {onloupe} at={knob} {scale} kind="turn" colour="var(--axes)" label={t('axes.turn', { deg: th.toFixed(1) })} keepOffset={false} onmove={(p) => turn(p, side)} onnudge={turnBy} ondrag={(on) => (dragSide = on ? side : null)} />
   {/snippet}
 </Overlay>

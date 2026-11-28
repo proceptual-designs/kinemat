@@ -1,20 +1,26 @@
 <script lang="ts">
   /** The workspace: header with save status, the six-step stepper, the video, and the current
    *  step's panel. The project autosaves about half a second after each change and at once when
-   *  the tab is hidden or closed (FR-PRJ-02). */
+   *  the tab is hidden or closed (FR-PRJ-02). Undo and redo (FR-PRJ-03, UX-06) cover the clip,
+   *  stick, axes and marks; Z undoes and Shift+Z redoes (UX-07). */
   import { onDestroy } from 'svelte';
   import AxesOverlay from '../components/AxesOverlay.svelte';
   import FrameBar from '../components/FrameBar.svelte';
   import ScaleOverlay from '../components/ScaleOverlay.svelte';
   import Stepper, { type StepId } from '../components/Stepper.svelte';
-  import VideoCanvas from '../components/VideoCanvas.svelte';
+  import TrackOverlay from '../components/TrackOverlay.svelte';
+  import VideoCanvas, { type LoupeRequest } from '../components/VideoCanvas.svelte';
   import { defaultCalibration, pixelsPerMetre } from '../lib/analysis/calibration';
   import type { Library } from '../lib/app/library.svelte';
   import { t } from '../lib/i18n';
   import { frameTime, normaliseClip } from '../lib/project/clip';
-  import type { Axes, Calibration, Project } from '../lib/project/schema';
+  import { History } from '../lib/project/history';
+  import type { Axes, Calibration, Point, Project, Track } from '../lib/project/schema';
+  import { fillGaps, gapFrames, getMark, lastStep, markedSteps, nearestStep, newTrack, removeMark, setMark, trackStyle } from '../lib/project/tracks';
   import { createAutosaver } from '../lib/storage/autosave';
+  import { clearRescue, takeRescue, writeRescue } from '../lib/storage/rescue';
   import { routeHref } from '../lib/ui/route';
+  import { NO_ZOOM, type View } from '../lib/ui/view';
   import { alignToTimes } from '../lib/video/align';
   import { uprightSize } from '../lib/video/codecs';
   import { openVideo } from '../lib/video/open';
@@ -22,8 +28,13 @@
   import AxesStep from '../steps/AxesStep.svelte';
   import ClipStep from '../steps/ClipStep.svelte';
   import ScaleStep from '../steps/ScaleStep.svelte';
+  import TrackStep from '../steps/TrackStep.svelte';
 
-  let { library, id }: { library: Library; id: string } = $props();
+  let {
+    library,
+    id,
+    toast,
+  }: { library: Library; id: string; toast: (text: string, undo?: () => void | Promise<void>) => void } = $props();
 
   const record = $derived(library.find(id));
   let project = $state<Project | null>(null);
@@ -36,6 +47,8 @@
   let saveState = $state<'saved' | 'saving' | 'failed'>('saved');
   let clipStep: ClipStep | undefined = $state();
   let frameBar: FrameBar | undefined = $state();
+  let videoCanvas: VideoCanvas | undefined = $state();
+  const reveal = (p: Point) => videoCanvas?.reveal(p);
   let speed = $state(0.5); // playback speed, shared by every step's frame buttons
   let snap = $state(false); // snap the axis angle to 5 degrees on request (FR-CAL-02); a working setting, not saved
   let axesVisited = $state(false);
@@ -45,11 +58,22 @@
   /** Length and unit typed before the stick has been placed: kept here, not saved, so an untouched
    *  draft stick is never taken as the calibration (hard rule 7). */
   let draft = $state<Calibration | null>(null);
+  // Track step working state (not saved): selected track, auto-advance, keyboard cursor, loupe.
+  let selected = $state<string | null>(null);
+  let autoAdvance = $state(true);
+  let cursor = $state<Point>([0, 0]);
+  let loupe = $state<LoupeRequest | null>(null);
+  // Zoom and pan persist across steps (FR-CLP-06) for this visit.
+  let view = $state<View>(NO_ZOOM);
+  let hand = $state(false);
   let started = false;
   let destroyed = false;
 
-  const saver = createAutosaver<Project>((p) => library.saveProject(p), {
-    onSaved: () => (saveState = saver.pending ? 'saving' : 'saved'),
+  const saver = createAutosaver<Project>((p, info) => library.saveProject(p, { quiet: info.retry }), {
+    onSaved: () => {
+      saveState = saver.pending ? 'saving' : 'saved';
+      if (!saver.pending) clearRescue(id); // IndexedDB has everything now
+    },
     onError: () => (saveState = 'failed'),
   });
 
@@ -64,7 +88,10 @@
   $effect(() => {
     if (started || library.status !== 'ready' || !record) return;
     started = true;
-    project = $state.snapshot(record.project) as Project;
+    // A rescue copy the library could not save yet (storage full) is newer: work from it.
+    const rescued = takeRescue(id, record.project.modified);
+    project = rescued ?? ($state.snapshot(record.project) as Project);
+    if (rescued) changed();
     void openSource();
   });
 
@@ -101,6 +128,8 @@
       project.clip = normaliseClip(clip, n);
       dirty ||= JSON.stringify(project.clip) !== before;
       index = project.clip.start;
+      const u = uprightSize(s.width, s.height, s.rotation);
+      cursor = [u.width / 2, u.height / 2];
       // Only save when something changed: just looking at a project must not mark it as edited.
       if (dirty) changed();
     } catch (err) {
@@ -111,16 +140,95 @@
   function changed() {
     if (!project) return;
     saveState = 'saving';
+    project.modified = new Date().toISOString(); // when this content was made (see rescue.ts)
     saver.change($state.snapshot(project) as Project);
   }
 
-  const flush = () => void saver.flush();
+  // Undo and redo. Each entry is the editable state before a change; one drag is one entry.
+  type Editable = Pick<Project, 'clip' | 'calibration' | 'axes' | 'tracks'>;
+  const history = new History<Editable>();
+  let historyTick = $state(0); // History is a plain object: bump this so the buttons update
+  let editSeq = 0; // a toast's Undo only applies if nothing was edited since
+  const canUndo = $derived(historyTick >= 0 && history.canUndo);
+  const canRedo = $derived(historyTick >= 0 && history.canRedo);
+  const undoLabel = $derived(historyTick >= 0 ? history.undoLabel : null);
+  const redoLabel = $derived(historyTick >= 0 ? history.redoLabel : null);
+
+  function editable(): Editable {
+    const p = project!;
+    return $state.snapshot({ clip: p.clip, calibration: p.calibration, axes: p.axes, tracks: p.tracks }) as Editable;
+  }
+  function edit(label: string, mutate: () => void, key?: string) {
+    if (!project) return;
+    history.record(editable(), label, { key });
+    mutate();
+    historyTick++;
+    editSeq++;
+    changed();
+  }
+  function restore(e: Editable) {
+    const p = project!;
+    // Undoing the first stick placement brings back the typed length as the draft.
+    if (!e.calibration && p.calibration) draft = { ...defaultCalibration(up.width, up.height), length: { ...p.calibration.length } };
+    p.clip = e.clip;
+    if (e.calibration) p.calibration = e.calibration;
+    else delete p.calibration;
+    p.axes = e.axes;
+    p.tracks = e.tracks;
+    index = Math.max(0, Math.min(ptsUs.length - 1, index));
+    historyTick++;
+    editSeq++;
+    changed();
+  }
+  function undo() {
+    if (!project) return;
+    const r = history.undo(editable());
+    if (!r) return;
+    restore(r.state);
+    toast(t('history.undid', { what: r.label }));
+  }
+  function redo() {
+    if (!project) return;
+    const r = history.redo(editable());
+    if (!r) return;
+    restore(r.state);
+    toast(t('history.redid', { what: r.label }));
+  }
+  /** Undo from a toast, but only if that change is still the latest. */
+  function undoIfLatest() {
+    const seq = editSeq;
+    return () => {
+      if (editSeq === seq) undo();
+    };
+  }
+
+  function onKeys(e: KeyboardEvent) {
+    if (e.altKey || e.defaultPrevented) return;
+    const el = e.target as HTMLElement | null;
+    if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+    if (el?.closest?.('dialog')) return; // never change the project behind an open sheet
+    const mod = e.ctrlKey || e.metaKey;
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) undo();
+    else if ((k === 'z' && e.shiftKey) || (mod && k === 'y')) redo();
+    else return;
+    e.preventDefault();
+  }
+  addEventListener('keydown', onKeys);
+
+  /** Hidden or closing: write the rescue copy synchronously first, because an IndexedDB write
+   *  started now may not finish before the page goes (NFR-REL-01, AT-07). */
+  const flush = () => {
+    if (saver.pending && project) writeRescue($state.snapshot(project) as Project);
+    void saver.flush();
+  };
   const onVisibility = () => document.visibilityState === 'hidden' && flush();
   addEventListener('pagehide', flush);
   document.addEventListener('visibilitychange', onVisibility);
   onDestroy(() => {
     destroyed = true;
     removeEventListener('pagehide', flush);
+    removeEventListener('keydown', onKeys);
     document.removeEventListener('visibilitychange', onVisibility);
     flush();
     saver.dispose();
@@ -135,24 +243,134 @@
   /** The stick shown before the student sets one; it is saved only once they change it. */
   const cal = $derived(project?.calibration ?? draft ?? defaultCalibration(up.width, up.height));
   /** A stick end was placed: from now on the stick is the calibration. */
-  const placeStick = (c: Calibration) => {
-    project!.calibration = c;
-    draft = null;
-    changed();
-  };
+  const placeStick = (c: Calibration) =>
+    edit(
+      t('edit.stick'),
+      () => {
+        project!.calibration = c;
+        draft = null;
+      },
+      'stick',
+    );
   /** Length or unit changed: saved once the stick has been placed, otherwise kept as a draft. */
   const setLength = (c: Calibration) => {
-    if (project!.calibration) placeStick(c);
+    if (project!.calibration) edit(t('edit.length'), () => (project!.calibration = c));
     else draft = c;
   };
-  const setAxes = (a: Axes) => {
-    project!.axes = a;
-    changed();
+  const setAxes = (a: Axes) => edit(t('edit.axes'), () => (project!.axes = a), 'axes');
+  const setClip = (c: Project['clip']) => edit(t('edit.clip'), () => (project!.clip = c), 'clip');
+
+  // Track step (FR-TRK-*).
+  const clip = $derived(project?.clip ?? { start: 0, end: 0, step: 1, fps: null, t0Step: 0 });
+  const lastStepFrame = $derived(lastStep(clip));
+  const tracking = $derived(step === 'track');
+  const selTrack = $derived(project?.tracks.find((tr) => tr.id === selected) ?? null);
+  $effect(() => {
+    // Keep a valid selection: the first track when none (or a deleted one) is selected.
+    if (project && !selTrack && project.tracks.length) selected = project.tracks[0]!.id;
+  });
+  $effect(() => {
+    // Marks go on clip steps: in Track, the playhead rests on the nearest step.
+    if (tracking && !playing && project) {
+      const s = nearestStep(project.clip, index);
+      if (s !== index) index = s;
+    }
+  });
+  $effect(() => {
+    // The keyboard cursor starts where the object was on the previous step.
+    if (!tracking || !selTrack) return;
+    const prev = getMark(selTrack, index - clip.step);
+    if (prev) cursor = prev;
+  });
+  $effect(() => {
+    if (!tracking || hand) loupe = null;
+  });
+
+  function updateTrack(id: string, f: (tr: Track) => Track) {
+    project!.tracks = project!.tracks.map((tr) => (tr.id === id ? f(tr) : tr));
+  }
+  function addTrack(): string | null {
+    const tr = newTrack(project!.tracks, crypto.randomUUID(), t('track.defaultName', { n: project!.tracks.length + 1 }));
+    if (!tr) {
+      toast(t('track.full'));
+      return null;
+    }
+    edit(t('edit.addTrack', { name: tr.name }), () => (project!.tracks = [...project!.tracks, tr]));
+    selected = tr.id;
+    return tr.id;
+  }
+  function place(p: Point) {
+    if (!project) return;
+    // A tap during playback marks the step showing, not an in-between frame.
+    if (playing) frameBar?.togglePlay();
+    const f = nearestStep(project.clip, index);
+    index = f;
+    // The first tap makes the first track; both are one undo step.
+    let id = selTrack?.id ?? null;
+    const fresh = id ? null : newTrack(project.tracks, crypto.randomUUID(), t('track.defaultName', { n: project.tracks.length + 1 }));
+    if (!id && !fresh) {
+      toast(t('track.full'));
+      return;
+    }
+    id ??= fresh!.id;
+    edit(t('edit.mark', { n: f }), () => {
+      if (fresh) project!.tracks = [...project!.tracks, fresh];
+      updateTrack(id, (tr) => setMark(tr, f, p));
+    });
+    selected = id;
+    cursor = p;
+    if (autoAdvance && f + clip.step <= lastStepFrame) index = f + clip.step; // FR-TRK-02
+  }
+  const moveMark = (p: Point) => {
+    const id = selTrack?.id;
+    const f = index;
+    if (id) edit(t('edit.moveMark', { n: f }), () => updateTrack(id, (tr) => setMark(tr, f, p)), `mark:${id}:${f}`);
   };
+  function deleteMark() {
+    const id = selTrack?.id;
+    const f = index;
+    if (!id) return;
+    edit(t('edit.deleteMark', { n: f }), () => updateTrack(id, (tr) => removeMark(tr, f)));
+    toast(t('toast.markDeleted', { n: f }), undoIfLatest());
+  }
+  function deleteTrack() {
+    const tr = selTrack;
+    if (!tr) return;
+    edit(t('edit.deleteTrack', { name: tr.name }), () => (project!.tracks = project!.tracks.filter((x) => x.id !== tr.id)));
+    selected = null;
+    toast(t('toast.trackDeleted', { name: tr.name }), undoIfLatest());
+  }
+  function fill() {
+    const tr = selTrack;
+    if (!tr) return;
+    const r = fillGaps(tr, clip, ptsUs);
+    edit(t('edit.fill'), () => updateTrack(tr.id, () => r.track));
+    toast(r.added === 1 ? t('toast.filledOne') : t('toast.filled', { n: r.added }), undoIfLatest());
+  }
+  function rename(name: string) {
+    const tr = selTrack;
+    if (tr) edit(t('edit.rename'), () => updateTrack(tr.id, (x) => ({ ...x, name })));
+  }
+  function setOverlay(key: keyof Track['overlays'], on: boolean) {
+    const tr = selTrack;
+    if (tr) edit(t('edit.overlay'), () => updateTrack(tr.id, (x) => ({ ...x, overlays: { ...x.overlays, [key]: on } })));
+  }
+
+  const strip = $derived.by(() => {
+    if (!tracking || !selTrack) return undefined;
+    const marked = markedSteps(selTrack, clip);
+    const gaps = gapFrames(selTrack, clip);
+    return { ink: trackStyle(selTrack).ink, marked, gaps, label: t('track.strip', { name: selTrack.name, n: marked.length, g: gaps.length }) };
+  });
   // Axes are done once looked at (the centred, level default is a fine choice) or changed.
   const axesMoved = $derived(!!source && !!project && (project.axes.angleDeg !== 0 || Math.abs(project.axes.origin[0] - up.width / 2) > 0.5 || Math.abs(project.axes.origin[1] - up.height / 2) > 0.5));
-  const done = $derived({ clip: !!project && project.media.ptsUs.length > 0, scale: pixelsPerMetre(project?.calibration) !== null, axes: !!source && (axesVisited || axesMoved) });
-  const hint = $derived(step === 'scale' ? t('scale.hint') : step === 'axes' ? t('axes.hint') : undefined);
+  const done = $derived({
+    clip: !!project && project.media.ptsUs.length > 0, scale: pixelsPerMetre(project?.calibration) !== null, axes: !!source && (axesVisited || axesMoved),
+    track: !!project && project.tracks.some((tr) => markedSteps(tr, project!.clip).length >= 3),
+  });
+  const hint = $derived(
+    step === 'scale' ? t('scale.hint') : step === 'axes' ? t('axes.hint') : step === 'track' && !hand ? t(autoAdvance ? 'track.hintAdvance' : 'track.hint') : undefined,
+  );
   const comingIn: Record<StepId, number> = { clip: 3, scale: 4, axes: 4, track: 5, analyse: 6, export: 7 };
 </script>
 
@@ -165,28 +383,90 @@
       <h1>{project?.name ?? record?.project.name ?? ''}</h1>
       <span class="status" role="status">{t(saveState === 'saved' ? 'save.saved' : saveState === 'saving' ? 'save.saving' : 'save.failed')}</span>
     </div>
+    <button type="button" class="icon-btn" aria-label={undoLabel ? t('history.undoWhat', { what: undoLabel }) : t('history.undo')} aria-disabled={!canUndo} onclick={undo}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg>
+    </button>
+    <button type="button" class="icon-btn" aria-label={redoLabel ? t('history.redoWhat', { what: redoLabel }) : t('history.redo')} aria-disabled={!canRedo} onclick={redo}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5" /><path d="M20 9H10a6 6 0 0 0 0 12h3" /></svg>
+    </button>
   </header>
 
   <Stepper current={step} {done} onselect={(s) => (step = s)} />
 
   {#if source && project}
-    <VideoCanvas {source} bind:index max={source.ptsUs.length - 1} {valueText} {hint} ontoggleplay={() => (step === 'clip' ? clipStep : frameBar)?.togglePlay()}>
+    <VideoCanvas
+      bind:this={videoCanvas}
+      {source}
+      bind:index
+      min={tracking ? clip.start : 0}
+      max={tracking ? lastStepFrame : source.ptsUs.length - 1}
+      step={tracking ? clip.step : 1}
+      {valueText}
+      {hint}
+      bind:view
+      bind:hand
+      {loupe}
+      ontoggleplay={() => (step === 'clip' ? clipStep : frameBar)?.togglePlay()}
+    >
       {#snippet overlay()}
         {#if step === 'scale'}
-          <ScaleOverlay {cal} width={up.width} height={up.height} onchange={placeStick} />
+          <ScaleOverlay {cal} width={up.width} height={up.height} zoom={view.zoom} onchange={placeStick} onloupe={(r) => (loupe = r)} onreveal={reveal} />
         {:else if step === 'axes'}
-          <AxesOverlay axes={project!.axes} cal={project!.calibration} width={up.width} height={up.height} {snap} onchange={setAxes} />
+          <AxesOverlay axes={project!.axes} cal={project!.calibration} width={up.width} height={up.height} zoom={view.zoom} {snap} onchange={setAxes} onloupe={(r) => (loupe = r)} onreveal={reveal} />
+        {:else if step === 'track'}
+          <TrackOverlay
+            tracks={project!.tracks}
+            {selected}
+            {clip}
+            {ptsUs}
+            frame={index}
+            width={up.width}
+            height={up.height}
+            zoom={view.zoom}
+            {hand}
+            bind:cursor
+            onplace={place}
+            onmovemark={moveMark}
+            onloupe={(r) => (loupe = r)}
+            onreveal={reveal}
+          />
         {/if}
       {/snippet}
     </VideoCanvas>
     {#if step === 'clip'}
-      <ClipStep bind:this={clipStep} {ptsUs} bind:clip={() => project!.clip, (c) => { project!.clip = c; changed(); }} bind:index bind:playing bind:speed />
-    {:else if step === 'scale' || step === 'axes'}
-      <FrameBar bind:this={frameBar} {ptsUs} clip={project.clip} bind:index bind:playing {speed} />
+      <ClipStep bind:this={clipStep} {ptsUs} bind:clip={() => project!.clip, setClip} bind:index bind:playing bind:speed />
+    {:else if step === 'scale' || step === 'axes' || step === 'track'}
+      <FrameBar
+        bind:this={frameBar}
+        {ptsUs}
+        clip={project.clip}
+        bind:index
+        bind:playing
+        {speed}
+        stride={tracking ? clip.step : 1}
+        min={tracking ? clip.start : 0}
+        max={tracking ? lastStepFrame : undefined}
+        {strip}
+      />
       {#if step === 'scale'}
         <ScaleStep {cal} set={!!project.calibration} onchange={setLength} />
-      {:else}
+      {:else if step === 'axes'}
         <AxesStep axes={project.axes} bind:snap onchange={setAxes} />
+      {:else}
+        <TrackStep
+          tracks={project.tracks}
+          bind:selected
+          {clip}
+          frame={index}
+          bind:autoAdvance
+          onadd={addTrack}
+          ondeletemark={deleteMark}
+          ongoto={(f) => (index = f)}
+          onrename={rename}
+          onoverlay={setOverlay}
+          onfill={fill}
+          ondeletetrack={deleteTrack}
+        />
       {/if}
     {:else}
       <p class="later">{t('step.comingIn', { n: comingIn[step] })}</p>
@@ -207,4 +487,5 @@
   .opening { margin: 0; padding: 48px 16px; text-align: center; background: var(--video-bg); color: #cfd8de; }
   .problem { margin: 16px; padding: 12px; border: 2px solid var(--danger); border-radius: var(--radius); background: var(--surface); font-size: 15px; line-height: 1.45; }
   .later { margin: 16px; color: var(--muted); font-size: 14px; }
+  header .icon-btn[aria-disabled='true'] { opacity: 0.45; }
 </style>

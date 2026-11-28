@@ -11,10 +11,23 @@
     index = $bindable(0),
     playing = $bindable(false),
     speed = 0.5,
-  }: { ptsUs: readonly number[]; clip: Clip; index?: number; playing?: boolean; speed?: number } = $props();
+    stride = 1,
+    min = 0,
+    max,
+  }: {
+    ptsUs: readonly number[];
+    clip: Clip;
+    index?: number;
+    playing?: boolean;
+    speed?: number;
+    /** Frames per step button press: the clip's step size in the Track step. */
+    stride?: number;
+    min?: number;
+    max?: number;
+  } = $props();
 
-  const last = $derived(ptsUs.length - 1);
-  const step = (by: number) => (index = Math.max(0, Math.min(last, index + by)));
+  const hi = $derived(max ?? ptsUs.length - 1);
+  const step = (by: number) => (index = Math.max(min, Math.min(hi, index + by * stride)));
 
   // Playback: show the frame due at (elapsed real time x speed); frames the decoder cannot keep up
   // with are skipped. Each run has its own token, so a quick pause and play never leaves two loops
@@ -64,10 +77,10 @@
 </script>
 
 <div class="transport">
-  <button type="button" class="fb" aria-label={t('video.toStart')} onclick={() => (index = clip.start)}>
+  <button type="button" class="fb" aria-label={t('video.toStart')} onclick={() => (index = Math.max(min, clip.start))}>
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v14" /><path d="M18 6l-9 6 9 6z" /></svg>
   </button>
-  <button type="button" class="fb big" aria-label={t('video.prev')} aria-disabled={index <= 0} use:holdRepeat={() => step(-1)}>
+  <button type="button" class="fb big" aria-label={t('video.prev')} aria-disabled={index <= min} use:holdRepeat={() => step(-1)}>
     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
   </button>
   <button type="button" class="fb" aria-label={playing ? t('video.pause') : t('video.play')} onclick={togglePlay}>
@@ -77,10 +90,10 @@
       <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5l11 7-11 7z" /></svg>
     {/if}
   </button>
-  <button type="button" class="fb big" aria-label={t('video.next')} aria-disabled={index >= last} use:holdRepeat={() => step(1)}>
+  <button type="button" class="fb big" aria-label={t('video.next')} aria-disabled={index >= hi} use:holdRepeat={() => step(1)}>
     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
   </button>
-  <button type="button" class="fb" aria-label={t('video.toEnd')} onclick={() => (index = clip.end)}>
+  <button type="button" class="fb" aria-label={t('video.toEnd')} onclick={() => (index = Math.min(hi, clip.end))}>
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5v14" /><path d="M6 6l9 6-9 6z" /></svg>
   </button>
 </div>

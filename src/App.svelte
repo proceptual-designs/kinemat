@@ -33,7 +33,7 @@
 {:else if route.name === 'bin'}
   <Bin {library} {toast} />
 {:else if route.name === 'project'}
-  <Workspace {library} id={route.id} />
+  <Workspace {library} id={route.id} {toast} />
 {:else}
   <Home {library} {toast} />
 {/if}

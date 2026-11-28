@@ -4,7 +4,18 @@
    *  can keep handles and lines a fixed size on screen. Only handles take pointer events. */
   import type { Snippet } from 'svelte';
 
-  let { width, height, children }: { width: number; height: number; children: Snippet<[number]> } = $props();
+  let {
+    width,
+    height,
+    zoom = 1,
+    children,
+  }: {
+    width: number;
+    height: number;
+    /** The video's zoom: a CSS transform, which a ResizeObserver does not see, so re-measure on change. */
+    zoom?: number;
+    children: Snippet<[number]>;
+  } = $props();
 
   let svg: SVGSVGElement | undefined = $state();
   let scale = $state(1);
@@ -16,6 +27,7 @@
       const r = el.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) scale = Math.min(r.width / width, r.height / height);
     };
+    void zoom;
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);

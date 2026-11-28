@@ -1,0 +1,140 @@
+<script lang="ts">
+  /** Track step panel (FR-TRK-01, -06, -07): the tracks (pick, add), Delete mark, Go to gap, and a
+   *  sheet with the track's name, overlays, auto-advance, Fill gaps and Delete track. Marking
+   *  itself happens on the video (TrackOverlay). */
+  import Sheet from '../components/Sheet.svelte';
+  import { t } from '../lib/i18n';
+  import type { Clip, Track } from '../lib/project/schema';
+  import { MAX_TRACKS, gapFrames, getMark, markedSteps, trackStyle } from '../lib/project/tracks';
+  import { markerPath } from '../lib/ui/markers';
+
+  let {
+    tracks,
+    selected = $bindable(),
+    clip,
+    frame,
+    autoAdvance = $bindable(true),
+    onadd,
+    ondeletemark,
+    ongoto,
+    onrename,
+    onoverlay,
+    onfill,
+    ondeletetrack,
+  }: {
+    tracks: Track[];
+    selected: string | null;
+    clip: Clip;
+    frame: number;
+    autoAdvance?: boolean;
+    onadd: () => void;
+    ondeletemark: () => void;
+    ongoto: (frame: number) => void;
+    onrename: (name: string) => void;
+    onoverlay: (key: keyof Track['overlays'], on: boolean) => void;
+    onfill: () => void;
+    ondeletetrack: () => void;
+  } = $props();
+
+  const sel = $derived(tracks.find((tr) => tr.id === selected) ?? null);
+  const gaps = $derived(sel ? gapFrames(sel, clip) : []);
+  /** The next gap after the current frame, else the first. */
+  const nextGap = $derived(gaps.find((f) => f > frame) ?? gaps[0]);
+  const hasMark = $derived(!!sel && getMark(sel, frame) !== undefined);
+  let open = $state(false);
+  let name = $state('');
+  $effect(() => {
+    name = sel?.name ?? '';
+  });
+
+  const summary = (tr: Track) => {
+    const n = markedSteps(tr, clip).length;
+    const g = gapFrames(tr, clip).length;
+    return g === 0 ? t('track.count', { n }) : g === 1 ? t('track.countGap', { n }) : t('track.countGaps', { n, g });
+  };
+  const overlayKeys = ['trail', 'velocity', 'acceleration'] as const;
+</script>
+
+<section class="panel" aria-label={t('track.panel')}>
+  <div class="row" role="group" aria-label={t('track.tracks')}>
+    <div class="chips">
+      {#each tracks as tr (tr.id)}
+        {@const st = trackStyle(tr)}
+        <button type="button" class="trk" aria-pressed={tr.id === selected} onclick={() => (selected = tr.id)} aria-label={`${tr.name}, ${summary(tr)}`}>
+          <svg width="18" height="18" viewBox="-9 -9 18 18" aria-hidden="true"><path d={markerPath(st.shape, 6)} fill="none" stroke={st.ink} stroke-width="2.6" /></svg>
+          <span class="name">{tr.name}</span><span class="count" aria-hidden="true">{summary(tr)}</span>
+        </button>
+      {/each}
+    </div>
+    <button type="button" class="trk icon" aria-label={t('track.add')} aria-disabled={tracks.length >= MAX_TRACKS} onclick={() => tracks.length < MAX_TRACKS && onadd()}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+    </button>
+    <button type="button" class="trk icon" aria-label={t('track.options')} aria-haspopup="dialog" aria-disabled={!sel} onclick={() => sel && (open = true)}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></svg>
+    </button>
+  </div>
+
+  <div class="row">
+    <button type="button" class="act" aria-disabled={!hasMark} onclick={() => hasMark && ondeletemark()}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+      {t('track.deleteMark')}
+    </button>
+    {#if nextGap !== undefined}
+      <button type="button" class="act gap" onclick={() => ongoto(nextGap)}>{t('track.goToGap', { n: nextGap })}</button>
+    {/if}
+  </div>
+</section>
+
+<Sheet {open} onclose={() => (open = false)} label={t('track.optionsTitle')}>
+  {#if sel}
+    <h2>{t('track.optionsTitle')}</h2>
+    <div class="field">
+      <label class="lab" for="trk-name">{t('track.name')}</label>
+      <input id="trk-name" class="text" maxlength="40" autocomplete="off" bind:value={name} onchange={() => name.trim() && name.trim() !== sel.name && onrename(name.trim())} />
+    </div>
+    <div class="field">
+      <span class="lab" id="trk-ov">{t('track.showFor', { name: sel.name })}</span>
+      <div class="toggles" role="group" aria-labelledby="trk-ov">
+        {#each overlayKeys as key}
+          <button type="button" class="tog" aria-pressed={sel.overlays[key]} onclick={() => onoverlay(key, !sel.overlays[key])}>{t(`track.${key}`)}</button>
+        {/each}
+      </div>
+    </div>
+    <label class="chk"><input type="checkbox" bind:checked={autoAdvance} />{t('track.autoAdvance')}</label>
+    {#if gaps.length}
+      <button type="button" class="act" onclick={onfill}>{gaps.length === 1 ? t('track.fillOne') : t('track.fill', { n: gaps.length })}</button>
+    {/if}
+    <button type="button" class="act danger" onclick={() => { open = false; ondeletetrack(); }}>{t('track.deleteTrack', { name: sel.name })}</button>
+    <button type="button" class="btn" onclick={() => (open = false)}>{t('clip.done')}</button>
+  {/if}
+</Sheet>
+
+<style>
+  .panel { padding: 10px 16px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; gap: 6px; min-width: 0; }
+  .chips { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; }
+  .trk {
+    flex: none; display: flex; align-items: center; gap: 8px; min-height: var(--tap); padding: 0 10px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 15px; text-align: left;
+  }
+  .trk[aria-pressed='true'] { border: 2px solid var(--brand); background: var(--info-bg); }
+  .trk.icon { width: var(--tap); padding: 0; justify-content: center; color: var(--brand); }
+  .trk[aria-disabled='true'] { opacity: 0.45; }
+  .name { font-weight: 600; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .count { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .act {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--tap); padding: 0 10px;
+    border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--brand); font-size: 14px; font-weight: 600;
+  }
+  .act[aria-disabled='true'] { opacity: 0.45; }
+  .act.gap, .act.danger { color: var(--danger-ink); border-color: var(--danger-line); }
+  h2 { margin: 0; font-size: 18px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .lab { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+  .text { height: var(--tap); border: 1px solid var(--line-strong); border-radius: 10px; padding: 0 10px; font-size: 16px; background: var(--surface); color: var(--ink); }
+  .toggles { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tog { min-height: var(--tap); padding: 0 14px; border-radius: 22px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: 14px; }
+  .tog[aria-pressed='true'] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); font-weight: 600; }
+  .chk { display: flex; align-items: center; gap: 10px; min-height: var(--tap); font-size: 15px; }
+  .chk input { width: 22px; height: 22px; margin: 0; accent-color: var(--brand); }
+</style>
