@@ -68,6 +68,7 @@ npm run check      # svelte-check; must report 0 errors and 0 warnings
 npm test           # Vitest unit tests (src/**/*.test.ts, node environment)
 npm run build      # production build into dist/; must succeed
 npm run test:e2e   # Playwright on 5 projects (Chromium, Firefox, WebKit, Pixel 7, iPhone 14)
+KINEMAT_URL=https://main.kinemat.pages.dev npm run test:e2e   # the same tests against a deployment
 ```
 
 `test:e2e` serves the **built** app with `vite preview` on port 4173, so run `npm run build` first. After any
@@ -129,7 +130,7 @@ checks in `docs/DEVICE-TESTING.md`. On 2026-11-28 `check` (0 errors), `test` (25
 | PWA | Ready-offline badge and update detection (`src/lib/app/pwa.svelte.ts`); no update banner or first-load progress screen yet |
 | Video layer | `src/lib/video/`: demux (`demux.ts`, mp4box, reads only ftyp and moov), frame table with B-frame reordering (`frameTable.ts`), byte-capped LRU cache (`frameCache.ts`), WebCodecs worker (`video.worker.ts`, `webcodecsSource.ts`), element fallback with approximate timing (`elementSource.ts`), chooser with plain-English errors (`open.ts`). Pure parts unit tested; `e2e/video.spec.ts` checks every frame of a burned-in-counter H.264 clip in Chromium (AT-02 style), the WebM fallback badge and a non-video file (AT-11) |
 | Workspace | Header with save status, six-step `Stepper`, `VideoCanvas` (upright frame, timing badge, arrow keys, Space plays), autosave via `createAutosaver` (flushes on pagehide and when hidden). **Clip step** (`src/steps/ClipStep.svelte`): playhead plus start and end handles, hold-to-repeat stepping, playback 0.1x to 1x, clip settings sheet (nudge, type or use the current frame for each end, step size, real frame rate, t = 0, speed). Time model in `src/lib/project/clip.ts`, tested. **Scale step** (`ScaleStep.svelte`, `ScaleOverlay.svelte`): draggable stick ends, length and unit (m, cm, mm), scale readout, plane-of-motion reminder. **Axes step** (`AxesStep.svelte`, `AxesOverlay.svelte`): draggable origin, round turn handle, typed or nudged angle, snap to 5 degrees, grid. Handles (`Handle.svelte`) drag and move by keyboard. **Track step** (`TrackStep.svelte`, `TrackOverlay.svelte`, `Loupe.svelte`): tap with loupe, click, or keyboard cursor to mark; auto-advance; drag or nudge a mark; up to 8 tracks with colour and shape; trail, velocity and acceleration overlays; mark strip; Delete mark, Go to gap, Fill gaps. Track logic in `src/lib/project/tracks.ts`, tested. **Undo and redo** (`src/lib/project/history.ts`, AT-06 tested) for clip, stick, axes and marks; header buttons and Z / Shift+Z. **Zoom and pan** (`src/lib/ui/view.ts`): pinch, wheel, keys, Hand toggle. **Rescue copy** on page hide (`src/lib/storage/rescue.ts`, AT-07). **Analyse step** (`AnalyseStep.svelte`, `Graph.svelte`, `FrameThumb.svelte`): any column against any other, tap to seek, drag or handles for the fit range, linear to quartic fits with uncertainties, R squared and residuals, selected-point card, table with columns and estimator. **Export step** (`ExportStep.svelte`, `src/lib/export/`): CSV and clipboard, graph PNG and SVG, frame PNG, whole-project and analysis-only `.kinemat` files via share or download. **Import** on Home ("Open a project file") and attaching the video to an analysis-only project (AT-05 tested end to end) |
-| Git | `main` tracks `origin` (github.com/proceptual-designs/kinemat, private) |
+| Git | `main` tracks `origin` (github.com/proceptual-designs/kinemat, private). `release` is Cloudflare's production branch (see Working style) |
 
 **Not verified:** real iPhone, iPad and Chromebook behaviour; Safari's OPFS writable streams (Playwright's
 WebKit on Windows cannot open OPFS at all, so the app shows its "cannot store videos" message there); quota
@@ -221,6 +222,9 @@ and choose between `fake-indexeddb` (a dev dependency; ask first) and a Playwrig
 ## 9. Working style
 
 - Small commits with clear imperative messages that reference SRS IDs. Do not push or deploy unless asked.
+- **Deploying.** Every push to `main` is a preview at `main.kinemat.pages.dev` (and a hash address). Production
+  (`kinemat.pages.dev`) is the `release` branch: deploy only when Simon asks, with `git push origin main:release`
+  (fast-forward only; never force). Roll back in the Cloudflare dashboard or by moving `release` back.
 - **Every commit Claude makes is reviewed first.** A PreToolUse hook (`.claude/settings.json`,
   `.claude/hooks/require-review.mjs`) blocks `git commit` until a review is recorded for the exact pending changes:
   run `/code-review` on the diff (use `git add -N` on new files so the reviewer sees them), fix real findings (or say

@@ -3,7 +3,7 @@
 Browser emulation cannot reproduce codecs, storage, touch or sharing. These checks need real hardware.
 Reference devices (SRS section 9): a low-end school Chromebook, an iPhone, an iPad and an Android phone.
 
-Use the app over HTTPS: the Cloudflare Pages deployment (build `npm run build`, output `dist`). Offline use,
+Use the app over HTTPS at **https://main.kinemat.pages.dev** (the latest `main`; `kinemat.pages.dev` is the released version). Each address is a separate site to the browser, with its own install, offline cache and projects, so stick to one address while testing. Offline use,
 video storage (OPFS) and exact frame decoding (WebCodecs) all need a secure context, so opening
 `npm run preview -- --host` from a phone by the computer's network address (http://192.168...) will not work;
 only `localhost` on the computer itself counts as secure. Add `?diag=1` to the address to show the performance
