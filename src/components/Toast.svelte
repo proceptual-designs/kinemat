@@ -103,7 +103,7 @@
     border-radius: var(--radius);
     background: var(--toast-bg);
     color: var(--toast-ink);
-    font-size: 15px;
+    font-size: 0.9375rem;
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
     touch-action: pan-y; /* horizontal swipes are ours; vertical scrolling still works */
     user-select: none;
@@ -118,7 +118,7 @@
     border-radius: 10px;
     background: transparent;
     color: var(--toast-action);
-    font-size: 15px;
+    font-size: 0.9375rem;
     font-weight: 700;
   }
   .action { padding: 0 14px; }

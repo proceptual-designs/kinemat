@@ -328,7 +328,7 @@
   .chips { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; }
   .trk {
     flex: none; display: flex; align-items: center; gap: 8px; min-height: var(--tap); padding: 0 10px; border-radius: 10px;
-    border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 15px; text-align: left;
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 0.9375rem; text-align: left;
   }
   .trk[aria-pressed='true'] { border: 2px solid var(--brand); background: var(--info-bg); }
   .trk:not(.icon) { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
@@ -341,28 +341,28 @@
   .trk.icon { width: var(--tap); padding: 0; justify-content: center; color: var(--brand); }
   .trk[aria-disabled='true'] { opacity: 0.45; }
   .name { font-weight: 600; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .count { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .count { font-size: 0.8125rem; color: var(--muted); white-space: nowrap; }
   .act {
     flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--tap); padding: 0 10px;
-    border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--brand); font-size: 14px; font-weight: 600;
+    border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--brand); font-size: 0.875rem; font-weight: 600;
   }
   .act[aria-disabled='true'] { opacity: 0.45; }
   .act.gap, .act.danger { color: var(--danger-ink); border-color: var(--danger-line); }
   .act.stop { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
   .act.check { border-style: dashed; border-width: 2px; }
   .act[aria-pressed='true'] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
-  .size { display: flex; align-items: center; gap: 10px; min-height: var(--tap); font-size: 14px; color: var(--ink-2); }
+  .size { display: flex; align-items: center; gap: 10px; min-height: var(--tap); font-size: 0.875rem; color: var(--ink-2); }
   .size label { font-weight: 600; white-space: nowrap; }
   .size input { flex: 1; min-width: 0; height: var(--tap); margin: 0; accent-color: var(--brand); }
   .sv { font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 4.5em; text-align: right; }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  h2 { margin: 0; font-size: 18px; }
+  h2 { margin: 0; font-size: 1.125rem; }
   .field { display: flex; flex-direction: column; gap: 6px; }
-  .lab { font-size: 13px; font-weight: 600; color: var(--ink-2); }
-  .text { height: var(--tap); border: 1px solid var(--line-strong); border-radius: 10px; padding: 0 10px; font-size: 16px; background: var(--surface); color: var(--ink); }
+  .lab { font-size: 0.8125rem; font-weight: 600; color: var(--ink-2); }
+  .text { height: var(--tap); border: 1px solid var(--line-strong); border-radius: 10px; padding: 0 10px; font-size: 1rem; background: var(--surface); color: var(--ink); }
   .toggles { display: flex; gap: 6px; flex-wrap: wrap; }
-  .tog { min-height: var(--tap); padding: 0 14px; border-radius: 22px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: 14px; }
+  .tog { min-height: var(--tap); padding: 0 14px; border-radius: 22px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: 0.875rem; }
   .tog[aria-pressed='true'] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); font-weight: 600; }
-  .chk { display: flex; align-items: center; gap: 10px; min-height: var(--tap); font-size: 15px; }
+  .chk { display: flex; align-items: center; gap: 10px; min-height: var(--tap); font-size: 0.9375rem; }
   .chk input { width: 24px; height: 24px; margin: 0; accent-color: var(--brand); }
 </style>

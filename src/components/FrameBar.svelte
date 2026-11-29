@@ -69,7 +69,7 @@
 
 <style>
   .bar { padding: 6px 12px 8px; background: var(--surface); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; }
-  .readout { display: flex; justify-content: space-between; font-size: 14px; }
+  .readout { display: flex; justify-content: space-between; font-size: 0.875rem; }
   .muted { color: var(--muted); }
   input { width: 100%; height: var(--tap); margin: 0; accent-color: var(--brand); }
   /* Inset by about half a thumb so the strip lines up with the scrubber's travel. */

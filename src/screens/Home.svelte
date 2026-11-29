@@ -296,45 +296,45 @@
   .appmenu { white-space: nowrap; }
   .appmenu {
     display: flex; align-items: center; gap: 10px; min-height: var(--tap); margin-left: -8px; padding: 0 8px;
-    border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; font-size: 19px; font-weight: 700; cursor: pointer;
+    border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; font-size: 1.1875rem; font-weight: 700; cursor: pointer;
   }
   .appmenu:hover { background: rgba(255, 255, 255, 0.1); }
   .badge {
     display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px;
-    border: 0; border-radius: 16px; background: rgba(255, 255, 255, 0.14); color: inherit; font: inherit; font-size: 13px; cursor: pointer;
+    border: 0; border-radius: 16px; background: rgba(255, 255, 255, 0.14); color: inherit; font: inherit; font-size: 0.8125rem; cursor: pointer;
     white-space: nowrap;
   }
   /* Touch target: the chip is 32 px tall but its tappable area reaches 44 px. */
   .badge { position: relative; }
   .badge::after { content: ''; position: absolute; inset: -6px 0; }
   .badge.update { background: var(--on-bar); color: var(--bar); font-weight: 700; }
-  .version { margin: 8px 0 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .version { margin: 8px 0 0; font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   .menu-title { display: flex; align-items: center; gap: 10px; }
   .grow { flex: 1; }
   .badge.pending { opacity: 0.85; }
   main { flex: 1; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 14px; }
   .hint {
     display: flex; gap: 6px; align-items: flex-start; padding: 8px 4px 8px 12px; border-radius: var(--radius);
-    background: var(--info-bg); border: 1px solid var(--info-line); font-size: 14px; line-height: 1.4;
+    background: var(--info-bg); border: 1px solid var(--info-line); font-size: 0.875rem; line-height: 1.4;
   }
   .hint span { flex: 1; padding-top: 4px; }
   .problem {
     margin: 0; padding: 12px; border-radius: var(--radius); border: 2px solid var(--danger);
-    background: var(--surface); font-size: 15px; line-height: 1.45;
+    background: var(--surface); font-size: 0.9375rem; line-height: 1.45;
   }
-  h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--muted); }
+  h2 { margin: 0; font-size: 0.9375rem; font-weight: 600; color: var(--muted); }
   .list { display: flex; flex-direction: column; gap: 8px; }
   .empty {
     display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px;
     padding: 28px 12px; border-radius: 16px; background: var(--surface); border: 1px dashed var(--line-strong);
   }
-  .empty h2 { font-size: 18px; color: var(--ink); }
-  .empty p { margin: 0; font-size: 15px; color: var(--muted); }
+  .empty h2 { font-size: 1.125rem; color: var(--ink); }
+  .empty p { margin: 0; font-size: 0.9375rem; color: var(--muted); }
   .bin-row {
     display: flex; align-items: center; gap: 12px; min-height: var(--tap); padding: 0 8px;
-    border-radius: var(--radius); color: var(--ink-2); text-decoration: none; font-size: 15px;
+    border-radius: var(--radius); color: var(--ink-2); text-decoration: none; font-size: 0.9375rem;
   }
-  .count { color: var(--muted); font-size: 14px; }
+  .count { color: var(--muted); font-size: 0.875rem; }
   .grow { flex: 1; }
   .actions {
     position: sticky; bottom: 0; padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
@@ -343,22 +343,22 @@
   .actions .btn { cursor: pointer; }
   .actions .btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
   .disabled { opacity: 0.6; pointer-events: none; }
-  .sheet-title { margin: 0; font-size: 18px; color: var(--ink); }
-  .file { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+  .sheet-title { margin: 0; font-size: 1.125rem; color: var(--ink); }
+  .file { font-size: 0.875rem; color: var(--muted); overflow-wrap: anywhere; }
   .progress { height: 10px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
   .progress div { height: 10px; background: var(--brand); border-radius: 5px; }
-  .small { margin: 0; font-size: 13px; color: var(--muted); }
+  .small { margin: 0; font-size: 0.8125rem; color: var(--muted); }
   .strong { font-weight: 600; color: var(--ink-2); }
   .mi {
     display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 0 4px;
-    border: 0; background: transparent; font-size: 16px; color: var(--ink); text-align: left; text-decoration: none;
+    border: 0; background: transparent; font-size: 1rem; color: var(--ink); text-align: left; text-decoration: none;
   }
-  .mi .note { font-size: 13px; color: var(--muted); }
+  .mi .note { font-size: 0.8125rem; color: var(--muted); }
   .mi.danger { color: var(--danger-ink); }
   .rename { display: flex; flex-direction: column; gap: 10px; }
   .rename input {
     height: 48px; border: 2px solid var(--brand); border-radius: 10px; padding: 0 12px;
-    font-size: 16px; color: var(--ink); background: var(--surface);
+    font-size: 1rem; color: var(--ink); background: var(--surface);
   }
   .row { display: flex; gap: 8px; }
   .row .btn { min-height: var(--tap); }

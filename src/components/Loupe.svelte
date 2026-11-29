@@ -82,6 +82,6 @@
   canvas, svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   span {
     position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); padding: 0 6px; border-radius: 8px;
-    background: rgba(14, 26, 34, 0.85); color: #fff; font-size: 11px; font-weight: 700;
+    background: rgba(14, 26, 34, 0.85); color: #fff; font-size: 0.6875rem; font-weight: 700;
   }
 </style>

@@ -45,18 +45,18 @@
 <style>
   .panel { padding: 10px 16px 12px; display: flex; flex-direction: column; gap: 6px; }
   .field { display: flex; flex-direction: column; gap: 4px; }
-  .lab { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+  .lab { font-size: 0.8125rem; font-weight: 600; color: var(--ink-2); }
   .row { display: flex; gap: 6px; }
   .mini {
     flex: none; width: var(--tap); height: var(--tap); padding: 0; border-radius: 10px; border: 1px solid var(--line-strong);
-    background: var(--surface); color: var(--brand); font-size: 20px; font-weight: 600;
+    background: var(--surface); color: var(--brand); font-size: 1.25rem; font-weight: 600;
     touch-action: manipulation; user-select: none; -webkit-user-select: none;
   }
   .num {
     flex: 1; min-width: 0; height: var(--tap); border: 1px solid var(--line-strong); border-radius: 10px; padding: 0 10px;
-    font: inherit; font-size: 16px; text-align: center; background: var(--surface); color: var(--ink);
+    font: inherit; font-size: 1rem; text-align: center; background: var(--surface); color: var(--ink);
   }
   .checks { display: flex; flex-wrap: wrap; gap: 0 20px; }
-  .chk { display: flex; align-items: center; gap: 10px; min-height: var(--tap); font-size: 15px; }
+  .chk { display: flex; align-items: center; gap: 10px; min-height: var(--tap); font-size: 0.9375rem; }
   .chk input { width: 24px; height: 24px; margin: 0; accent-color: var(--brand); }
 </style>

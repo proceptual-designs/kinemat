@@ -119,21 +119,21 @@
 <style>
   .page { display: flex; flex-direction: column; min-height: 100dvh; max-width: 760px; margin: 0 auto; background: var(--page); }
   header { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 4px; background: var(--bar); color: var(--on-bar); }
-  h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  h1 { margin: 0; font-size: 1.125rem; font-weight: 600; }
   main { flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
-  .problem { margin: 0; padding: 12px; border: 2px solid var(--danger); border-radius: var(--radius); background: var(--surface); font-size: 15px; line-height: 1.45; }
+  .problem { margin: 0; padding: 12px; border: 2px solid var(--danger); border-radius: var(--radius); background: var(--surface); font-size: 0.9375rem; line-height: 1.45; }
   .choose {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 170px; padding: 16px;
     border-radius: 16px; border: 2px dashed var(--line-strong); background: var(--surface); color: var(--ink); cursor: pointer; text-align: center;
   }
   .choose:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
   .big { width: 56px; height: 56px; border-radius: 16px; background: var(--brand); color: var(--on-brand); display: grid; place-items: center; }
-  .ct { font-size: 18px; font-weight: 600; }
-  .cs { font-size: 14px; color: var(--muted); line-height: 1.4; }
-  .tip { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
+  .ct { font-size: 1.125rem; font-weight: 600; }
+  .cs { font-size: 0.875rem; color: var(--muted); line-height: 1.4; }
+  .tip { margin: 0; font-size: 0.875rem; line-height: 1.45; color: var(--muted); }
   .row {
     display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 10px; border-radius: 12px;
-    border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; font-size: 15px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; font-size: 0.9375rem;
   }
   .row:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
   .row:disabled, .disabled { opacity: 0.55; pointer-events: none; }
@@ -144,13 +144,13 @@
   .ico.purple { background: var(--tint-purple-bg); color: var(--tint-purple-ink); }
   .rt { flex: 1; display: flex; flex-direction: column; }
   .rtt { font-weight: 600; }
-  .rts { font-size: 13px; color: var(--muted); }
+  .rts { font-size: 0.8125rem; color: var(--muted); }
   .samples { display: flex; flex-direction: column; gap: 8px; }
-  h2 { margin: 6px 0 0; font-size: 15px; font-weight: 600; color: var(--muted); }
-  .note { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.4; }
-  .sheet-title { margin: 0; font-size: 18px; }
-  .file { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+  h2 { margin: 6px 0 0; font-size: 0.9375rem; font-weight: 600; color: var(--muted); }
+  .note { margin: 0; font-size: 0.8125rem; color: var(--muted); line-height: 1.4; }
+  .sheet-title { margin: 0; font-size: 1.125rem; }
+  .file { font-size: 0.875rem; color: var(--muted); overflow-wrap: anywhere; }
   .progress { height: 10px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
   .progress div { height: 10px; background: var(--brand); border-radius: 5px; }
-  .small { margin: 0; font-size: 13px; color: var(--muted); }
+  .small { margin: 0; font-size: 0.8125rem; color: var(--muted); }
 </style>

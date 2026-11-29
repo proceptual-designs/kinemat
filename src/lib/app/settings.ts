@@ -3,6 +3,7 @@
  * video decoder to ask for. The theme is kept by src/lib/ui/theme.ts (public/theme.js reads it
  * before the first paint).
  */
+import { asRounding, type Rounding } from '../analysis/format';
 import type { DecoderChoice } from '../video/codecs';
 
 export type { DecoderChoice };
@@ -33,6 +34,28 @@ function write(key: string, value: string | null): void {
 }
 
 const HINTS = 'kinemat.hintsHidden';
+const TEXT = 'kinemat.textSize';
+const ROUNDING = 'kinemat.rounding';
+
+/** Text size (FR-SET-02): the root font size, which every size in the app follows (rem). */
+export type TextSize = 'standard' | 'large' | 'larger';
+export const TEXT_SCALE: Record<TextSize, string> = { standard: '100%', large: '112.5%', larger: '125%' };
+export const parseTextSize = (v: string | null): TextSize => (v === 'large' || v === 'larger' ? v : 'standard');
+export const storedTextSize = (): TextSize => parseTextSize(read(TEXT));
+/** Store the text size and show it at once (public/theme.js applies it before the first paint). */
+export function storeTextSize(s: TextSize): void {
+  write(TEXT, s === 'standard' ? null : s);
+  applyTextSize();
+}
+export function applyTextSize(root: HTMLElement = document.documentElement): void {
+  const s = storedTextSize();
+  if (s === 'standard') root.style.removeProperty('font-size');
+  else root.style.setProperty('font-size', TEXT_SCALE[s]);
+}
+
+/** How the table rounds its values (FR-ANL-10). */
+export const storedRounding = (): Rounding => asRounding(read(ROUNDING));
+export const storeRounding = (r: Rounding): void => write(ROUNDING, r === 'auto' ? null : r);
 
 /** Step hints put away (swiped or ×), by key; Settings brings them back. */
 export function parseHiddenHints(v: string | null): string[] {

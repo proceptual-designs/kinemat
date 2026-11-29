@@ -110,4 +110,52 @@ test.describe('Settings', () => {
     await page.getByRole('button', { name: /^2\. Scale/ }).click();
     await expect(page.getByRole('note').filter({ hasText: 'Drag the ends' })).toBeVisible();
   });
+
+  test('text size scales the whole app and is kept; no sideways scrolling on a phone at Larger', async ({ page, browserName }) => {
+    await openSettings(page);
+    const size = () => page.evaluate(() => getComputedStyle(document.documentElement).fontSize);
+    expect(await size()).toBe('16px');
+    await page.getByRole('radio', { name: 'Larger' }).check();
+    expect(await size()).toBe('20px');
+    await page.reload();
+    expect(await size()).toBe('20px'); // set before the first paint (public/theme.js)
+    const wide = () => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(await wide()).toBe(false);
+    await page.goto('/');
+    expect(await wide()).toBe(false);
+    await page.getByRole('link', { name: 'New project' }).click();
+    expect(await wide()).toBe(false);
+    // The six steps (not in WebKit on Windows, which cannot store videos).
+    if (browserName === 'webkit') return;
+    await page.getByRole('button', { name: 'Thrown ball', exact: true }).click();
+    await expect(page.getByText(/Exact frame times/)).toBeVisible();
+    for (const s of [/^2\. Scale/, /^3\. Axes/, /^4\. Track/, /^5\. Analyse/, /^6\. Export/]) {
+      await page.getByRole('button', { name: s }).click();
+      expect(await wide(), String(s)).toBe(false);
+    }
+    await openSettings(page);
+    await page.getByRole('radio', { name: 'Standard' }).check();
+    expect(await size()).toBe('16px');
+  });
+
+  test('the table rounds as chosen; exported data keeps every digit', async ({ page, browserName }) => {
+    chromiumOnly(browserName);
+    await openSettings(page);
+    await page.getByLabel('Values in the table').selectOption('dp4');
+    await openSampleTrack(page);
+    const v = page.getByRole('slider', { name: /Video/ });
+    const box = (await page.locator('.frame canvas').boundingBox())!;
+    for (const fx of [0.3, 0.35, 0.4]) await page.mouse.click(box.x + box.width * fx, box.y + box.height * 0.5);
+    await expect(v).toHaveAttribute('aria-valuenow', '3');
+    await page.getByRole('button', { name: /^5\. Analyse/ }).click();
+    await page.getByRole('tab', { name: 'Table' }).click();
+    // Every value column but time (always 3 places), found by its header.
+    const heads = (await page.locator('table thead th').allTextContents()).map((h) => h.trim());
+    const tCol = heads.findIndex((h) => /^t\b/.test(h));
+    const rows = await page.locator('table tbody tr').evaluateAll((trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent!.trim())));
+    const xs = rows.flatMap((r) => r.filter((c, i) => i !== tCol && /^[−-]?\d+\.\d+$/.test(c)));
+    expect(xs.length).toBeGreaterThan(0);
+    for (const c of xs) expect(c).toMatch(/\.\d{4}$/);
+  });
 });
+

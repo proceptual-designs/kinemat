@@ -38,4 +38,4 @@ On shared or managed devices, browser storage may be cleared between sessions. H
 
 Every action works by keyboard, including placing marks (arrow keys and Enter). The graph has a table equivalent, the
 app follows the device's light, dark and high-contrast settings (or choose one in *Settings*, from the Kinemat menu
-on the Home screen), and it honours reduced motion.
+on the Home screen, where the text size can be made larger too), and it honours reduced motion.

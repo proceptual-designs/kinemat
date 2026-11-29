@@ -83,14 +83,14 @@
 <style>
   .page { display: flex; flex-direction: column; min-height: 100dvh; max-width: 760px; margin: 0 auto; background: var(--page); }
   header { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 4px; background: var(--bar); color: var(--on-bar); }
-  h1 { margin: 0; font-size: 18px; font-weight: 600; }
-  main { padding: 16px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.5; color: var(--ink); }
+  h1 { margin: 0; font-size: 1.125rem; font-weight: 600; }
+  main { padding: 16px; display: flex; flex-direction: column; gap: 10px; font-size: 0.9375rem; line-height: 1.5; color: var(--ink); }
   p { margin: 0; }
   .hero { display: flex; align-items: center; gap: 14px; }
-  .name { font-size: 22px; font-weight: 700; }
-  .muted { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .name { font-size: 1.375rem; font-weight: 700; }
+  .muted { color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
   section { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
-  h2 { margin: 0; font-size: 16px; }
+  h2 { margin: 0; font-size: 1rem; }
   main a { color: var(--brand); }
   .beta { padding: 12px; border: 1px solid var(--warn-line); border-radius: 12px; background: var(--warn-bg); color: var(--warn-ink); }
   .libs { margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 2px; }

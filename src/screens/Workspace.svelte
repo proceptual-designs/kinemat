@@ -922,14 +922,14 @@
   .app.fixed { height: 100dvh; min-height: 0; overflow-y: auto; }
   header { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 4px; background: var(--bar); color: var(--on-bar); }
   .title { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-left: 2px; }
-  h1 { margin: 0; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .status { font-size: 12px; opacity: 0.85; }
+  h1 { margin: 0; font-size: 1rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .status { font-size: 0.75rem; opacity: 0.85; }
   .opening { margin: 0; padding: 48px 16px; text-align: center; background: var(--video-bg); color: #cfd8de; }
-  .problem { margin: 16px; padding: 12px; border: 2px solid var(--danger); border-radius: var(--radius); background: var(--surface); font-size: 15px; line-height: 1.45; }
-  .later { margin: 16px; color: var(--muted); font-size: 14px; }
+  .problem { margin: 16px; padding: 12px; border: 2px solid var(--danger); border-radius: var(--radius); background: var(--surface); font-size: 0.9375rem; line-height: 1.45; }
+  .later { margin: 16px; color: var(--muted); font-size: 0.875rem; }
   .attach { margin: 16px; padding: 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
-  .attach h2 { margin: 0; font-size: 17px; }
-  .attach p { margin: 0; font-size: 15px; line-height: 1.45; }
+  .attach h2 { margin: 0; font-size: 1.0625rem; }
+  .attach p { margin: 0; font-size: 0.9375rem; line-height: 1.45; }
   .attach .problem { margin: 0; }
   .attach .disabled { opacity: 0.6; pointer-events: none; }
   header .icon-btn[aria-disabled='true'] { opacity: 0.45; }

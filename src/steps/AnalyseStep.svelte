@@ -8,6 +8,8 @@
   import Sheet from '../components/Sheet.svelte';
   import { COLUMN_DIMS, COLUMN_IDS, coefficientDim, trackTable, unitText, type ColumnId, type Estimator } from '../lib/analysis/columns';
   import { formatPM, residualPattern } from '../lib/analysis/fit';
+  import { formatValue } from '../lib/analysis/format';
+  import { storedRounding } from '../lib/app/settings';
   import { columnLabel, FAMILIES, graphModel, type Family } from '../lib/analysis/graphModel';
   import { t, type StringKey } from '../lib/i18n';
   import { frameTime } from '../lib/project/clip';
@@ -157,11 +159,10 @@
   // Current point (UX-04: the graph follows the video and the video follows the graph).
   const tNow = $derived(frameTime(ptsUs, clip, index));
   const here = $derived(mainPts.find((p) => p.frame === index) ?? null);
-  const fmt = (v: number) => {
-    if (!Number.isFinite(v)) return '—';
-    const d = v === 0 ? 3 : Math.max(0, Math.min(6, 2 - Math.floor(Math.log10(Math.abs(v)))));
-    return v.toFixed(d).replace(/^-/, '−');
-  };
+  const fmt = (v: number) => formatValue(v);
+  /** Table values, rounded as chosen in Settings (FR-ANL-10). */
+  const rounding = storedRounding();
+  const cell = (v: number) => formatValue(v, rounding);
   const pointText = $derived(
     main ? (here ? t('analyse.point', { name: main.name, col: yCol, v: fmt(here.y), unit: colUnit(yCol) }) : t('analyse.noMark')) : t('analyse.noTrack'),
   );
@@ -405,8 +406,8 @@
               {#each tableFor.frames as f, i (f)}
                 <tr class:cur={f === index} aria-current={f === index ? 'true' : undefined}>
                   <th scope="row"><button type="button" class="rowbtn" onclick={() => (index = f)} aria-label={t('analyse.goFrame', { n: f })}>{f}</button></th>
-                  {#each columns as c}<td>{c === 't' ? tableFor.cols.t[i]!.toFixed(3) : fmt(tableFor.cols[c][i]!)}</td>{/each}
-                  {#if resColumn}<td>{residualOf.has(f) ? fmt(residualOf.get(f)!) : '\u2014'}</td>{/if}
+                  {#each columns as c}<td>{c === 't' ? tableFor.cols.t[i]!.toFixed(3) : cell(tableFor.cols[c][i]!)}</td>{/each}
+                  {#if resColumn}<td>{residualOf.has(f) ? cell(residualOf.get(f)!) : '\u2014'}</td>{/if}
                 </tr>
               {/each}
             </tbody>
@@ -433,25 +434,25 @@
 <style>
   .top { padding: 8px 12px 4px; background: var(--surface); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
   .now { display: flex; align-items: center; gap: 10px; }
-  .nowtext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 14px; }
+  .nowtext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 0.875rem; }
   .muted2 { color: var(--muted); }
-  .small { font-size: 13px; }
-  .approx { align-self: flex-start; padding: 1px 8px; border-radius: 10px; background: var(--approx-bg); color: var(--approx-ink); font-size: 12px; font-weight: 700; }
-  .warn { align-self: flex-start; min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--danger-ink); font-size: 13px; font-weight: 700; text-decoration: underline; text-align: left; }
+  .small { font-size: 0.8125rem; }
+  .approx { align-self: flex-start; padding: 1px 8px; border-radius: 10px; background: var(--approx-bg); color: var(--approx-ink); font-size: 0.75rem; font-weight: 700; }
+  .warn { align-self: flex-start; min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--danger-ink); font-size: 0.8125rem; font-weight: 700; text-decoration: underline; text-align: left; }
   .pickers { display: flex; align-items: center; gap: 6px; }
-  .pick { min-width: 0; flex: 1; height: var(--tap); border: 1px solid var(--line-strong); border-radius: 22px; padding: 0 8px; font-size: 14px; background: var(--surface); color: var(--ink); }
+  .pick { min-width: 0; flex: 1; height: var(--tap); border: 1px solid var(--line-strong); border-radius: 22px; padding: 0 8px; font-size: 0.875rem; background: var(--surface); color: var(--ink); }
   .pick.fam { flex: 1.2; }
-  .vs { font-size: 13px; color: var(--muted); }
+  .vs { font-size: 0.8125rem; color: var(--muted); }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .series { display: flex; align-items: center; gap: 6px; overflow-x: auto; }
-  .chip { flex: none; display: flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 10px; border-radius: 18px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: 13px; }
+  .chip { flex: none; display: flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 10px; border-radius: 18px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: 0.8125rem; }
   .chip[aria-pressed='true'] { background: var(--info-bg); border-color: var(--brand); }
   .which { display: flex; align-items: center; gap: 6px; overflow-x: auto; }
-  .whichlab { flex: none; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+  .whichlab { flex: none; font-size: 0.8125rem; font-weight: 600; color: var(--ink-2); }
   .chip[aria-checked='true'] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); font-weight: 600; }
   .chip[aria-checked='true'] path { stroke: currentColor; }
   .range { display: flex; flex-direction: column; }
-  .rangehead { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+  .rangehead { display: flex; justify-content: space-between; gap: 8px; font-size: 0.8125rem; }
   .dr { position: relative; height: 44px; margin: 0 12px; }
   .drbg { position: absolute; left: 0; top: 0; width: 100%; height: 44px; }
   .dr input { position: absolute; left: -12px; top: 0; width: calc(100% + 24px); height: 44px; margin: 0; background: transparent; pointer-events: none; -webkit-appearance: none; appearance: none; }
@@ -465,50 +466,50 @@
      workspace scrolls rather than squeezing the results away (hard rule 7). */
   .panel { flex: 1; min-height: 196px; display: flex; flex-direction: column; }
   .tabs { flex: none; display: flex; background: var(--surface); border-bottom: 1px solid var(--line); padding: 0 8px; }
-  .tabs button { flex: 1; min-height: var(--tap); border: 0; border-bottom: 3px solid transparent; background: transparent; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .tabs button { flex: 1; min-height: var(--tap); border: 0; border-bottom: 3px solid transparent; background: transparent; font-size: 0.875rem; font-weight: 600; color: var(--muted); }
   .tabs button[aria-selected='true'] { color: var(--brand); border-bottom-color: var(--brand); }
   .body { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px 16px; display: flex; flex-direction: column; gap: 8px; }
   .card { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-  .card.dashed { padding: 12px; border-style: dashed; font-size: 15px; line-height: 1.4; }
-  .warnbox { padding: 8px 10px; background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 10px; color: var(--warn-ink); font-size: 14px; line-height: 1.35; }
-  .card.warnbox { padding: 12px; font-size: 15px; }
+  .card.dashed { padding: 12px; border-style: dashed; font-size: 0.9375rem; line-height: 1.4; }
+  .warnbox { padding: 8px 10px; background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 10px; color: var(--warn-ink); font-size: 0.875rem; line-height: 1.35; }
+  .card.warnbox { padding: 12px; font-size: 0.9375rem; }
   .note { margin: 0 12px 8px; }
   .picked { padding: 10px 12px; border: 2px solid var(--brand); display: flex; flex-direction: column; gap: 8px; }
   .row { display: flex; align-items: center; gap: 6px; }
   .between { justify-content: space-between; }
   .grow { flex: 1; min-width: 0; }
   .x { width: var(--tap); height: var(--tap); margin: -8px -8px -8px 0; border: 0; background: none; color: var(--muted); display: grid; place-items: center; }
-  .act { flex: 1; min-height: var(--tap); padding: 0 10px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--brand); font-size: 14px; font-weight: 600; }
+  .act { flex: 1; min-height: var(--tap); padding: 0 10px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--brand); font-size: 0.875rem; font-weight: 600; }
   .act.pri { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
   .act.narrow { flex: none; }
   .fithead { padding: 8px 12px 0; display: flex; flex-direction: column; gap: 4px; }
-  .eqn { font-size: 15px; white-space: nowrap; }
+  .eqn { font-size: 0.9375rem; white-space: nowrap; }
   .r2 { font-weight: 600; white-space: nowrap; }
-  .params { display: grid; grid-template-columns: auto 1fr auto; column-gap: 12px; row-gap: 1px; font-size: 14px; align-items: baseline; }
+  .params { display: grid; grid-template-columns: auto 1fr auto; column-gap: 12px; row-gap: 1px; font-size: 0.875rem; align-items: baseline; }
   .pn { font-weight: 700; font-style: italic; }
   .pv { text-align: right; }
-  .pu { font-size: 13px; color: var(--ink-2); min-width: 40px; }
+  .pu { font-size: 0.8125rem; color: var(--ink-2); min-width: 40px; }
   .foldrow { display: flex; align-items: center; gap: 6px; padding-right: 8px; }
-  .fold { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: var(--tap); padding: 0 12px; border: 0; background: transparent; font-size: 13px; color: var(--ink-2); text-align: left; }
-  .restog { flex: none; min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--brand); font-size: 13px; font-weight: 600; }
+  .fold { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: var(--tap); padding: 0 12px; border: 0; background: transparent; font-size: 0.8125rem; color: var(--ink-2); text-align: left; }
+  .restog { flex: none; min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--brand); font-size: 0.8125rem; font-weight: 600; }
   .restog[aria-pressed='true'] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
   .flip { transform: rotate(180deg); }
   .sfrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; }
   .explain { margin: 4px 12px 10px; line-height: 1.35; }
   .seg { display: flex; }
-  .seg button { min-width: 44px; min-height: var(--tap); padding: 0 10px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); margin-left: -1px; font-size: 13px; font-weight: 600; }
+  .seg button { min-width: 44px; min-height: var(--tap); padding: 0 10px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); margin-left: -1px; font-size: 0.8125rem; font-weight: 600; }
   .seg button:first-child { border-radius: 10px 0 0 10px; margin-left: 0; }
   .seg button:last-child { border-radius: 0 10px 10px 0; }
   .seg button[aria-pressed='true'] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
   .tablebox { overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); max-height: 100%; }
-  table { border-collapse: collapse; font-size: 13px; width: max-content; min-width: 100%; }
+  table { border-collapse: collapse; font-size: 0.8125rem; width: max-content; min-width: 100%; }
   th, td { padding: 0 10px; height: var(--tap); text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
   thead th { position: sticky; top: 0; background: var(--surface-2); font-weight: 600; z-index: 1; }
   tbody th { text-align: left; padding: 0; }
-  .rowbtn { min-width: 52px; min-height: var(--tap); border: 0; background: none; color: var(--brand); font-weight: 600; font-size: 13px; text-align: left; padding: 0 10px; }
+  .rowbtn { min-width: 52px; min-height: var(--tap); border: 0; background: none; color: var(--brand); font-weight: 600; font-size: 0.8125rem; text-align: left; padding: 0 10px; }
   tr.cur td, tr.cur th { background: var(--info-bg); }
-  h2 { margin: 0; font-size: 18px; }
+  h2 { margin: 0; font-size: 1.125rem; }
   .cols { display: flex; flex-direction: column; }
-  .chk { display: flex; align-items: center; gap: 10px; min-height: var(--tap); font-size: 15px; }
+  .chk { display: flex; align-items: center; gap: 10px; min-height: var(--tap); font-size: 0.9375rem; }
   .chk input { width: 24px; height: 24px; margin: 0; accent-color: var(--brand); }
 </style>

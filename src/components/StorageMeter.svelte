@@ -38,7 +38,7 @@
     border-radius: var(--radius);
     background: var(--surface);
     border: 1px solid var(--line);
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   .row { display: flex; justify-content: space-between; color: var(--muted); }
   .title { font-weight: 600; color: var(--ink); }

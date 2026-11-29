@@ -298,20 +298,20 @@
   .stage.hand :global(.view svg *) { pointer-events: none !important; }
   .badge {
     position: absolute; top: 8px; left: 8px; padding: 3px 10px; border-radius: 12px;
-    background: rgba(0, 0, 0, 0.6); color: #e8eef2; font-size: 12px;
+    background: rgba(0, 0, 0, 0.6); color: #e8eef2; font-size: 0.75rem;
   }
   .badge.approx { background: #fff3dc; color: #7a4500; font-weight: 700; }
   .tools { position: absolute; top: 0; right: 0; display: flex; }
   .tool {
     min-width: var(--tap); height: var(--tap); padding: 0 8px; display: grid; place-items: center; border: 0; border-radius: 0;
-    background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 13px; font-weight: 700;
+    background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 0.8125rem; font-weight: 700;
   }
   .tool:last-child { border-bottom-left-radius: 0; }
   .tool:first-child { border-bottom-left-radius: 10px; }
   .tool[aria-pressed='true'] { background: #fff; color: var(--video-bg); }
   .problem {
     position: absolute; left: 8px; right: 8px; bottom: 8px; margin: 0; padding: 8px 12px;
-    border-radius: var(--radius); background: var(--surface); color: var(--ink); border: 2px solid var(--danger); font-size: 14px;
+    border-radius: var(--radius); background: var(--surface); color: var(--ink); border: 2px solid var(--danger); font-size: 0.875rem;
   }
   /* Wider screens: a bigger video, but always leaving room for the step controls below it
      (header, stepper and Clip controls take about 400 px). */

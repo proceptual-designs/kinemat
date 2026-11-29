@@ -164,14 +164,14 @@
 
 <style>
   .controls { padding: 8px 12px 10px; background: var(--surface); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
-  .readout { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .readout { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; }
   .grow { flex: 1; display: flex; flex-direction: column; gap: 1px; }
   .muted { color: var(--muted); }
-  .small { font-size: 13px; }
+  .small { font-size: 0.8125rem; }
   .chip {
     min-height: var(--tap);
     display: flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 22px;
-    border: 1px solid var(--line-strong); background: var(--surface); color: var(--brand); font-size: 14px; font-weight: 600; white-space: nowrap;
+    border: 1px solid var(--line-strong); background: var(--surface); color: var(--brand); font-size: 0.875rem; font-weight: 600; white-space: nowrap;
   }
 
   /* Thumbs have 44 px hit areas (hard rule 2), drawn smaller inside them. */
@@ -207,33 +207,33 @@
   .ph:focus-visible::-webkit-slider-thumb, .ch:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--accent); outline-offset: 2px; }
   .ph:focus-visible::-moz-range-thumb, .ch:focus-visible::-moz-range-thumb { outline: 3px solid var(--accent); outline-offset: 2px; }
 
-  .labels { position: relative; height: 16px; font-size: 12px; font-weight: 600; color: var(--brand); }
+  .labels { position: relative; height: 16px; font-size: 0.75rem; font-weight: 600; color: var(--brand); }
   .labels span { position: absolute; transform: translateX(-50%); }
 
-  .summary { margin: 0; padding: 12px 16px; font-size: 14px; color: var(--ink-2); }
+  .summary { margin: 0; padding: 12px 16px; font-size: 0.875rem; color: var(--ink-2); }
 
   .sheet-head { display: flex; align-items: baseline; justify-content: space-between; }
-  h2 { margin: 0; font-size: 18px; }
+  h2 { margin: 0; font-size: 1.125rem; }
   .field { display: flex; flex-direction: column; gap: 6px; }
-  .lab { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+  .lab { font-size: 0.8125rem; font-weight: 600; color: var(--ink-2); }
   .row { display: flex; align-items: center; gap: 8px; }
   .between { justify-content: space-between; }
   .nudge { display: flex; }
   .nudge button, .nudge input, .nudge output {
     width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--line-strong);
-    background: var(--surface); color: var(--brand); font-size: 20px; font-weight: 600; padding: 0;
+    background: var(--surface); color: var(--brand); font-size: 1.25rem; font-weight: 600; padding: 0;
   }
   .nudge button:first-child { border-radius: 10px 0 0 10px; }
   .nudge button:last-child { border-radius: 0 10px 10px 0; }
-  .nudge input, .nudge output { width: 64px; border-left: 0; border-right: 0; text-align: center; font-size: 17px; color: var(--ink); }
+  .nudge input, .nudge output { width: 64px; border-left: 0; border-right: 0; text-align: center; font-size: 1.0625rem; color: var(--ink); }
   .use {
     flex: 1; min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line-strong);
-    background: var(--info-bg); color: var(--brand); font-size: 14px; font-weight: 600; white-space: nowrap;
+    background: var(--info-bg); color: var(--brand); font-size: 0.875rem; font-weight: 600; white-space: nowrap;
   }
   .between .use { flex: none; }
-  .text { height: 44px; border: 1px solid var(--line-strong); border-radius: 10px; padding: 0 10px; font-size: 16px; background: var(--surface); color: var(--ink); }
+  .text { height: 44px; border: 1px solid var(--line-strong); border-radius: 10px; padding: 0 10px; font-size: 1rem; background: var(--surface); color: var(--ink); }
   .seg { display: flex; }
-  .seg button { min-width: 44px; height: 44px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); margin-left: -1px; font-size: 14px; }
+  .seg button { min-width: 44px; height: 44px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); margin-left: -1px; font-size: 0.875rem; }
   .seg button:first-child { border-radius: 10px 0 0 10px; margin-left: 0; }
   .seg button:last-child { border-radius: 0 10px 10px 0; }
   .seg button[aria-pressed='true'] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); font-weight: 600; }

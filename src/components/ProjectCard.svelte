@@ -79,7 +79,7 @@
   }
   img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .name { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .meta { font-size: 13px; color: var(--muted); }
+  .name { font-size: 1rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta { font-size: 0.8125rem; color: var(--muted); }
   .menu { color: var(--ink-2); }
 </style>

@@ -70,8 +70,8 @@
 
 <style>
   .fatal { padding: 24px; max-width: 480px; margin: 0 auto; }
-  .title { margin: 0; font-size: 18px; }
-  .body { margin: 0; font-size: 15px; line-height: 1.45; }
+  .title { margin: 0; font-size: 1.125rem; }
+  .body { margin: 0; font-size: 0.9375rem; line-height: 1.45; }
   .grow { flex: 1; text-align: left; }
   .note { font-weight: 400; color: var(--muted); }
   .plain { border: 0; color: var(--ink-2); }

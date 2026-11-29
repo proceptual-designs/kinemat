@@ -55,14 +55,16 @@
 
 <style>
   .hint {
-    display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 32px; box-sizing: border-box; margin: 0; padding: 4px 12px;
+    display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 32px; box-sizing: border-box; margin: 0; padding: 4px 16px 4px 12px;
     background: var(--video-bg); color: #fff; border-top: 1px solid rgba(255, 255, 255, 0.12);
     font-size: 0.8125rem; line-height: 1.3; text-align: center;
   }
   .hint.can-dismiss { touch-action: pan-y; }
+  /* The ×'s 44 px hit area must not reach past the screen edge (no sideways scroll). */
+  .hint { overflow-x: clip; }
   .hint:not(.dragging) { transition: translate 0.15s, opacity 0.15s; }
   .x {
-    position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 28px; min-width: 0; min-height: 0; margin: -4px -8px -4px 0; padding: 0;
+    position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 28px; min-width: 0; min-height: 0; margin: -4px -4px -4px 0; padding: 0;
     border: 0; border-radius: 50%; background: transparent; color: #fff;
   }
   /* A full-size target (44 px) around the small look. */

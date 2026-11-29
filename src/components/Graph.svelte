@@ -71,7 +71,9 @@
   let viewH = $state(globalThis.innerHeight || 670);
   // Never more than about a third of the window, so the results stay reachable in landscape.
   const H = $derived(Math.round(Math.max(110, Math.min(300, W * 0.44, viewH * 0.3))));
-  const M = { l: 46, r: 10, t: 14, b: 24 };
+  // Margins for the tick labels, which follow the text size (rem): 1 at Standard, 1.25 at Larger.
+  const em = Math.max(1, (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16);
+  const M = { l: Math.round(46 * em), r: 10, t: Math.round(14 * em), b: Math.round(24 * em) };
 
   $effect(() => {
     const el = box;
@@ -281,17 +283,17 @@
   svg:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
   .grid line { stroke: var(--line); stroke-width: 1; }
   .axis { fill: none; stroke: var(--line-strong); }
-  .labels text { font-size: 10px; fill: var(--muted); }
-  .labels .title { font-size: 11px; font-weight: 600; fill: var(--ink-2); }
+  .labels text { font-size: 0.625rem; fill: var(--muted); }
+  .labels .title { font-size: 0.6875rem; font-weight: 600; fill: var(--ink-2); }
   .shade { fill: var(--brand); fill-opacity: 0.08; }
   .fit-all { fill: none; stroke: var(--fit); stroke-width: 1.5; stroke-dasharray: 4 3; }
   .fit-in { fill: none; stroke: var(--fit); stroke-width: 2.5; }
   .cursor { stroke: var(--brand); stroke-width: 1.5; stroke-dasharray: 2 2; }
   .ring { fill: none; stroke: var(--brand); stroke-width: 2.5; }
   .hit { fill: transparent; cursor: crosshair; }
-  .empty { font-size: 13px; fill: var(--muted); }
-  .resid text { font-size: 10px; fill: var(--muted); }
-  .resid .title { font-size: 11px; font-weight: 600; fill: var(--ink-2); }
+  .empty { font-size: 0.8125rem; fill: var(--muted); }
+  .resid text { font-size: 0.625rem; fill: var(--muted); }
+  .resid .title { font-size: 0.6875rem; font-weight: 600; fill: var(--ink-2); }
   .resid .zero { stroke: var(--line-strong); }
   .resid .stem { stroke: var(--fit); stroke-opacity: 0.4; }
   .resid .dot { fill: var(--fit); }

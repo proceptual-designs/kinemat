@@ -3,7 +3,21 @@
    * Settings (FR-SET-02 and more), kept on this device: appearance, whether the autotracker is
    * shown, and which video decoder to ask for.
    */
-  import { hiddenHints, showAllHints, storedDecoder, storedShowAutotrack, storeDecoder, storeShowAutotrack, type DecoderChoice } from '../lib/app/settings';
+  import { ROUNDINGS, type Rounding } from '../lib/analysis/format';
+  import {
+    hiddenHints,
+    showAllHints,
+    storedDecoder,
+    storedRounding,
+    storedShowAutotrack,
+    storedTextSize,
+    storeDecoder,
+    storeRounding,
+    storeShowAutotrack,
+    storeTextSize,
+    type DecoderChoice,
+    type TextSize,
+  } from '../lib/app/settings';
   import { t, type StringKey } from '../lib/i18n';
   import { routeHref } from '../lib/ui/route';
   import { setStoredTheme, storedTheme, type Theme } from '../lib/ui/theme';
@@ -12,6 +26,15 @@
   let autotrack = $state(storedShowAutotrack());
   let decoder = $state<DecoderChoice>(storedDecoder());
   let hintsHidden = $state(hiddenHints().length);
+  let textSize = $state<TextSize>(storedTextSize());
+  let rounding = $state<Rounding>(storedRounding());
+  const sizes: { value: TextSize; label: StringKey }[] = [
+    { value: 'standard', label: 'options.textStandard' },
+    { value: 'large', label: 'options.textLarge' },
+    { value: 'larger', label: 'options.textLarger' },
+  ];
+  const roundingLabel = (r: Rounding) =>
+    r === 'auto' ? t('options.roundAuto') : r.startsWith('dp') ? t('options.roundDp', { n: r.slice(2) }) : t('options.roundSf', { n: r.slice(2) });
   let hintsBack = $state(false);
 
   const themes: { value: Theme | 'system'; label: StringKey; note?: StringKey }[] = [
@@ -46,6 +69,25 @@
           <span class="grow">{t(o.label)}{#if o.note}<span class="note"> · {t(o.note)}</span>{/if}</span>
         </label>
       {/each}
+    </fieldset>
+
+    <fieldset>
+      <legend>{t('options.textSize')}</legend>
+      {#each sizes as o (o.value)}
+        <label class="choice">
+          <input type="radio" name="text-size" value={o.value} bind:group={textSize} onchange={() => storeTextSize(o.value)} />
+          <span class="grow">{t(o.label)}</span>
+        </label>
+      {/each}
+    </fieldset>
+
+    <fieldset>
+      <legend>{t('options.table')}</legend>
+      <label class="field" for="opt-rounding">{t('options.rounding')}</label>
+      <select id="opt-rounding" class="pick" bind:value={rounding} onchange={() => storeRounding(rounding)}>
+        {#each ROUNDINGS as r (r)}<option value={r}>{roundingLabel(r)}</option>{/each}
+      </select>
+      <p class="muted">{t('options.roundingNote')}</p>
     </fieldset>
 
     <fieldset>
@@ -84,15 +126,17 @@
 <style>
   .page { display: flex; flex-direction: column; min-height: 100dvh; max-width: 760px; margin: 0 auto; background: var(--page); }
   header { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 4px; background: var(--bar); color: var(--on-bar); }
-  h1 { margin: 0; font-size: 18px; font-weight: 600; }
-  main { padding: 16px; display: flex; flex-direction: column; gap: 16px; font-size: 15px; line-height: 1.45; color: var(--ink); }
+  h1 { margin: 0; font-size: 1.125rem; font-weight: 600; }
+  main { padding: 16px; display: flex; flex-direction: column; gap: 16px; font-size: 0.9375rem; line-height: 1.45; color: var(--ink); }
   p { margin: 0; }
-  .muted { color: var(--muted); font-size: 14px; }
-  fieldset { margin: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
-  legend { padding: 0; font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+  .muted { color: var(--muted); font-size: 0.875rem; }
+  fieldset { min-width: 0; margin: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+  legend { padding: 0; font-size: 1rem; font-weight: 600; margin-bottom: 4px; }
   .choice { display: flex; align-items: center; gap: 12px; min-height: var(--tap); padding: 4px 0; cursor: pointer; }
   .choice input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--brand); }
   .grow { flex: 1; }
   .note { color: var(--muted); }
   .btn-2[aria-disabled='true'] { opacity: 0.5; }
+  .field { font-weight: 600; font-size: 0.875rem; color: var(--ink-2); }
+  .pick { width: 100%; max-width: 100%; min-height: var(--tap); border: 1px solid var(--line-strong); border-radius: 10px; padding: 0 10px; font-size: 1rem; background: var(--surface); color: var(--ink); }
 </style>
