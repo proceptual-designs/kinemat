@@ -11,7 +11,8 @@
   import TrackOverlay from '../components/TrackOverlay.svelte';
   import VideoCanvas, { type LoupeRequest } from '../components/VideoCanvas.svelte';
   import { defaultCalibration, pixelsPerMetre } from '../lib/analysis/calibration';
-  import { asEstimator, COLUMN_IDS, trackTable, type ColumnId, type Estimator } from '../lib/analysis/columns';
+  import { asEstimator, type Estimator } from '../lib/analysis/columns';
+  import { graphXs } from '../lib/analysis/graphModel';
   import type { Library } from '../lib/app/library.svelte';
   import { formatBytes, t } from '../lib/i18n';
   import { frameTime, normaliseClip } from '../lib/project/clip';
@@ -220,13 +221,14 @@
     if (!project) return;
     history.record(editable(), label, { key });
     mutate();
-    rebaseFitRange();
+    rebaseGraph();
     historyTick++;
     editSeq++;
     changed();
   }
   function restore(e: Editable) {
     const p = project!;
+    const before = { clip: p.clip, calibration: p.calibration, axes: p.axes };
     // Undoing the first stick placement brings back the typed length as the draft.
     if (!e.calibration && p.calibration) draft = { ...defaultCalibration(up.width, up.height), length: { ...p.calibration.length } };
     p.clip = e.clip;
@@ -235,10 +237,11 @@
     p.axes = e.axes;
     p.tracks = e.tracks;
     index = Math.max(0, Math.min(ptsUs.length - 1, index));
-    // Undo and redo can change the time base, scale or axes too: re-base the fit range.
-    lastEditMovedAxis = true;
+    // Undo and redo can change the time base, scale or axes too: then re-base the fit range and the
+    // zoom; a mark undone or redone keeps them (the mark-edit rule).
+    lastEditMovedAxis = JSON.stringify([before.clip, before.calibration, before.axes]) !== JSON.stringify([e.clip, e.calibration, e.axes]);
     try {
-      rebaseFitRange();
+      rebaseGraph();
     } finally {
       lastEditMovedAxis = false;
     }
@@ -382,6 +385,7 @@
       return null;
     }
     edit(t('edit.addTrack', { name: tr.name }), () => (project!.tracks = [...project!.tracks, tr]));
+    showOnGraph(tr.id);
     selected = tr.id;
     return tr.id;
   }
@@ -405,6 +409,7 @@
       if (fresh) project!.tracks = [...project!.tracks, fresh];
       updateTrack(id, (tr) => setMark(tr, f, p));
     });
+    if (fresh) showOnGraph(fresh.id);
     selected = id;
     cursor = p;
     // Placing the tracker: stay on this frame, ready for Step or All.
@@ -641,7 +646,7 @@
     if (destroyed) return; // left the project: its marks are saved; nothing to say
     // Only flags on marks that are still automatic (an undo during the run may have taken them away).
     toCheck = { ...toCheck, [id]: [...flagged].filter((f) => mine.has(f)).sort((a, b) => a - b) };
-    rebaseFitRange();
+    rebaseGraph();
     if (mode === 'step') {
       // One step: move there when it was marked (or the student had marked it); else say why not.
       const r = results[0];
@@ -681,35 +686,47 @@
     if (!stopped) index = lost && !failed ? lost.frame : from;
   }
 
-  // Analyse: the graph and fit are saved with the project but are not undo steps (FR-PRJ-03 covers
-  // marks, calibration, axes and clip).
+  // Analyse: the graph and fits are saved with the project but are not undo steps (FR-PRJ-03
+  // covers marks, calibration, axes and clip).
   function setGraph(g: Graph) {
     project!.graphs = [g, ...project!.graphs.slice(1)];
     changed();
   }
+  /** One model per track on graph 0. */
   function setFit(f: Fit) {
-    project!.fits = [f, ...project!.fits.filter((x) => x.graph !== 0)];
+    project!.fits = [...project!.fits.filter((x) => !(x.graph === 0 && x.track === f.track)), f];
     changed();
   }
-  /** The fit range is in the graph's horizontal units. Clip, stick, axes and mark changes can
-   *  move what those values mean (t = 0, frame rate, pixels to metres), so after them the range is
-   *  reset to all the points rather than left covering different ones. */
-  function rebaseFitRange() {
+  /** A new track is shown on a graph that was already saved (one never saved shows every track). */
+  /** A new track joins the graph's shown tracks (an empty list already means every track). */
+  function showOnGraph(id: string) {
+    const g = project?.graphs[0];
+    if (!g || g.tracks.length === 0 || g.tracks.includes(id)) return;
+    project!.graphs = [{ ...g, tracks: [...g.tracks, id] }, ...project!.graphs.slice(1)];
+    changed(); // saved with the track (the edit before it was already handed to the autosaver)
+  }
+  /** The fit range and the pan and zoom window are in the graph's units. Clip, stick and axes
+   *  changes move what those values mean (t = 0, frame rate, pixels to metres), so after them both
+   *  go back to all the points and the data's own window. After a mark change the range is kept
+   *  unless it now covers no point. */
+  function rebaseGraph() {
     const p = project;
-    const f = p?.fits.find((x) => x.graph === 0);
-    if (!p || !f) return;
-    const xc = (COLUMN_IDS as readonly string[]).includes(p.graphs[0]?.x ?? '') ? (p.graphs[0]!.x as ColumnId) : 't';
-    const tr = p.tracks.find((x) => x.id === selected) ?? p.tracks[0];
-    if (!tr) return;
-    const yc = (COLUMN_IDS as readonly string[]).includes(p.graphs[0]?.y ?? '') ? (p.graphs[0]!.y as ColumnId) : 'y';
-    const cols = trackTable(tr, p.clip, ptsUs, p.axes, p.calibration, estimator).cols;
-    // Only points that are plotted (x and y both known) count.
-    const vals = cols[xc].filter((v, i) => Number.isFinite(v) && Number.isFinite(cols[yc][i]!));
-    if (!vals.length) return;
-    const full: [number, number] = [Math.min(...vals), Math.max(...vals)];
-    // Marks only: keep the student's range unless it now covers nothing.
-    const inside = vals.some((v) => v >= f.range[0] && v <= f.range[1]);
-    if (!inside || lastEditMovedAxis) p.fits = [{ ...f, range: full }, ...p.fits.filter((x) => x.graph !== 0)];
+    const g = p?.graphs[0];
+    if (!p || !g || (!g.range && !g.view)) return;
+    let next = g;
+    if (lastEditMovedAxis) {
+      next = { ...g };
+      delete next.range;
+      delete next.view;
+    } else if (g.range) {
+      const [a, b] = g.range;
+      const xs = graphXs({ tracks: p.tracks, clip: p.clip, ptsUs, axes: p.axes, cal: p.calibration, graph: g, estimator });
+      if (!xs.some((v) => v >= a - 1e-12 && v <= b + 1e-12)) {
+        next = { ...g };
+        delete next.range;
+      }
+    }
+    if (next !== g) p.graphs = [next, ...p.graphs.slice(1)];
   }
   let lastEditMovedAxis = false;
 
@@ -800,7 +817,7 @@
       axes={project.axes}
       cal={project.calibration}
       graph={project.graphs[0]}
-      fit={project.fits.find((f) => f.graph === 0)}
+      fits={project.fits}
       bind:index
       bind:selected
       bind:estimator

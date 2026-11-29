@@ -58,6 +58,27 @@ describe('migrateProject', () => {
     expect(migrateProject({ ...good(), graphs: [g] }).graphs).toEqual([g]);
   });
 
+  it('keeps a shared fit range, a saved view and the residuals choice; rejects damaged ones', () => {
+    const g = { x: 't', y: 'y', tracks: ['a', 'b'], range: [0.1, 0.9], view: { x: [0, 1], y: [-2, 2] }, residuals: true };
+    expect(migrateProject({ ...good(), graphs: [g] }).graphs).toEqual([g]);
+    expect(() => migrateProject({ ...good(), graphs: [{ ...g, range: [1, 0] }] })).toThrow(/graph range/);
+    expect(() => migrateProject({ ...good(), graphs: [{ ...g, range: [0, Number.NaN] }] })).toThrow(/graph range/);
+    expect(() => migrateProject({ ...good(), graphs: [{ ...g, view: { x: [0, 1] } }] })).toThrow(/graph view/);
+    expect(() => migrateProject({ ...good(), graphs: [{ ...g, residuals: 'yes' }] })).toThrow(/graph/);
+  });
+
+  it('keeps a model per track, and tolerates a fit with no track', () => {
+    const fits = [
+      { graph: 0, track: 'a', family: 'linear' },
+      { graph: 0, track: 'b', family: 'quadratic', parameters: [1, 2, 3] },
+      { graph: 0, family: 'cubic' }, // no track: kept, but Analyse does not use it
+    ];
+    expect(migrateProject({ ...good(), fits }).fits).toEqual(fits);
+    expect(() => migrateProject({ ...good(), fits: [{ graph: 0, track: 3, family: 'linear' }] })).toThrow(/fit/);
+    expect(() => migrateProject({ ...good(), fits: [{ graph: '0', track: 'a', family: 'linear' }] })).toThrow(/fit/);
+    expect(() => migrateProject({ ...good(), fits: [null] })).toThrow(/fit/);
+  });
+
   it('rejects damaged axes and calibration, and accepts a good calibration', () => {
     expect(() => migrateProject({ ...good(), axes: {} })).toThrow(/axes/);
     expect(() => migrateProject({ ...good(), axes: { origin: [1, 2], angleDeg: Number.NaN, grid: false } })).toThrow(/axes/);

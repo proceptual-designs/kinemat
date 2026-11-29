@@ -67,6 +67,9 @@ test('every screen runs under the production content security policy (NFR-SEC-01
   await expect(page.getByRole('slider', { name: 'Tracker size' })).toBeVisible();
   await page.getByRole('button', { name: /^Autotrack/ }).click();
   await page.getByRole('button', { name: /^5\. Analyse/ }).click();
+  await page.getByRole('button', { name: 'Zoom in' }).click(); // the zoomed graph is drawn with attributes only
+  await page.getByLabel('Model to fit').selectOption('linear');
+  await page.getByRole('checkbox', { name: 'Residuals' }).check();
   await page.getByRole('tab', { name: 'Table' }).click();
   await page.getByRole('tab', { name: 'Graph' }).click();
   await page.getByRole('button', { name: /^6\. Export/ }).click();

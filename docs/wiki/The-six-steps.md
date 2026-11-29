@@ -68,20 +68,28 @@ Mark the same point on the object every time (the centre of a ball, a dot on a c
 
 ## 5. Analyse
 
-- With more than one track (a collision), **Analyse** chooses which object the graph's fit and the table are for.
-  *Also show* draws the other objects on the same graph. For momentum, fit each object in turn before and after the
-  collision.
-- Choose what to plot: any column against any other (*y* against *t*, *vx* against *t*, *y* against *x*...).
-- Tap a point to see that frame of the video. Tap *Adjust this mark* to fix it.
-- Drag across the graph (or use the range handles) to choose the **fit range**: only those points are fitted.
-- **Model to fit:** linear, quadratic, cubic or quartic. The fit card shows each parameter **± its standard
-  uncertainty**, R², and the *RMS residual*.
-- **Residuals** are the gaps between each point and the fitted curve. Turn on *Residuals* to see them under the graph.
-  A good fit leaves residuals scattered randomly around zero; a curve or pattern in them means the model is wrong
-  (try the next power, or a smaller range). The RMS residual is their typical size, in the plotted units.
-- **Table** shows every value. *Columns* adds velocity, acceleration, speed, residual and more. Velocity and
-  acceleration are estimated from neighbouring marks (finite differences), so they are noisier than positions:
-  fitting position against time is usually the better way to get them.
+- **Show** (with more than one track) ticks which objects are drawn on the graph: their points and their fitted
+  curves, each in its own colour and marker.
+- **Analyse** row: the first box chooses the **object** the model, the fit card, the residuals and the table are for.
+  *y* vs *x* chooses what to plot for the whole graph: any column against any other (*y* against *t*, *vx* against
+  *t*, *y* against *x*...). **Model to fit** is linear, quadratic, cubic or quartic, and each object keeps its own
+  model. *Residuals* shows the chosen object's residuals under the graph.
+- Drag across the graph (or use the handles under it) to choose the **fit range**. The range is the graph's: every
+  object shown is fitted over it. The fit card shows each parameter **± its standard uncertainty**, R², and the *RMS
+  residual*. When two or more objects shown have a fit, a comparison lists their parameters side by side.
+- For momentum in a collision, show both carts, give each a linear model of *x* against *t*, and set the range before
+  the collision, then after it: each slope is that cart's velocity.
+- **Zoom and pan:** pinch, or drag with two fingers, on a phone or tablet; with a mouse, scroll to zoom where the
+  pointer is and Shift-drag to pan. The zoom buttons above the graph (and +, − and 0 on the keyboard) zoom in, zoom
+  out and reset the view. The view is saved with the project and used for the exported graph.
+- Tap a point (any object's) to see that frame of the video, with its values. Tap the picture or *Adjust this mark*
+  to fix the mark in Track, or *Delete mark*.
+- **Residuals** are the gaps between each point and the fitted curve. A good fit leaves residuals scattered randomly
+  around zero; a curve or pattern in them means the model is wrong (try the next power, or a smaller range). The RMS
+  residual is their typical size, in the plotted units.
+- **Table** shows every value for the chosen object. *Columns* adds velocity, acceleration, speed, residual and more.
+  Velocity and acceleration are estimated from neighbouring marks (finite differences), so they are noisier than
+  positions: fitting position against time is usually the better way to get them.
 
 ## 6. Export
 

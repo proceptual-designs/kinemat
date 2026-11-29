@@ -251,22 +251,44 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     await markFrames(page, t.positions, 0, inView(t, t.positions, 0), t);
     await page.getByRole('button', { name: 'Add track' }).click();
     await markFrames(page, t.positions2!, 0, inView(t, t.positions2!, 0), t);
-    // Analyse either cart: the choice moves the fit and the table to that track.
+    // Both carts on one graph, each with its own linear fit, compared side by side.
     const slopes: Record<string, number> = {};
     for (const name of ['Object 1', 'Object 2']) {
       await page.getByRole('button', { name: /^5\. Analyse/ }).click();
-      await page.getByRole('radio', { name }).click();
-      await expect(page.getByRole('radio', { name })).toHaveAttribute('aria-checked', 'true');
+      await page.getByLabel('Object to analyse').selectOption({ label: name });
       slopes[name] = (await fit(page, 'x', 't', 'linear'))[0]!;
       await expect(page.getByRole('slider', { name: new RegExp(`for ${name},`) })).toBeVisible();
       await page.getByRole('tab', { name: 'Table' }).click();
       await expect(page.locator('caption')).toContainText(name);
       await page.getByRole('tab', { name: 'Graph' }).click();
     }
-    // Arrow keys move the choice, as in any radio group.
-    await page.getByRole('radio', { name: 'Object 2' }).press('ArrowLeft');
-    await expect(page.getByRole('radio', { name: 'Object 1' })).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByRole('radio', { name: 'Object 1' })).toBeFocused();
+    const compare = page.getByRole('region', { name: 'Fit comparison' });
+    for (const name of ['Object 1', 'Object 2']) {
+      const col = compare.getByRole('group', { name });
+      await expect(col).toContainText('Linear');
+      await expect(col).toContainText('x = A t + B');
+      await expect(col).toContainText(/R² \d/);
+    }
+    await expect(page.getByRole('group', { name: 'Tracks shown on the graph' }).getByRole('checkbox', { name: 'Object 1' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('svg[role=slider] polyline.fit-all')).toHaveCount(2);
+    // One shared range, before the collision and then after it: each cart's slope is its velocity,
+    // read from the comparison. Both carts are marked from frame 0, so handle i is frame i.
+    const startH = page.getByRole('slider', { name: 'Fit range start' });
+    const endH = page.getByRole('slider', { name: 'Fit range end' });
+    const last = Number(await endH.getAttribute('max'));
+    const vel = async (name: string) => Number((await compare.getByRole('group', { name }).locator('.pv').first().textContent())!.split('±')[0]!.replace('−', '-').trim());
+    const momentum = async () => num(t.truth.massA) * (await vel('Object 1')) + num(t.truth.massB) * (await vel('Object 2'));
+    const tcol = num(t.truth.collisionTime);
+    await startH.fill(String(Math.ceil((num(t.truth.startTime) + 0.05) * t.fps)));
+    await endH.fill(String(Math.floor((tcol - 0.1) * t.fps)));
+    await expect(compare.getByRole('group', { name: 'Object 1' })).toContainText(`${Math.floor((tcol - 0.1) * t.fps) - Math.ceil((num(t.truth.startTime) + 0.05) * t.fps) + 1} points`);
+    const shownBefore = await momentum();
+    await endH.fill(String(last));
+    await startH.fill(String(Math.ceil((tcol + 0.1) * t.fps)));
+    await expect.poll(() => vel('Object 1')).toBeLessThan(0); // A bounces back
+    const shownAfter = await momentum();
+    expect(Math.abs(shownBefore / num(t.truth.momentum) - 1)).toBeLessThan(0.02);
+    expect(Math.abs(shownAfter / shownBefore - 1)).toBeLessThan(0.03);
     expect(slopes['Object 1']).toBeLessThan(0); // A bounces back
     expect(slopes['Object 2']).toBeGreaterThan(0); // B moves off forwards
     const cols = await exportCsv(page);
@@ -308,7 +330,7 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     // Both carts, analysed in turn.
     await page.getByRole('button', { name: /^5\. Analyse/ }).click();
     for (const name of ['Object 1', 'Object 2']) {
-      await page.getByRole('radio', { name }).click();
+      await page.getByLabel('Object to analyse').selectOption({ label: name });
       await expect(page.getByRole('slider', { name: new RegExp(`for ${name}, [0-9]+ points`) })).toBeVisible();
     }
     const cols = await exportCsv(page);

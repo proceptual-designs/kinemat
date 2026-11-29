@@ -22,35 +22,11 @@ const base = (over: Partial<ModelInput> = {}): ModelInput => ({
   ptsUs: pts,
   axes: { origin: [100, 900], angleDeg: 0, grid: false },
   cal: { a: [0, 0], b: [500, 0], length: { value: 1, unit: 'm' } },
-  graph: { x: 't', y: 'y', tracks: [] },
-  fit: { graph: 0, family: 'quadratic', range: [0, 0.8] },
+  graph: { x: 't', y: 'y', tracks: ['ball', 'hand'], range: [0, 0.8] },
+  fits: [{ graph: 0, track: 'ball', family: 'quadratic' }],
   selected: 'ball',
   estimator: 'central3',
   ...over,
-});
-
-describe('graphModel', () => {
-  it('fits the saved range of the selected track', () => {
-    const m = graphModel(base());
-    expect(m.unit).toBe('m');
-    expect(m.inRange.length).toBe(21);
-    expect(2 * m.fit!.coefficients[2]!).toBeCloseTo(-9.8, 6);
-    expect(m.failed).toBe(false);
-  });
-
-  it('needs degree + 2 points, and reports a fit that cannot be made', () => {
-    expect(graphModel(base({ fit: { graph: 0, family: 'quartic', range: [0, 0.16] } })).fit).toBeNull(); // 5 points
-    expect(graphModel(base({ fit: { graph: 0, family: 'quartic', range: [0, 0.2] } })).fit).not.toBeNull(); // 6 points
-    const flat = graphModel(base({ graph: { x: 'vx', y: 'y', tracks: [] } })); // vx is constant: all x equal
-    expect(flat.failed).toBe(true);
-  });
-
-  it('adds other tracks as series and ignores unknown columns', () => {
-    const m = graphModel(base({ tracks: [thrown(), thrown('hand', '#56B4E9')], graph: { x: 'nope', y: 'vy', tracks: ['hand'] } }));
-    expect(m.xCol).toBe('t');
-    expect(m.yCol).toBe('vy');
-    expect(m.series.map((s) => [s.name, s.main])).toEqual([['ball', true], ['hand', false]]);
-  });
 });
 
 describe('CSV and clipboard (FR-EXP-01, -02)', () => {
@@ -65,7 +41,7 @@ describe('CSV and clipboard (FR-EXP-01, -02)', () => {
   });
 
   it('names columns by track when there are several', () => {
-    const m = graphModel(base({ tracks: [thrown(), thrown('hand', '#56B4E9')], graph: { x: 't', y: 'y', tracks: ['hand'] } }));
+    const m = graphModel(base({ tracks: [thrown(), thrown('hand', '#56B4E9')] }));
     const rows = tableRows([...m.tables].map(([id, table]) => ({ name: id, table })), ['x']);
     expect(rows[0]).toEqual(['frame', 't', 'x ball', 'x hand']);
   });
@@ -106,6 +82,41 @@ describe('graph SVG (FR-EXP-03)', () => {
     expect(lines.some((l) => l.startsWith('2A'))).toBe(false); // 2A is not shown (Simon, 2026-11-28)
     expect(lines.some((l) => l.startsWith('R² = 1.00000, 21 points'))).toBe(true);
     for (const l of lines) expect(svg).toContain(escapeXml(l));
+    expect(svg).toContain('± is one standard error.');
+  });
+
+  it('draws every shown track in its colour, with a legend and each fit’s parameters', () => {
+    const hand = thrown('hand', '#56B4E9');
+    const m = graphModel(
+      base({
+        tracks: [thrown(), hand],
+        fits: [
+          { graph: 0, track: 'ball', family: 'quadratic' },
+          { graph: 0, track: 'hand', family: 'linear' },
+        ],
+      }),
+    );
+    const svg = graphSvg(m, 'Two');
+    const ballInk = m.series[0]!.ink;
+    const handInk = m.series[1]!.ink;
+    expect(svg).toContain(`stroke="${ballInk}"`);
+    expect(svg).toContain(`stroke="${handInk}"`);
+    expect(svg).toContain('>ball</text>'); // the legend
+    expect(svg).toContain('>hand</text>');
+    expect(svg).toContain('ball: y = A t² + B t + C');
+    expect(svg).toContain('hand: y = A t + B');
+    for (const l of fitLines(m, m.series[1]).slice(1)) expect(svg).toContain(escapeXml(l));
+    // A hidden track is neither drawn nor fitted.
+    const one = graphModel(base({ tracks: [thrown(), hand], graph: { x: 't', y: 'y', tracks: ['ball'] } }));
+    expect(graphSvg(one, 'One')).not.toContain('hand');
+  });
+
+  it('uses a saved view as the window, and cuts points off at the plot edge', () => {
+    const m = graphModel(base());
+    const svg = graphSvg(m, 'Zoomed', { view: { x: [0.2, 0.4], y: [0, 1] } });
+    expect(svg).toContain('clip-path="url(#plot)"');
+    expect(svg).toMatch(/>0\.20<\/text>/);
+    expect(svg).toMatch(/>0\.40<\/text>/);
   });
 
   it('draws an empty graph without failing', () => {

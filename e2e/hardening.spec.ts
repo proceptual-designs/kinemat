@@ -142,7 +142,15 @@ test.describe('hardening (step 8)', () => {
     await page.keyboard.press('Home');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('region', { name: 'Selected point' })).toBeVisible();
+    // Zoom by keyboard: the + key on the graph, and the Reset view button (FR-ANL-04).
+    await graph.focus();
+    await page.keyboard.press('+');
+    const resetView = page.getByRole('button', { name: 'Reset view' });
+    await expect(resetView).toBeEnabled();
     await check('Analyse graph');
+    await tabTo(page, focused(resetView));
+    await page.keyboard.press('Enter');
+    await expect(resetView).toBeDisabled();
     const tableTab = page.getByRole('tab', { name: 'Table' });
     await tabTo(page, focused(tableTab));
     await page.keyboard.press('Enter');

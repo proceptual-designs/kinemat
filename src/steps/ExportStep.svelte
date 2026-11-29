@@ -74,14 +74,16 @@
   async function copy() {
     toast((await copyText(toClipboardText(rows()))) ? t('export.copied') : t('export.copyFailed'));
   }
-  const model = () => graphModel({ tracks: project.tracks, clip: project.clip, ptsUs, axes: project.axes, cal: project.calibration, graph: project.graphs[0], fit: project.fits.find((f) => f.graph === 0), selected, estimator });
-  const title = () => {
+  const model = () => graphModel({ tracks: project.tracks, clip: project.clip, ptsUs, axes: project.axes, cal: project.calibration, graph: project.graphs[0], fits: project.fits, selected, estimator });
+  /** The project's name, and the track's when the graph shows only one. */
+  const title = (m: ReturnType<typeof model>) => (m.series.length === 1 ? `${project.name}: ${m.series[0]!.name}` : project.name);
+  /** As on screen: every shown track and its fit, in the saved pan and zoom window. */
+  const svgText = () => {
     const m = model();
-    const main = project.tracks.find((tr) => tr.id === m.mainId);
-    return main ? `${project.name}: ${main.name}` : project.name;
+    return graphSvg(m, title(m), { view: project.graphs[0]?.view });
   };
-  const graphPng = () => run(`${base} graph.png`, () => svgToPng(graphSvg(model(), title())), 'image/png');
-  const graphSvgFile = () => run(`${base} graph.svg`, async () => new Blob([graphSvg(model(), title())], { type: 'image/svg+xml' }), 'image/svg+xml');
+  const graphPng = () => run(`${base} graph.png`, () => svgToPng(svgText()), 'image/png');
+  const graphSvgFile = () => run(`${base} graph.svg`, async () => new Blob([svgText()], { type: 'image/svg+xml' }), 'image/svg+xml');
   const frame = () => run(`${base} frame ${index}.png`, () => frameImage(source!, index, project, ptsUs), 'image/png');
   const whole = () => run(bundleFileName(project, false), async () => writeBundle({ project, media: await getMedia(), thumbnail }));
   const analysis = () => run(bundleFileName(project, true), () => writeBundle({ project, thumbnail }));
@@ -91,7 +93,7 @@
   /** Times come from the stored frame times; a project never opened here with exact timing has none. */
   const noTimes = $derived(ptsUs.length === 0);
   const noData = $derived(exportTracks.length === 0 || noTimes);
-  /** The graph is drawn from every track, whatever the CSV choice. */
+  /** The graph shows the tracks shown in Analyse, whatever the CSV choice. */
   const noGraph = $derived(project.tracks.length === 0 || noTimes);
   async function shareReady() {
     const f = ready;

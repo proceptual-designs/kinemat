@@ -82,19 +82,26 @@ export interface Track {
 export interface Graph {
   x: string;
   y: string;
+  /** Tracks shown on the graph: their points and their fits are drawn. With no graph saved yet,
+   *  every track is shown; once saved, the list is explicit (a track added later is added to it). */
   tracks: string[];
-  /** Visible window in world units; absent means auto-fit to the data. */
+  /** Fit range on the x column, shared by every shown track's fit. Absent means all the points. */
+  range?: [number, number];
+  /** Visible window in world units (FR-ANL-04); absent means auto-fit to the data. */
   view?: { x: [number, number]; y: [number, number] };
   /** Velocity and acceleration estimator (FR-ANL-03): 3-point central differences or a 5-point
    *  local quadratic. Absent (older files) or unknown means 'central3'. */
   estimator?: string;
+  /** Show the residual strip under the graph for the analysed track. */
+  residuals?: boolean;
 }
 
+/** The model fitted to one track's points on a graph. Each track keeps its own model; the range
+ *  is the graph's (Graph.range). */
 export interface Fit {
   graph: number;
+  track: string;
   family: string;
-  /** Fitted range on the graph's x column. */
-  range: [number, number];
   /** Cached results, recomputed from marks whenever they or the calibration change. */
   parameters?: number[];
   uncertainties?: number[];
@@ -180,6 +187,13 @@ export function validateProject(p: Project): void {
   for (const g of p.graphs) {
     if (!isObject(g) || typeof g.x !== 'string' || typeof g.y !== 'string' || !Array.isArray(g.tracks) || !g.tracks.every((x) => typeof x === 'string')) fail('graph');
     if (g.estimator !== undefined && typeof g.estimator !== 'string') fail('graph');
+    if (g.residuals !== undefined && typeof g.residuals !== 'boolean') fail('graph');
+    if (g.range !== undefined && !isRange(g.range)) fail('graph range');
+    if (g.view !== undefined && !(isObject(g.view) && isRange(g.view.x) && isRange(g.view.y))) fail('graph view');
+  }
+  // A fit names its graph and its model; one without a track (an older draft) is kept but not used.
+  for (const f of p.fits) {
+    if (!isObject(f) || typeof f.graph !== 'number' || typeof f.family !== 'string' || (f.track !== undefined && typeof f.track !== 'string')) fail('fit');
   }
   for (const tr of p.tracks) {
     if (!isObject(tr) || typeof tr.id !== 'string' || !isObject(tr.marks)) fail('track');
@@ -194,6 +208,10 @@ function isObject(v: unknown): v is Record<string, unknown> {
 }
 function isPoint(v: unknown): boolean {
   return Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === 'number' && Number.isFinite(n));
+}
+/** Two finite numbers, the first not above the second. */
+function isRange(v: unknown): boolean {
+  return isPoint(v) && (v as number[])[0]! <= (v as number[])[1]!;
 }
 function isIsoDate(v: unknown): boolean {
   return typeof v === 'string' && !Number.isNaN(Date.parse(v));
