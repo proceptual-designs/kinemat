@@ -21,6 +21,7 @@
   import { clipFrames } from '../lib/project/clip';
   import { autotrack, type RunResult } from '../lib/tracking/run';
   import { frameReader } from '../lib/tracking/frames';
+  import { estimateRadius, fittedRadius, templateHalf } from '../lib/tracking/autotrack';
   import { diag } from '../lib/app/diag.svelte';
   import { createAutosaver } from '../lib/storage/autosave';
   import { clearRescue, takeRescue, writeRescue } from '../lib/storage/rescue';
@@ -220,7 +221,6 @@
     rebaseFitRange();
     historyTick++;
     editSeq++;
-    armed = null; // any other change cancels a waiting Autotrack (place() checks it first)
     changed();
   }
   function restore(e: Editable) {
@@ -242,7 +242,6 @@
     }
     historyTick++;
     editSeq++;
-    armed = null;
     changed();
   }
   // Undo and redo are not offered on Export: an Undo notice from an earlier step closes there.
@@ -398,8 +397,6 @@
       return false;
     }
     id ??= fresh!.id;
-    // Autotrack was asked for on this frame before it had a mark: this mark starts it, here.
-    const starts = armed !== null && armed.frame === f && (armed.track === null ? !!fresh : armed.track === id);
     autoMarks.get(id)?.delete(f); // placed by hand now
     checked(id, f);
     edit(t('edit.mark', { n: f }), () => {
@@ -408,11 +405,8 @@
     });
     selected = id;
     cursor = p;
-    if (starts) {
-      toast(t('auto.running'));
-      void runAutotrack();
-      return true;
-    }
+    // Placing the tracker: stay on this frame, ready for Step or All.
+    if (trackerOn) return true;
     if (autoAdvance && f + clip.step <= lastStepFrame) index = f + clip.step; // FR-TRK-02
     return true;
   }
@@ -508,31 +502,56 @@
   }
   let autoTrackId: string | null = null;
   /**
-   * Autotrack pressed on a frame with no mark: the next mark on that frame (for that track, or the
-   * first track it makes) starts the run, without auto-advance. Moving to another frame, choosing
-   * a track, any other edit, undo or redo, or leaving Track cancels it.
+   * Autotrack, Step and All (FR-TRK-09, Simon): Autotrack places the tracker, a mark on this frame
+   * (a tap there does not move on) with the box the tracker matches drawn around it, sized by the
+   * student. Step then tracks one step forward and moves there; All goes forward to the end of the
+   * clip and back to its start.
    */
-  let armed = $state<{ frame: number; track: string | null } | null>(null);
+  let trackerOn = $state(false);
+  /** Tracker radius per track for this session: estimated when first placed, then the student's. */
+  let trackerR = $state<Record<string, number>>({});
+  const trackerMark = $derived(trackerOn && step === 'track' && selTrack && project ? (getMark(selTrack, nearestStep(project.clip, index)) ?? null) : null);
+  const trackerSize = $derived(selTrack ? trackerR[selTrack.id] : undefined);
+  /** The box the tracker will match, as the tracker clamps it near the frame edge. */
+  const tracker = $derived(trackerMark && trackerSize ? { at: trackerMark, half: templateHalf(fittedRadius(up.width, up.height, trackerMark, trackerSize)) } : null);
   $effect(() => {
-    if (armed && (step !== 'track' || !project || nearestStep(project.clip, index) !== armed.frame || selected !== armed.track)) armed = null;
+    if (step !== 'track') trackerOn = false;
   });
+  // A tracker placed on a track with no size yet: estimate the object's size from the frame.
+  $effect(() => {
+    const id = selTrack?.id;
+    const at = trackerMark;
+    const f = project ? nearestStep(project.clip, index) : index;
+    if (!id || !at || trackerSize || !source) return;
+    frameReader(source)(f)
+      .then((fr) => {
+        if (!trackerR[id]) trackerR = { ...trackerR, [id]: Math.max(3, Math.round(estimateRadius(fr, at))) };
+      })
+      .catch(() => undefined); // no estimate: the tracker estimates when it starts
+  });
+  function setTrackerSize(r: number) {
+    if (selTrack) trackerR = { ...trackerR, [selTrack.id]: r };
+  }
   $effect(() => {
     // Leaving Track, choosing another track, or playing the video stops a run.
     if (auto && (step !== 'track' || selected !== autoTrackId || playing)) stopAuto();
   });
-  async function runAutotrack() {
+  async function runAutotrack(mode: 'step' | 'all') {
     if (!project || !source || auto) return;
     if (playing) frameBar?.togglePlay();
     const tr = selTrack;
     const from = nearestStep(project.clip, index);
     const at = tr && getMark(tr, from);
     if (!tr || !at) {
-      armed = { frame: from, track: tr?.id ?? null }; // track null: no track chosen yet
+      // Nothing to start from: place the tracker first.
+      trackerOn = true;
       toast(t('auto.needMark'));
       return;
     }
-    armed = null;
     const id = tr.id;
+    // The student's tracker size while Autotrack is on (the box they see); else estimated from the mark.
+    const radius = trackerOn ? trackerR[id] : undefined;
+    if (mode === 'all') trackerOn = false;
     autoTrackId = id;
     const run = (auto = { stop: false, frame: from, marked: 0 });
     const mine = autoMarks.get(id) ?? new Set<number>();
@@ -547,9 +566,10 @@
       const now = project!.tracks.find((x) => x.id === id) ?? tr;
       return markedSteps(now, project!.clip).map((f) => [f, ...getMark(now, f)!] as [number, number, number]);
     };
+    const ahead = frames.filter((f) => f > from);
     const passes = [
-      { backward: false, steps: frames.filter((f) => f > from), history: () => marksNow().filter((h) => h[0] < from) },
-      { backward: true, steps: frames.filter((f) => f < from).reverse(), history: () => marksNow().filter((h) => h[0] > from) },
+      { backward: false, steps: mode === 'step' ? ahead.slice(0, 1) : ahead, history: () => marksNow().filter((h) => h[0] < from) },
+      { backward: true, steps: mode === 'step' ? [] : frames.filter((f) => f < from).reverse(), history: () => marksNow().filter((h) => h[0] > from) },
     ];
     // One undo entry for the whole run, made at its first mark (a run that marks nothing leaves
     // none); the marks then go straight into the project.
@@ -570,6 +590,7 @@
             steps: pass.steps,
             backward: pass.backward,
             stepSize: project.clip.step,
+            radius,
             history: pass.history(),
             frame: reader,
             existing: (f) => {
@@ -611,6 +632,22 @@
     // Only flags on marks that are still automatic (an undo during the run may have taken them away).
     toCheck = { ...toCheck, [id]: [...flagged].filter((f) => mine.has(f)).sort((a, b) => a - b) };
     rebaseFitRange();
+    if (mode === 'step') {
+      // One step: move there when it was marked (or the student had marked it); else say why not.
+      const r = results[0];
+      const stoppedStep = run.stop || r?.end === 'stopped' || editSeq !== seq;
+      if (failed) toast(t('auto.failed', { n: run.marked, message: failed }));
+      else if (stoppedStep) return;
+      else if (!r) toast(t('auto.stepEnd'));
+      else if (r.end === 'edge') toast(t('auto.edge'));
+      else if (r.end === 'end' || r.end === 'mark') {
+        index = r.frame;
+        if (flagged.has(r.frame)) toast(t('auto.checkOne'));
+      } else if (r.end === 'left') toast(t('auto.stepLeft'));
+      else toast(t('auto.stepLost', { f: ahead[0]! }));
+      if (!(r && (r.end === 'end' || r.end === 'mark'))) index = from;
+      return;
+    }
     if (results.length && results.every((r) => r.end === 'edge')) {
       toast(t('auto.edge'));
       return;
@@ -684,7 +721,7 @@
     track: !!project && project.tracks.some((tr) => markedSteps(tr, project!.clip).length >= 3),
   });
   const hint = $derived(
-    step === 'scale' ? t('scale.hint') : step === 'axes' ? t('axes.hint') : step === 'track' && !hand ? t(armed ? 'auto.hintArmed' : autoAdvance ? 'track.hintAdvance' : 'track.hint') : undefined,
+    step === 'scale' ? t('scale.hint') : step === 'axes' ? t('axes.hint') : step === 'track' && !hand ? t(trackerOn ? (trackerMark ? 'auto.hintReady' : 'auto.hintPlace') : autoAdvance ? 'track.hintAdvance' : 'track.hint') : undefined,
   );
   const comingIn: Record<StepId, number> = { clip: 3, scale: 4, axes: 4, track: 5, analyse: 6, export: 7 };
 </script>
@@ -787,6 +824,7 @@
             {hand}
             bind:cursor
             check={checkList}
+            {tracker}
             onplace={place}
             onmovemark={moveMark}
             onloupe={(r) => (loupe = r)}
@@ -832,7 +870,13 @@
           autoRunning={!!auto}
           {nextCheck}
           checkCount={checkList.length}
-          onauto={runAutotrack}
+          {trackerOn}
+          {trackerSize}
+          trackerSide={tracker ? 2 * tracker.half + 1 : undefined}
+          ontracker={() => (trackerOn = !trackerOn)}
+          onsize={setTrackerSize}
+          onstepauto={() => runAutotrack('step')}
+          onall={() => runAutotrack('all')}
           onstopauto={stopAuto}
           oncheck={goToCheck}
         />

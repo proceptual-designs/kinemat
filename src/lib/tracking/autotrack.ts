@@ -449,15 +449,23 @@ export interface Tracker {
   step(f: Frame, pred: Point, rad: number): Match;
 }
 
+/** Half the side of the square template for an object of radius `r` (the box the tracker matches). */
+export const templateHalf = (r: number): number => Math.max(5, Math.round(1.25 * Math.max(3, r)));
+
+/** The radius the tracker uses at `at` in a `width` x `height` frame: near the edge, a smaller template that fits. */
+export function fittedRadius(width: number, height: number, at: Point, r: number): number {
+  const room = Math.min(at[0], at[1], width - at[0], height - at[1]) / 1.25 - 1.5;
+  return Math.max(3, Math.min(r, room));
+}
+
 /**
  * A tracker for the object at `at` on frame `f` (the student's mark). `radius` overrides the
  * estimated object size. Returns null if the mark is too near the edge of the frame for a template.
  */
 export function createTracker(f: Frame, at: Point, radius?: number): Tracker | null {
   // Near the edge of the frame, a smaller template that fits (an object entering the view).
-  const room = Math.min(at[0], at[1], f.width - at[0], f.height - at[1]) / 1.25 - 1.5;
-  const r = Math.max(3, Math.min(radius ?? estimateRadius(f, at), room));
-  const half = Math.max(5, Math.round(1.25 * r));
+  const r = fittedRadius(f.width, f.height, at, radius ?? estimateRadius(f, at));
+  const half = templateHalf(r);
   const s = Math.max(1, Math.ceil((2 * half + 1) / COARSE_SIDE));
   const halfC = Math.max(3, Math.round(half / s));
   const k = Math.max(1, Math.round((2 * half + 1) / FINE_SIDE));

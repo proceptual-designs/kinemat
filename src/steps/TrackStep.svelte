@@ -28,7 +28,13 @@
     autoRunning = false,
     nextCheck,
     checkCount = 0,
-    onauto,
+    trackerOn = false,
+    trackerSize,
+    trackerSide,
+    ontracker,
+    onsize,
+    onstepauto,
+    onall,
     onstopauto,
     oncheck,
   }: {
@@ -49,7 +55,15 @@
     /** The next of the selected track's marks to check, and how many there are. */
     nextCheck?: number;
     checkCount?: number;
-    onauto: () => void;
+    /** Placing the tracker (Autotrack pressed), and its size (object radius in image pixels). */
+    trackerOn?: boolean;
+    trackerSize?: number;
+    /** Side of the box the tracker matches, in image pixels (as drawn on the video). */
+    trackerSide?: number;
+    ontracker: () => void;
+    onsize: (r: number) => void;
+    onstepauto: () => void;
+    onall: () => void;
     onstopauto: () => void;
     oncheck: () => void;
   } = $props();
@@ -102,25 +116,42 @@
     {/if}
   </div>
 
-  <!-- Settings can hide the autotracker (Stop stays while a run is going, Check while there are
-       marks to check). -->
-  {#if showAuto || autoRunning || nextCheck !== undefined}
-  <div class="row">
-    {#if autoRunning}
+  <!-- Autotrack | Step | All (FR-TRK-09). Settings can hide it (Stop stays while a run is going,
+       Check while there are marks to check). -->
+  {#if autoRunning}
+    <div class="row">
       <button type="button" class="act stop" aria-label={t('auto.stopLabel')} onclick={onstopauto}>
         <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" /></svg>
         {t('auto.stop')}
       </button>
-    {:else if showAuto}
-      <button type="button" class="act" aria-label={sel ? t('auto.startLabel', { name: sel.name }) : t('auto.start')} onclick={onauto}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="2.5" /><path d="M8.5 15.5l4-5 3 2 4-6" /><path d="M16 6.5h3.5V10" /></svg>
+    </div>
+  {:else if showAuto}
+    <div class="row" role="group" aria-label={t('auto.group')}>
+      <button type="button" class="act" aria-pressed={trackerOn} aria-label={sel ? t('auto.startLabel', { name: sel.name }) : t('auto.start')} onclick={ontracker}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="1" stroke-dasharray="3 2" /><circle cx="12" cy="12" r="2.5" /></svg>
         {t('auto.start')}
       </button>
+      <button type="button" class="act" aria-label={sel ? t('auto.stepLabel', { name: sel.name }) : t('auto.step')} onclick={onstepauto}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h11M12 7l5 5-5 5M20 5v14" /></svg>
+        {t('auto.step')}
+      </button>
+      <button type="button" class="act" aria-label={sel ? t('auto.allLabel', { name: sel.name }) : t('auto.all')} onclick={onall}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4" /></svg>
+        {t('auto.all')}
+      </button>
+    </div>
+    {#if trackerOn && trackerSize !== undefined}
+      <div class="size">
+        <label for="trk-size">{t('auto.size')}</label>
+        <input id="trk-size" type="range" min="3" max="80" step="1" value={trackerSize} aria-valuetext={trackerSide ? t('auto.sizeValue', { n: trackerSide }) : undefined} oninput={(e) => onsize(Number(e.currentTarget.value))} />
+        <span class="sv">{trackerSide ? t('auto.sizeValue', { n: trackerSide }) : ''}</span>
+      </div>
     {/if}
-    {#if nextCheck !== undefined && !autoRunning}
+  {/if}
+  {#if nextCheck !== undefined && !autoRunning}
+    <div class="row">
       <button type="button" class="act check" aria-label={t('auto.checkLabel', { n: nextCheck, c: checkCount })} onclick={oncheck}>{t('auto.check', { n: nextCheck })}</button>
-    {/if}
-  </div>
+    </div>
   {/if}
   <!-- Announced once at the start (not every frame); the end comes as a notice. -->
   <p class="vh" role="status">{autoRunning ? t('auto.running') : ''}</p>
@@ -171,6 +202,11 @@
   .act.gap, .act.danger { color: var(--danger-ink); border-color: var(--danger-line); }
   .act.stop { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
   .act.check { border-style: dashed; border-width: 2px; }
+  .act[aria-pressed='true'] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+  .size { display: flex; align-items: center; gap: 10px; min-height: var(--tap); font-size: 14px; color: var(--ink-2); }
+  .size label { font-weight: 600; white-space: nowrap; }
+  .size input { flex: 1; min-width: 0; height: var(--tap); margin: 0; accent-color: var(--brand); }
+  .sv { font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 4.5em; text-align: right; }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   h2 { margin: 0; font-size: 18px; }
   .field { display: flex; flex-direction: column; gap: 6px; }

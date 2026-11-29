@@ -31,6 +31,7 @@
     hand,
     cursor = $bindable(),
     check = [],
+    tracker = null,
     onplace,
     onmovemark,
     onloupe,
@@ -49,6 +50,8 @@
     cursor: Point;
     /** The selected track's marks to check after autotracking (FR-TRK-09): drawn with a dashed ring. */
     check?: readonly number[];
+    /** The autotracker's box (FR-TRK-09): centred on the mark it starts from, `half` pixels each side. */
+    tracker?: { at: Point; half: number } | null;
     /** Place a mark; false if nothing was placed. */
     onplace: (p: Point) => boolean;
     onmovemark: (p: Point) => void;
@@ -250,6 +253,11 @@
           <circle cx={p[0]} cy={p[1]} r={12 * k} fill="none" stroke="var(--check)" stroke-width={2 * k} stroke-dasharray="{4 * k} {3 * k}" aria-hidden="true" />
         {/if}
       {/each}
+    {/if}
+    {#if tracker}
+      {@const s = 2 * tracker.half + 1}
+      <rect x={tracker.at[0] - tracker.half - 0.5} y={tracker.at[1] - tracker.half - 0.5} width={s} height={s} fill="none" stroke="var(--video-bg)" stroke-width={4 * k} aria-hidden="true" />
+      <rect x={tracker.at[0] - tracker.half - 0.5} y={tracker.at[1] - tracker.half - 0.5} width={s} height={s} fill="none" stroke={sel ? trackStyle(sel).colour : 'var(--brand)'} stroke-width={2 * k} stroke-dasharray="{6 * k} {4 * k}" aria-hidden="true" />
     {/if}
     {#if sel && selMark}
       <Handle

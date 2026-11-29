@@ -46,13 +46,19 @@ Mark the object on each frame.
 - Drag a mark, or select it and use the arrow keys, to correct it. *Delete mark* removes it.
 - Missed frames show as gaps in the mark strip. *Go to gap* jumps to one. *Fill gaps by interpolation* fills them, but only do
   that if you are sure; otherwise leave gaps, because Kinemat never invents data across a gap.
-- **Autotrack** follows the object for you: on any frame where the object is clear (the middle of the clip is fine),
-  tap *Autotrack*, then tap the object (or tap *Autotrack* on a frame you have already marked). Kinemat marks forward to the end of the clip and back to its start, in each direction
-  stopping early if the object leaves the view or is lost, or at a mark you placed yourself. *Stop* ends it early; one *Undo* takes back the whole run. Where it
-  had to find the object again, the mark gets a dashed amber ring and *Check: frame n* takes you to it. If it
-  loses the object, mark it on that frame and tap *Autotrack* again. Check the trail: autotracking works best on a
-  ball or cart that stands out from the background, and cannot tell two identical objects apart after they touch.
-  A teacher who wants students to mark by hand can hide Autotrack in *Settings* (Kinemat menu on the Home screen).
+- **Autotrack** follows the object for you, with three buttons: *Autotrack*, *Step* and *All*.
+  - *Autotrack* places the tracker: tap the object on any frame where it is clear (the middle of the clip is fine).
+    Kinemat stays on that frame and draws a dashed box around the mark: the patch it looks for on other frames. Use
+    *Tracker size* to fit the box to the object (a little bigger than the object is best).
+  - *Step* tracks one step forward and moves there, so you can follow it a step at a time and correct any mark.
+  - *All* marks forward to the end of the clip and back to its start, in each direction stopping early if the object
+    leaves the view or is lost, or at a mark you placed yourself. *Stop* ends it early; one *Undo* takes back the
+    whole run.
+
+  Where it had to find the object again, the mark gets a dashed amber ring and *Check: frame n* takes you to it. If it
+  loses the object, mark it on that frame and tap *All* again. Check the trail: autotracking works best on a ball or
+  cart that stands out from the background, and cannot tell two identical objects apart after they touch. A teacher
+  who wants students to mark by hand can hide the autotracker in *Settings* (Kinemat menu on the Home screen).
 - **Add track** marks a second object (up to 8), each with its own colour and shape. Track options also show a trail
   and velocity and acceleration arrows on the video.
 

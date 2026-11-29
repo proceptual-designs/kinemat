@@ -158,16 +158,25 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     await openSample(page, 'Thrown ball');
     await setScale(page, t);
     await page.getByRole('button', { name: /^4\. Track/ }).click();
-    // Autotrack on a frame in mid-flight with no mark yet: it asks for a mark, and that one mark
-    // starts it (no stepping back): back through the launch to the start, and forward through the
-    // bounce until the ball leaves the view.
+    // All with nothing to start from asks for the tracker. Autotrack, a tap on the ball in mid-flight
+    // (it stays on that frame), then All: back through the launch to the start, and forward through
+    // the bounce until the ball leaves the view.
     const mid = Math.round((num(t.truth.launchTime) + num(t.truth.flightTime) / 2) * t.fps);
     await markFrames(page, t.positions, mid, 0, t);
-    await page.getByRole('button', { name: /^Autotrack/ }).click();
-    await expect(page.getByText('Mark the object on this frame first.')).toBeVisible();
-    await expect(page.getByText('Tap the object: Autotrack starts from your mark')).toBeVisible();
+    await page.getByRole('button', { name: /^All/ }).click();
+    await expect(page.getByText('Place the tracker first: tap the object on this frame.')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Autotrack/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText('Tap the object to place the tracker')).toBeVisible();
     const [bx, by] = await toScreen(page, t, t.positions[mid]!);
     await page.mouse.click(bx, by);
+    await expect(page.getByRole('slider', { name: /Video/ })).toHaveAttribute('aria-valuenow', String(mid)); // no auto-advance
+    // The box is sized from the ball (an estimate the student can change).
+    const size = page.getByRole('slider', { name: 'Tracker size' });
+    await expect(size).toBeVisible();
+    expect(Number(await size.inputValue())).toBeGreaterThanOrEqual(5);
+    expect(Number(await size.inputValue())).toBeLessThanOrEqual(30);
+    await expect(page.getByText(/^Fit the box to the object, then Step or All/)).toBeVisible();
+    await page.getByRole('button', { name: /^All: track Object 1 forward to the end/ }).click();
     await expect(page.getByText(/^Autotrack marked \d+ frames, from frame 0 to/)).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole('slider', { name: /Video/ })).toHaveAttribute('aria-valuenow', String(mid)); // back at the mark
     const inViewCount = inView(t, t.positions, 0);
@@ -290,7 +299,7 @@ test.describe('sample projects (FR-PRJ-06)', () => {
       await markFrames(page, pos, 0, 1, t);
       await video.focus();
       await page.keyboard.press('Home');
-      await page.getByRole('button', { name: /^Autotrack/ }).click();
+      await page.getByRole('button', { name: new RegExp(`^All: track Object ${i + 1} forward to the end`) }).click();
       // Done when the run has marked this cart up to the collision and beyond, and stopped.
       const chip = page.getByRole('button', { name: new RegExp(`^Object ${i + 1}, `) });
       await expect.poll(async () => Number(/, (\d+)/.exec((await chip.getAttribute('aria-label')) ?? '')?.[1] ?? 0), { timeout: 60_000 }).toBeGreaterThan(100);
@@ -315,6 +324,31 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     const pAfter = num(t.truth.massA) * after(xa) + num(t.truth.massB) * after(xb);
     expect(Math.abs(pBefore / num(t.truth.momentum) - 1)).toBeLessThan(0.01);
     expect(Math.abs(pAfter / pBefore - 1)).toBeLessThan(0.02);
+  });
+
+  test('Colliding carts, autotracked a step at a time (FR-TRK-09): each Step marks the next frame and moves there', async ({ page }) => {
+    const { truth: t } = clip('collision');
+    await openSample(page, 'Colliding carts');
+    await page.getByRole('button', { name: /^4\. Track/ }).click();
+    const video = page.getByRole('slider', { name: /Video/ });
+    // Cart A is moving from frame 15 (0.5 s).
+    await markFrames(page, t.positions, 20, 0, t);
+    await page.getByRole('button', { name: /^Autotrack/ }).click();
+    const [x, y] = await toScreen(page, t, t.positions[20]!);
+    await page.mouse.click(x, y);
+    await expect(video).toHaveAttribute('aria-valuenow', '20');
+    await expect(page.getByRole('slider', { name: 'Tracker size' })).toBeVisible();
+    const stepBtn = page.getByRole('button', { name: /^Step: track Object 1 one step forward/ });
+    for (const f of [21, 22, 23]) {
+      await stepBtn.click();
+      await expect(video).toHaveAttribute('aria-valuenow', String(f));
+    }
+    await expect(page.getByRole('button', { name: 'Object 1, 4', exact: true })).toBeVisible();
+    // The tracker follows: its box is on the new mark, still sized.
+    await expect(page.getByRole('slider', { name: 'Tracker size' })).toBeVisible();
+    // Each Step is its own undo step.
+    await page.getByRole('button', { name: /^Undo/ }).click();
+    await expect(page.getByRole('button', { name: 'Object 1, 3', exact: true })).toBeVisible();
   });
 
   test('samples open with no network once the app has loaded (NFR-OFF-01)', async ({ page, context }) => {
