@@ -220,6 +220,7 @@
     rebaseFitRange();
     historyTick++;
     editSeq++;
+    armed = null; // any other change cancels a waiting Autotrack (place() checks it first)
     changed();
   }
   function restore(e: Editable) {
@@ -241,6 +242,7 @@
     }
     historyTick++;
     editSeq++;
+    armed = null;
     changed();
   }
   // Undo and redo are not offered on Export: an Undo notice from an earlier step closes there.
@@ -396,6 +398,8 @@
       return false;
     }
     id ??= fresh!.id;
+    // Autotrack was asked for on this frame before it had a mark: this mark starts it, here.
+    const starts = armed !== null && armed.frame === f && (armed.track === null ? !!fresh : armed.track === id);
     autoMarks.get(id)?.delete(f); // placed by hand now
     checked(id, f);
     edit(t('edit.mark', { n: f }), () => {
@@ -404,6 +408,11 @@
     });
     selected = id;
     cursor = p;
+    if (starts) {
+      toast(t('auto.running'));
+      void runAutotrack();
+      return true;
+    }
     if (autoAdvance && f + clip.step <= lastStepFrame) index = f + clip.step; // FR-TRK-02
     return true;
   }
@@ -498,6 +507,15 @@
     if (auto) auto.stop = true;
   }
   let autoTrackId: string | null = null;
+  /**
+   * Autotrack pressed on a frame with no mark: the next mark on that frame (for that track, or the
+   * first track it makes) starts the run, without auto-advance. Moving to another frame, choosing
+   * a track, any other edit, undo or redo, or leaving Track cancels it.
+   */
+  let armed = $state<{ frame: number; track: string | null } | null>(null);
+  $effect(() => {
+    if (armed && (step !== 'track' || !project || nearestStep(project.clip, index) !== armed.frame || selected !== armed.track)) armed = null;
+  });
   $effect(() => {
     // Leaving Track, choosing another track, or playing the video stops a run.
     if (auto && (step !== 'track' || selected !== autoTrackId || playing)) stopAuto();
@@ -509,9 +527,11 @@
     const from = nearestStep(project.clip, index);
     const at = tr && getMark(tr, from);
     if (!tr || !at) {
+      armed = { frame: from, track: tr?.id ?? null }; // track null: no track chosen yet
       toast(t('auto.needMark'));
       return;
     }
+    armed = null;
     const id = tr.id;
     autoTrackId = id;
     const run = (auto = { stop: false, frame: from, marked: 0 });
@@ -664,7 +684,7 @@
     track: !!project && project.tracks.some((tr) => markedSteps(tr, project!.clip).length >= 3),
   });
   const hint = $derived(
-    step === 'scale' ? t('scale.hint') : step === 'axes' ? t('axes.hint') : step === 'track' && !hand ? t(autoAdvance ? 'track.hintAdvance' : 'track.hint') : undefined,
+    step === 'scale' ? t('scale.hint') : step === 'axes' ? t('axes.hint') : step === 'track' && !hand ? t(armed ? 'auto.hintArmed' : autoAdvance ? 'track.hintAdvance' : 'track.hint') : undefined,
   );
   const comingIn: Record<StepId, number> = { clip: 3, scale: 4, axes: 4, track: 5, analyse: 6, export: 7 };
 </script>

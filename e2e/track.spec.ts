@@ -149,9 +149,12 @@ test.describe('Track step', () => {
     expect((await autoBtn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await autoBtn.click();
     await expect(page.getByText('Mark the object on this frame first.')).toBeVisible();
+    // The next mark on this frame will start it: the hint says so (choosing another track cancels it).
+    await expect(page.getByText('Tap the object: Autotrack starts from your mark')).toBeVisible();
 
     // AT-07: close straight after placing a mark; it is there on reopen.
     await page.getByRole('button', { name: /^ball, 6$/ }).click();
+    await expect(page.getByText('Tap the object: Autotrack starts from your mark')).toHaveCount(0);
     await stage.focus();
     await page.keyboard.press('End');
     const last = await frame(page);

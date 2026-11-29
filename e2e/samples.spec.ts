@@ -158,17 +158,16 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     await openSample(page, 'Thrown ball');
     await setScale(page, t);
     await page.getByRole('button', { name: /^4\. Track/ }).click();
-    // Autotrack needs a mark to start from.
+    // Autotrack on a frame in mid-flight with no mark yet: it asks for a mark, and that one mark
+    // starts it (no stepping back): back through the launch to the start, and forward through the
+    // bounce until the ball leaves the view.
+    const mid = Math.round((num(t.truth.launchTime) + num(t.truth.flightTime) / 2) * t.fps);
+    await markFrames(page, t.positions, mid, 0, t);
     await page.getByRole('button', { name: /^Autotrack/ }).click();
     await expect(page.getByText('Mark the object on this frame first.')).toBeVisible();
-    // One mark on the ball in mid-flight, then autotrack: back through the launch to the start, and
-    // forward through the bounce until the ball leaves the view.
-    const mid = Math.round((num(t.truth.launchTime) + num(t.truth.flightTime) / 2) * t.fps);
-    await markFrames(page, t.positions, mid, 1, t);
-    await page.getByRole('slider', { name: /Video/ }).focus();
-    await page.keyboard.press('ArrowLeft');
-    await expect(page.getByRole('slider', { name: /Video/ })).toHaveAttribute('aria-valuenow', String(mid));
-    await page.getByRole('button', { name: /^Autotrack/ }).click();
+    await expect(page.getByText('Tap the object: Autotrack starts from your mark')).toBeVisible();
+    const [bx, by] = await toScreen(page, t, t.positions[mid]!);
+    await page.mouse.click(bx, by);
     await expect(page.getByText(/^Autotrack marked \d+ frames, from frame 0 to/)).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole('slider', { name: /Video/ })).toHaveAttribute('aria-valuenow', String(mid)); // back at the mark
     const inViewCount = inView(t, t.positions, 0);
