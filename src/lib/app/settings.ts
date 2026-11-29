@@ -3,7 +3,7 @@
  * video decoder to ask for. The theme is kept by src/lib/ui/theme.ts (public/theme.js reads it
  * before the first paint).
  */
-import { asRounding, type Rounding } from '../analysis/format';
+import { asNotation, asRounding, type Notation, type Rounding } from '../analysis/format';
 import type { DecoderChoice } from '../video/codecs';
 
 export type { DecoderChoice };
@@ -56,6 +56,11 @@ export function applyTextSize(root: HTMLElement = document.documentElement): voi
 /** How the table rounds its values (FR-ANL-10). */
 export const storedRounding = (): Rounding => asRounding(read(ROUNDING));
 export const storeRounding = (r: Rounding): void => write(ROUNDING, r === 'auto' ? null : r);
+
+const NOTATION = 'kinemat.notation';
+/** How very large and small values are written on screen (exports always use 1.5e-7). */
+export const storedNotation = (): Notation => asNotation(read(NOTATION));
+export const storeNotation = (n: Notation): void => write(NOTATION, n === 'class' ? null : n);
 
 /** Step hints put away (swiped or ×), by key; Settings brings them back. */
 export function parseHiddenHints(v: string | null): string[] {

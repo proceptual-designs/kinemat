@@ -5,6 +5,7 @@
  * and range written underneath. The window is the one on screen (a saved pan and zoom), or the
  * data's own. Light colours only, whatever the app's theme, so it prints and pastes well.
  */
+import { formatValue } from '../analysis/format';
 import { axisBounds, minMax, niceTicks } from '../analysis/columns';
 import { evaluatePoly, formatPM } from '../analysis/fit';
 import { coefficientUnit, columnLabel, type GraphModel, type ModelSeries } from '../analysis/graphModel';
@@ -20,11 +21,8 @@ export function escapeXml(s: string): string {
 }
 
 const fmtTick = (v: number, d: number) => (v === 0 ? '0' : v.toFixed(d)).replace(/^-/, '−');
-const fmt = (v: number) => {
-  if (!Number.isFinite(v)) return '—';
-  const d = v === 0 ? 3 : Math.max(0, Math.min(6, 2 - Math.floor(Math.log10(Math.abs(v)))));
-  return v.toFixed(d).replace(/^-/, '−');
-};
+/** Values as on the Analyse screen (powers of ten as written in class for very large or small ones). */
+const fmt = (v: number) => formatValue(v);
 
 /** The fit's equation, as on the Analyse fit card: "y = A t² + B t + C". */
 export function equation(model: Pick<GraphModel, 'xCol' | 'yCol'>, degree: number): string {

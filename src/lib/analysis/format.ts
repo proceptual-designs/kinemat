@@ -8,30 +8,52 @@ export const ROUNDINGS: readonly Rounding[] = ['auto', 'dp1', 'dp2', 'dp3', 'dp4
 
 export const asRounding = (v: unknown): Rounding => (ROUNDINGS.includes(v as Rounding) ? (v as Rounding) : 'auto');
 
+/**
+ * How very large and very small values are written on screen (Settings): 'class' as in class,
+ * 1.5 × 10⁻⁷, or 'e' as computers and spreadsheets write it, 1.5e-7. Exports always use 1.5e-7,
+ * which spreadsheets read.
+ */
+export type Notation = 'class' | 'e';
+export const asNotation = (v: unknown): Notation => (v === 'e' ? 'e' : 'class');
+
+/**
+ * Outside this range of sizes (|v| < 10⁻⁴ or ≥ 10⁹, judged after rounding to three figures, so
+ * values that round alike are written alike) a value is written in powers of ten.
+ */
+export function tooSmallOrBig(v: number): boolean {
+  const r = Math.abs(Number(v.toPrecision(3)));
+  return r !== 0 && (r < 1e-4 || r >= 1e9);
+}
+
 const SUP: Record<string, string> = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
 
-/** n significant figures in scientific notation, as written in class: 1.5 × 10⁻⁷. */
-function scientific(v: number, n: number): string {
+/** n significant figures in powers of ten: 1.5 × 10⁻⁷ as in class, or 1.5e-7. */
+function scientific(v: number, n: number, notation: Notation): string {
   const [m, e] = v.toExponential(n - 1).split('e');
+  if (notation === 'e') return `${m}e${Number(e) < 0 ? '−' : ''}${Math.abs(Number(e))}`;
   const exp = String(Number(e)).replace(/./g, (c) => SUP[c] ?? c);
   return `${m} × 10${exp}`;
 }
 
 /** A value as shown: "—" for a gap, a true minus sign for negatives. */
-export function formatValue(v: number, r: Rounding = 'auto'): string {
+export function formatValue(v: number, r: Rounding = 'auto', notation: Notation = 'class'): string {
   if (!Number.isFinite(v)) return '—';
   let s: string;
-  if (r === 'auto') {
+  if (r === 'auto' && tooSmallOrBig(v)) {
+    // Not 0.000000 for 1.5 × 10⁻⁷: about three significant figures in powers of ten.
+    s = scientific(v, 3, notation);
+  } else if (r === 'auto') {
     // About three significant figures, never more than six decimal places.
     const d = v === 0 ? 3 : Math.max(0, Math.min(6, 2 - Math.floor(Math.log10(Math.abs(v)))));
     s = v.toFixed(d);
   } else if (r.startsWith('dp')) {
-    s = v.toFixed(Number(r.slice(2)));
+    // A fixed number of places would show 1.5 × 10⁻⁷ as 0.00: powers of ten there instead.
+    s = tooSmallOrBig(v) ? scientific(v, Number(r.slice(2)) + 1, notation) : v.toFixed(Number(r.slice(2)));
   } else {
     const n = Number(r.slice(2));
     // Fixed notation for everyday sizes; exponent notation only for very large or small values.
     const mag = v === 0 ? 0 : Math.floor(Math.log10(Math.abs(v)));
-    if (mag < -4 || mag >= 9) s = scientific(v, n);
+    if (mag < -4 || mag >= 9) s = scientific(v, n, notation);
     else {
       // Rounded at the n-th figure; that can carry into the next power of ten (9.996 to 10.0).
       const k = mag - n + 1; // power of ten of the last kept figure

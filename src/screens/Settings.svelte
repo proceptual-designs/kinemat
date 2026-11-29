@@ -3,15 +3,17 @@
    * Settings (FR-SET-02 and more), kept on this device: appearance, whether the autotracker is
    * shown, and which video decoder to ask for.
    */
-  import { ROUNDINGS, type Rounding } from '../lib/analysis/format';
+  import { ROUNDINGS, type Notation, type Rounding } from '../lib/analysis/format';
   import {
     hiddenHints,
     showAllHints,
     storedDecoder,
+    storedNotation,
     storedRounding,
     storedShowAutotrack,
     storedTextSize,
     storeDecoder,
+    storeNotation,
     storeRounding,
     storeShowAutotrack,
     storeTextSize,
@@ -28,6 +30,7 @@
   let hintsHidden = $state(hiddenHints().length);
   let textSize = $state<TextSize>(storedTextSize());
   let rounding = $state<Rounding>(storedRounding());
+  let notation = $state<Notation>(storedNotation());
   const sizes: { value: TextSize; label: StringKey }[] = [
     { value: 'standard', label: 'options.textStandard' },
     { value: 'large', label: 'options.textLarge' },
@@ -88,6 +91,17 @@
         {#each ROUNDINGS as r (r)}<option value={r}>{roundingLabel(r)}</option>{/each}
       </select>
       <p class="muted">{t('options.roundingNote')}</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>{t('options.notation')}</legend>
+      {#each [{ value: 'class', label: 'options.notationClass', note: 'options.notationClassNote' }, { value: 'e', label: 'options.notationE', note: 'options.notationENote' }] as const as o (o.value)}
+        <label class="choice">
+          <input type="radio" name="notation" value={o.value} bind:group={notation} onchange={() => storeNotation(o.value)} />
+          <span class="grow">{t(o.label)}<span class="note"> · {t(o.note)}</span></span>
+        </label>
+      {/each}
+      <p class="muted">{t('options.notationExport')}</p>
     </fieldset>
 
     <fieldset>

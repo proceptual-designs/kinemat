@@ -157,5 +157,15 @@ test.describe('Settings', () => {
     expect(xs.length).toBeGreaterThan(0);
     for (const c of xs) expect(c).toMatch(/\.\d{4}$/);
   });
+
+  test('very large and small numbers: as in class by default, or as computers write them; kept', async ({ page }) => {
+    await openSettings(page);
+    await expect(page.getByRole('radio', { name: /^1\.5 × 10⁻⁷/ })).toBeChecked();
+    await page.getByRole('radio', { name: /^1\.5e−7/ }).check();
+    expect(await page.evaluate(() => localStorage.getItem('kinemat.notation'))).toBe('e');
+    await page.reload();
+    await expect(page.getByRole('radio', { name: /^1\.5e−7/ })).toBeChecked();
+    await expect(page.getByText('Exported data always writes these as 1.5e-7, which spreadsheets read.')).toBeVisible();
+  });
 });
 

@@ -12,7 +12,7 @@
   import { COLUMN_DIMS, COLUMN_IDS, coefficientDim, unitText, type ColumnId, type Estimator } from '../lib/analysis/columns';
   import { formatPM, residualPattern } from '../lib/analysis/fit';
   import { formatValue } from '../lib/analysis/format';
-  import { storedRounding } from '../lib/app/settings';
+  import { storedNotation, storedRounding } from '../lib/app/settings';
   import { columnLabel, FAMILIES, familyOf, graphModel, shownIds, type Family, type ModelSeries } from '../lib/analysis/graphModel';
   import type { GraphWindow } from '../lib/analysis/graphView';
   import { t, type StringKey } from '../lib/i18n';
@@ -81,10 +81,12 @@
   const colUnit = (c: ColumnId) => unitText(COLUMN_DIMS[c], unit);
   const colLabel = (c: ColumnId) => columnLabel(c, unit);
   const colName = (c: ColumnId) => t(`col.${c}` as StringKey);
-  const fmt = (v: number) => formatValue(v);
+  const fmt = (v: number) => formatValue(v, 'auto', notation);
   /** Table values, rounded as chosen in Settings (FR-ANL-10). */
   const rounding = storedRounding();
-  const cell = (v: number) => formatValue(v, rounding);
+  /** Very large and small values: 1.5 × 10⁻⁷ or 1.5e−7 (Settings). */
+  const notation = storedNotation();
+  const cell = (v: number) => formatValue(v, rounding, notation);
 
   /** The saved graph, or the one a new project starts with: time and y, every track shown. */
   const spec = (): GraphSpec => graph ?? { x: xCol, y: yCol, tracks: tracks.map((tr) => tr.id) };

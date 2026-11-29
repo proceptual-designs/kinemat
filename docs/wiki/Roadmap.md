@@ -12,7 +12,8 @@ page is a plain summary. Plans change; nothing here is a promise of dates.
 - Five animated sample projects with known answers
 - Works offline after the first visit; installs as an app; checks for updates on the Home screen
 - Keyboard access throughout, light, dark and high-contrast colours
-- Settings (Kinemat menu): appearance, text size, rounding in tables, the video decoder, hints, and hiding the autotracker
+- Settings (Kinemat menu): appearance, text size, rounding in tables, how very large and small numbers are written,
+  the video decoder, hints, and hiding the autotracker
 
 ## Next
 
