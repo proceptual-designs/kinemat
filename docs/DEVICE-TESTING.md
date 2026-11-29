@@ -53,6 +53,9 @@ Please note the device model, browser version and each number.
   an iPhone video in "Most Compatible" usually has them). Step slowly through 20 frames of a ball in motion.
   Expected: the ball moves smoothly forward, never jumping back and forth. If the decoder gets the order
   wrong, Kinemat should open the video with the "Frame timing approximate" badge instead.
+- Stale frames (seen on a Pixel 6 with the hardware decoder, now avoided by the software one): autotrack
+  the Colliding carts sample. Expected: every mark sits on its cart; none stays put for several frames
+  while the cart moves. Repeat with a phone video in HEVC, which usually still uses the hardware decoder.
 - A WebM or screen recording: opens with the "Frame timing approximate" badge.
 - A non-video file: a plain message with a next step.
 

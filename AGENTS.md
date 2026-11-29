@@ -155,7 +155,9 @@ checks in `docs/DEVICE-TESTING.md`. On 2026-11-28 `check` (0 errors), `test` (28
 WebKit on Windows cannot open OPFS at all, so the app shows its "cannot store videos" message there); quota
 errors on a genuinely full device; persistent-storage prompts; WebCodecs on Safari and Firefox (including the
 B-frame order bug in AT-13); HEVC phone video; real 1080p and 240 fps clips against NFR-PERF-01 and -03; the
-fallback path's frame accuracy on real devices.
+fallback path's frame accuracy on real devices. Checked on a Pixel 6 (Chrome 158, 2026-11-29): its hardware H.264
+decoder returned stale frames, so WebCodecs now prefers the software decoder up to 1080p (DECISIONS); HEVC and
+4K still use the hardware decoder and are not checked for stale frames.
 
 ### Known gaps to fix in the step that touches them
 

@@ -27,3 +27,29 @@ export function rotationFromMatrix(matrix: ArrayLike<number> | undefined): 0 | 9
 export function uprightSize(width: number, height: number, rotation: 0 | 90 | 180 | 270): { width: number; height: number } {
   return rotation === 90 || rotation === 270 ? { width: height, height: width } : { width, height };
 }
+
+/** Largest picture (in pixels) decoded in software: 1080p. Larger videos are left to the hardware decoder. */
+export const SOFTWARE_MAX_PIXELS = 1920 * 1088;
+
+/**
+ * The decoder setup to use: the browser's software decoder when it has one for this video and the
+ * picture is 1080p or smaller, else whatever it offers; null when it cannot decode the video at
+ * all (FR-MED-02).
+ *
+ * Software first because of frame accuracy (FR-CLP-07, AT-02): on a Pixel 6 (Android 17,
+ * Chrome 158) the hardware H.264 decoder returned the previous picture, with the right
+ * timestamp, for the last 6 to 8 frames of every decode window, so the video and the
+ * autotracker showed and measured the wrong frame. The software decoder got every frame right,
+ * and was faster at the sizes Kinemat steps through (1080p: about 50 against 19 frames a second).
+ * Above 1080p (4K) a software decoder may be too slow on low-end devices (NFR-PERF-01), so those
+ * stay with the hardware decoder; the worker also falls back to it if the software one fails.
+ */
+export async function chooseDecoder(
+  config: VideoDecoderConfig,
+  isSupported: (c: VideoDecoderConfig) => Promise<{ supported?: boolean }>,
+): Promise<VideoDecoderConfig | null> {
+  const ok = (c: VideoDecoderConfig) => isSupported(c).then((s) => !!s.supported, () => false);
+  const software: VideoDecoderConfig = { ...config, hardwareAcceleration: 'prefer-software' };
+  if ((config.codedWidth ?? 0) * (config.codedHeight ?? 0) <= SOFTWARE_MAX_PIXELS && (await ok(software))) return software;
+  return (await ok(config)) ? config : null;
+}

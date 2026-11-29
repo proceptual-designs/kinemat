@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codecName, rotationFromMatrix, uprightSize } from './codecs';
+import { chooseDecoder, codecName, rotationFromMatrix, uprightSize } from './codecs';
 
 const ONE = 65536;
 
@@ -24,5 +24,25 @@ describe('rotationFromMatrix', () => {
   it('swaps width and height for portrait rotations', () => {
     expect(uprightSize(1920, 1080, 90)).toEqual({ width: 1080, height: 1920 });
     expect(uprightSize(1920, 1080, 180)).toEqual({ width: 1920, height: 1080 });
+  });
+});
+
+describe('chooseDecoder', () => {
+  const base: VideoDecoderConfig = { codec: 'avc1.64001f', codedWidth: 1920, codedHeight: 1080 };
+  it('prefers the software decoder when the browser has one', async () => {
+    const c = await chooseDecoder(base, async () => ({ supported: true }));
+    expect(c).toEqual({ ...base, hardwareAcceleration: 'prefer-software' });
+  });
+  it('leaves videos larger than 1080p to the hardware decoder', async () => {
+    const big = { ...base, codedWidth: 3840, codedHeight: 2160 };
+    expect(await chooseDecoder(big, async () => ({ supported: true }))).toEqual(big);
+  });
+  it('uses what the browser offers when it has no software decoder (HEVC on many phones)', async () => {
+    const c = await chooseDecoder(base, async (x) => ({ supported: x.hardwareAcceleration !== 'prefer-software' }));
+    expect(c).toEqual(base);
+  });
+  it('returns null when the video cannot be decoded, including when the check itself fails', async () => {
+    expect(await chooseDecoder(base, async () => ({ supported: false }))).toBeNull();
+    expect(await chooseDecoder(base, () => Promise.reject(new Error('no')))).toBeNull();
   });
 });

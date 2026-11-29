@@ -232,8 +232,8 @@ test.describe('hardening (step 8)', () => {
     const fwd = await stepRun('ArrowRight');
     const back = await stepRun('ArrowLeft');
     console.log(`1080p step p95 forwards ${p95(fwd)} ms, backwards ${p95(back)} ms`);
-    // The 100 ms target is for the reference Chromebook's hardware decoder (AT-12, measured there
-    // with ?diag=1). This PC decodes 1080p in software, often alongside other tests, so this only
+    // The 100 ms target is for the reference Chromebook (AT-12, measured there with ?diag=1; 1080p
+    // H.264 is decoded in software there too, see DECISIONS). This PC decodes 1080p in software, often alongside other tests, so this only
     // guards against regressions with a generous bound.
     expect(p95(fwd)).toBeLessThan(250);
     expect(p95(back)).toBeLessThan(250);
