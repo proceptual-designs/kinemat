@@ -28,6 +28,9 @@ export function uprightSize(width: number, height: number, rotation: 0 | 90 | 18
   return rotation === 90 || rotation === 270 ? { width: height, height: width } : { width, height };
 }
 
+/** The decoder asked for in Settings: Default (below), or Software or Hardware wherever the browser has one. */
+export type DecoderChoice = 'default' | 'software' | 'hardware';
+
 /** Largest picture (in pixels) decoded in software: 1080p. Larger videos are left to the hardware decoder. */
 export const SOFTWARE_MAX_PIXELS = 1920 * 1088;
 
@@ -43,13 +46,21 @@ export const SOFTWARE_MAX_PIXELS = 1920 * 1088;
  * and was faster at the sizes Kinemat steps through (1080p: about 50 against 19 frames a second).
  * Above 1080p (4K) a software decoder may be too slow on low-end devices (NFR-PERF-01), so those
  * stay with the hardware decoder; the worker also falls back to it if the software one fails.
+ *
+ * `choice` (Settings) overrides this: Software at any size, or Hardware, when the browser has that
+ * decoder for the video; otherwise whatever it offers.
  */
 export async function chooseDecoder(
   config: VideoDecoderConfig,
   isSupported: (c: VideoDecoderConfig) => Promise<{ supported?: boolean }>,
+  choice: DecoderChoice = 'default',
 ): Promise<VideoDecoderConfig | null> {
   const ok = (c: VideoDecoderConfig) => isSupported(c).then((s) => !!s.supported, () => false);
-  const software: VideoDecoderConfig = { ...config, hardwareAcceleration: 'prefer-software' };
-  if ((config.codedWidth ?? 0) * (config.codedHeight ?? 0) <= SOFTWARE_MAX_PIXELS && (await ok(software))) return software;
+  const small = (config.codedWidth ?? 0) * (config.codedHeight ?? 0) <= SOFTWARE_MAX_PIXELS;
+  const wanted: HardwareAcceleration | null = choice === 'hardware' ? 'prefer-hardware' : choice === 'software' || small ? 'prefer-software' : null;
+  if (wanted) {
+    const c: VideoDecoderConfig = { ...config, hardwareAcceleration: wanted };
+    if (await ok(c)) return c;
+  }
   return (await ok(config)) ? config : null;
 }

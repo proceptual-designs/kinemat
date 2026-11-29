@@ -10,6 +10,7 @@
   import Home from './screens/Home.svelte';
   import NewProject from './screens/NewProject.svelte';
   import About from './screens/About.svelte';
+  import Settings from './screens/Settings.svelte';
   import Workspace from './screens/Workspace.svelte';
 
   const library = new Library();
@@ -43,6 +44,8 @@
   <NewProject {library} {toast} />
 {:else if route.name === 'about'}
   <About />
+{:else if route.name === 'settings'}
+  <Settings />
 {:else if route.name === 'bin'}
   <Bin {library} {toast} />
 {:else if route.name === 'project'}

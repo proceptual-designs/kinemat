@@ -248,6 +248,10 @@
 
 <Sheet open={appMenu} onclose={() => (appMenu = false)} label={t('menu.app')} anchor={appMenuButton}>
   <h2 class="sheet-title menu-title"><AppIcon size={28} /> {t('app.name')}</h2>
+  <a class="mi" href={routeHref({ name: 'settings' })} onclick={() => (appMenu = false)}>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+    <span class="grow">{t('menu.settings')}</span>
+  </a>
   <a class="mi" href={routeHref({ name: 'about' })} onclick={() => (appMenu = false)}>
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.01" /></svg>
     <span class="grow">{t('menu.about')}</span>

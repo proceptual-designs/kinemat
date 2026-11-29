@@ -1,5 +1,5 @@
 /** FrameSource over WebCodecs in a worker, with a byte-capped frame cache on this side. */
-import { codecName } from './codecs';
+import { codecName, type DecoderChoice } from './codecs';
 import { FrameCache, frameBytes, missRange, prefetchRange, trimRange, windowFrames } from './frameCache';
 import type { FromWorker, OpenedInfo, ToWorker } from './protocol';
 import { VideoOpenError, type FrameSource } from './types';
@@ -19,6 +19,7 @@ export class WebCodecsSource implements FrameSource {
   readonly ptsUs: readonly number[];
   readonly approximateTiming = false;
   readonly codecLabel: string;
+  readonly decoder: string;
 
   private cache: FrameCache<ImageBitmap>;
   private waiters = new Map<number, Waiter[]>();
@@ -42,12 +43,13 @@ export class WebCodecsSource implements FrameSource {
     this.rotation = info.rotation;
     this.ptsUs = info.ptsUs;
     this.codecLabel = codecName(info.codec);
+    this.decoder = info.decoder;
     this.cache = new FrameCache<ImageBitmap>(capBytes);
     this.window = windowFrames(capBytes, info.width, info.height);
     worker.onmessage = (e: MessageEvent<FromWorker>) => this.onMessage(e.data);
   }
 
-  static open(file: File, capBytes = DEFAULT_CACHE_BYTES): Promise<WebCodecsSource> {
+  static open(file: File, capBytes = DEFAULT_CACHE_BYTES, decoder: DecoderChoice = 'default'): Promise<WebCodecsSource> {
     const worker = new Worker(new URL('./video.worker.ts', import.meta.url), { type: 'module' });
     return new Promise((resolve, reject) => {
       worker.onerror = (e) => {
@@ -62,7 +64,7 @@ export class WebCodecsSource implements FrameSource {
           reject(new VideoOpenError(m.message, m.kind, m.codec ? codecName(m.codec) : undefined));
         }
       };
-      const msg: ToWorker = { type: 'open', id: 0, file };
+      const msg: ToWorker = { type: 'open', id: 0, file, decoder };
       worker.postMessage(msg);
     });
   }

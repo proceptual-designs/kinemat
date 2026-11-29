@@ -14,6 +14,8 @@ export interface FrameSource {
   readonly approximateTiming: boolean;
   /** Plain codec name for messages, for example "H.264". */
   readonly codecLabel: string;
+  /** The WebCodecs decoder asked for (Settings), for the diagnostics readout; absent on the fallback path. */
+  readonly decoder?: string;
   /**
    * The decoded frame at `index`. The bitmap belongs to the source's byte-capped cache: draw it
    * straight away and do not keep it, because it may be closed once other frames are decoded.

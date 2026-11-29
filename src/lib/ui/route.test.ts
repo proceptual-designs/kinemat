@@ -25,3 +25,10 @@ describe('the About screen route', () => {
     expect(routeHref({ name: 'about' })).toBe('#/about');
   });
 });
+
+describe('the Settings screen route', () => {
+  it('round-trips', () => {
+    expect(parseRoute('#/settings')).toEqual({ name: 'settings' });
+    expect(routeHref({ name: 'settings' })).toBe('#/settings');
+  });
+});

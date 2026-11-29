@@ -1,0 +1,44 @@
+/**
+ * Settings kept on this device (not in projects): whether the autotracker is shown, and which
+ * video decoder to ask for. The theme is kept by src/lib/ui/theme.ts (public/theme.js reads it
+ * before the first paint).
+ */
+import type { DecoderChoice } from '../video/codecs';
+
+export type { DecoderChoice };
+
+const AUTOTRACK = 'kinemat.autotrack';
+const DECODER = 'kinemat.decoder';
+
+/** Choices made this session, for when storage is blocked: they then last until the page closes. */
+const memory = new Map<string, string | null>();
+
+function read(key: string): string | null {
+  if (memory.has(key)) return memory.get(key)!;
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function write(key: string, value: string | null): void {
+  memory.set(key, value);
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    // no storage: the in-memory copy above keeps the choice until the page closes
+  }
+}
+
+/** The autotracker is shown unless it was turned off. */
+export const parseShowAutotrack = (v: string | null): boolean => v !== 'off';
+export const parseDecoder = (v: string | null): DecoderChoice => (v === 'software' || v === 'hardware' ? v : 'default');
+
+export const storedShowAutotrack = (): boolean => parseShowAutotrack(read(AUTOTRACK));
+export const storedDecoder = (): DecoderChoice => parseDecoder(read(DECODER));
+
+/** Defaults are stored as no value, so a later change of default reaches everyone who kept it. */
+export const storeShowAutotrack = (on: boolean): void => write(AUTOTRACK, on ? null : 'off');
+export const storeDecoder = (d: DecoderChoice): void => write(DECODER, d === 'default' ? null : d);

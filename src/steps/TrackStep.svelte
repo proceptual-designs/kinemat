@@ -3,10 +3,14 @@
    *  sheet with the track's name, overlays, auto-advance, Fill gaps and Delete track. Marking
    *  itself happens on the video (TrackOverlay). */
   import Sheet from '../components/Sheet.svelte';
+  import { storedShowAutotrack } from '../lib/app/settings';
   import { t } from '../lib/i18n';
   import type { Clip, Track } from '../lib/project/schema';
   import { MAX_TRACKS, gapFrames, getMark, markedSteps, trackStyle } from '../lib/project/tracks';
   import { markerPath } from '../lib/ui/markers';
+
+  /** Settings: the autotracker can be hidden (read when the step opens; Settings is on Home). */
+  const showAuto = storedShowAutotrack();
 
   let {
     tracks,
@@ -98,13 +102,16 @@
     {/if}
   </div>
 
+  <!-- Settings can hide the autotracker (Stop stays while a run is going, Check while there are
+       marks to check). -->
+  {#if showAuto || autoRunning || nextCheck !== undefined}
   <div class="row">
     {#if autoRunning}
       <button type="button" class="act stop" aria-label={t('auto.stopLabel')} onclick={onstopauto}>
         <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" /></svg>
         {t('auto.stop')}
       </button>
-    {:else}
+    {:else if showAuto}
       <button type="button" class="act" aria-label={sel ? t('auto.startLabel', { name: sel.name }) : t('auto.start')} onclick={onauto}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="2.5" /><path d="M8.5 15.5l4-5 3 2 4-6" /><path d="M16 6.5h3.5V10" /></svg>
         {t('auto.start')}
@@ -114,6 +121,7 @@
       <button type="button" class="act check" aria-label={t('auto.checkLabel', { n: nextCheck, c: checkCount })} onclick={oncheck}>{t('auto.check', { n: nextCheck })}</button>
     {/if}
   </div>
+  {/if}
   <!-- Announced once at the start (not every frame); the end comes as a notice. -->
   <p class="vh" role="status">{autoRunning ? t('auto.running') : ''}</p>
 </section>

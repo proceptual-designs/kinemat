@@ -12,10 +12,11 @@ page is a plain summary. Plans change; nothing here is a promise of dates.
 - Five animated sample projects with known answers
 - Works offline after the first visit; installs as an app; checks for updates on the Home screen
 - Keyboard access throughout, light, dark and high-contrast colours
+- Settings (Kinemat menu): appearance, the video decoder, and hiding the autotracker
 
 ## Next
 
-- Settings: choose the colour theme and text size; rounding in tables
+- Settings: text size; rounding in tables
 - Graphs: pan and zoom
 - A progress screen on the very first visit
 - Exact frame times for more video types (WebM, fragmented MP4)

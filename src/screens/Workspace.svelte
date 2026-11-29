@@ -139,6 +139,7 @@
         opened.close(); // left before the video finished opening
         return;
       }
+      diag.decoder = opened.decoder ?? 'element';
       const stored = project.media.ptsUs;
       let dirty = false;
       if (stored.length === 0 && !opened.approximateTiming) {

@@ -3,6 +3,7 @@
  * fall back to the video element (approximate timing, with a badge); if neither can show it,
  * explain the cause and the next step in plain English (FR-MED-02, AT-11).
  */
+import { storedDecoder } from '../app/settings';
 import { t } from '../i18n';
 import { looksLikeMp4 } from './sniff';
 import { ElementSource } from './elementSource';
@@ -16,7 +17,7 @@ export async function openVideo(file: File): Promise<FrameSource> {
 
   if (looksLikeMp4(head) && typeof VideoDecoder !== 'undefined' && typeof Worker !== 'undefined') {
     try {
-      return await WebCodecsSource.open(file);
+      return await WebCodecsSource.open(file, undefined, storedDecoder());
     } catch (err) {
       if (err instanceof VideoOpenError) {
         // A frame-order failure means WebCodecs can decode this codec, just not in order here.

@@ -37,6 +37,15 @@ describe('chooseDecoder', () => {
     const big = { ...base, codedWidth: 3840, codedHeight: 2160 };
     expect(await chooseDecoder(big, async () => ({ supported: true }))).toEqual(big);
   });
+  it('follows the choice in Settings: software at any size, or hardware', async () => {
+    const big = { ...base, codedWidth: 3840, codedHeight: 2160 };
+    const yes = async () => ({ supported: true });
+    expect(await chooseDecoder(big, yes, 'software')).toEqual({ ...big, hardwareAcceleration: 'prefer-software' });
+    expect(await chooseDecoder(base, yes, 'hardware')).toEqual({ ...base, hardwareAcceleration: 'prefer-hardware' });
+    // No hardware decoder for this video: whatever the browser offers.
+    const noHw = async (x: VideoDecoderConfig) => ({ supported: x.hardwareAcceleration !== 'prefer-hardware' });
+    expect(await chooseDecoder(base, noHw, 'hardware')).toEqual(base);
+  });
   it('uses what the browser offers when it has no software decoder (HEVC on many phones)', async () => {
     const c = await chooseDecoder(base, async (x) => ({ supported: x.hardwareAcceleration !== 'prefer-software' }));
     expect(c).toEqual(base);
