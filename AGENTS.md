@@ -178,8 +178,8 @@ decoder returned stale frames, so WebCodecs now prefers the software decoder up 
   progress screen are still not built.
 - **Step 7 leftovers:** Allowing a re-encoded copy of the video
   for an analysis-only file (it would need re-timing the marks) is not built. No ZIP64, so project files stay under 4 GB.
-- **Step 6 leftovers:** graph pan and zoom (FR-ANL-04), the table rounding setting (FR-ANL-10, with Settings), saving
-  the estimator choice, and storing cached fit results in `project.fits` (export should compute them).
+- **Step 6 leftovers:** graph pan and zoom (FR-ANL-04), the table rounding setting (FR-ANL-10, with Settings), and
+  storing cached fit results in `project.fits` (export should compute them).
 - **CSP.** `style-src 'self'` with no `'unsafe-inline'` (checked 2026-11-30, `e2e/csp.spec.ts`): never set a
   style with a `style="..."` attribute in markup or `setAttribute('style')`; use `style:` directives or classes.
   Add `'wasm-unsafe-eval'` to `script-src` only if WASM ships.

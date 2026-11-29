@@ -130,6 +130,8 @@
     if (e === estimator) return;
     if (fit && !['t', 'x', 'y', 's'].includes(xCol)) onsetfit({ graph: 0, family, range: fullRangeOf(xCol, yCol, e) });
     estimator = e;
+    // Saved with the project's graph, so it is the same next time and on another device.
+    onsetgraph({ x: xCol, y: yCol, tracks: [], ...(graph ?? {}), estimator: e });
   }
   const setFamily = (f: Family) => onsetfit({ graph: 0, family: f, range: range ?? fullRange() });
   const setRange = (r: [number, number]) => onsetfit({ graph: 0, family, range: r });

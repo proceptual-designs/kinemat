@@ -116,6 +116,10 @@ test.describe('Analyse step', () => {
     await page.getByRole('button', { name: /^5\. Analyse/ }).click();
     await expect(page.getByLabel('Vertical axis')).toHaveValue('vy');
     await expect(page.getByLabel('Model to fit')).toHaveValue('quartic');
+    // So is the estimator (FR-ANL-03).
+    await page.getByRole('tab', { name: 'Table' }).click();
+    await expect(page.getByRole('button', { name: '5-point' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText('Velocity and acceleration: 5-point local quadratic (smoother).')).toBeVisible();
   });
   test('with two tracks, either can be analysed, on a phone', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 670 });

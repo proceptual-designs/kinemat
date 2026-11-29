@@ -50,6 +50,14 @@ describe('migrateProject', () => {
     expect(() => migrateProject({ ...good(), media: { ...good().media, sha256: '../../etc' } })).toThrow(/hash/);
   });
 
+  it('rejects a damaged graph (Analyse would fail on it), and keeps a saved estimator', () => {
+    expect(() => migrateProject({ ...good(), graphs: [{ x: 't', y: 'y' }] })).toThrow(/graph/);
+    expect(() => migrateProject({ ...good(), graphs: [{ x: 't', y: 'y', tracks: [1] }] })).toThrow(/graph/);
+    expect(() => migrateProject({ ...good(), graphs: [{ x: 't', y: 'y', tracks: [], estimator: 5 }] })).toThrow(/graph/);
+    const g = { x: 't', y: 'vy', tracks: ['a'], estimator: 'quadratic5' };
+    expect(migrateProject({ ...good(), graphs: [g] }).graphs).toEqual([g]);
+  });
+
   it('rejects damaged axes and calibration, and accepts a good calibration', () => {
     expect(() => migrateProject({ ...good(), axes: {} })).toThrow(/axes/);
     expect(() => migrateProject({ ...good(), axes: { origin: [1, 2], angleDeg: Number.NaN, grid: false } })).toThrow(/axes/);

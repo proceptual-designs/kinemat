@@ -11,7 +11,7 @@
   import TrackOverlay from '../components/TrackOverlay.svelte';
   import VideoCanvas, { type LoupeRequest } from '../components/VideoCanvas.svelte';
   import { defaultCalibration, pixelsPerMetre } from '../lib/analysis/calibration';
-  import { COLUMN_IDS, trackTable, type ColumnId, type Estimator } from '../lib/analysis/columns';
+  import { asEstimator, COLUMN_IDS, trackTable, type ColumnId, type Estimator } from '../lib/analysis/columns';
   import type { Library } from '../lib/app/library.svelte';
   import { formatBytes, t } from '../lib/i18n';
   import { frameTime, normaliseClip } from '../lib/project/clip';
@@ -87,7 +87,7 @@
   // Zoom and pan persist across steps (FR-CLP-06) for this visit.
   let view = $state<View>(NO_ZOOM);
   let hand = $state(false);
-  // Analyse: velocity and acceleration estimator (FR-ANL-03), a working setting for this visit.
+  // Analyse: velocity and acceleration estimator (FR-ANL-03), saved on the project's graph.
   let estimator = $state<Estimator>('central3');
   let started = false;
   let destroyed = false;
@@ -114,6 +114,7 @@
     // A rescue copy the library could not save yet (storage full) is newer: work from it.
     const rescued = takeRescue(id, record.project.modified);
     project = rescued ?? ($state.snapshot(record.project) as Project);
+    estimator = asEstimator(project.graphs[0]?.estimator);
     if (rescued) changed();
     void openSource();
   });

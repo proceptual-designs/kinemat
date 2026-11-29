@@ -83,6 +83,9 @@ export interface Graph {
   tracks: string[];
   /** Visible window in world units; absent means auto-fit to the data. */
   view?: { x: [number, number]; y: [number, number] };
+  /** Velocity and acceleration estimator (FR-ANL-03): 3-point central differences or a 5-point
+   *  local quadratic. Absent (older files) or unknown means 'central3'. */
+  estimator?: string;
 }
 
 export interface Fit {
@@ -172,6 +175,10 @@ export function validateProject(p: Project): void {
     if (typeof len.value !== 'number' || !Number.isFinite(len.value) || typeof len.unit !== 'string' || len.unit.length > 16) fail('calibration length');
   }
   if (!Array.isArray(p.tracks) || !Array.isArray(p.graphs) || !Array.isArray(p.fits)) fail('lists');
+  for (const g of p.graphs) {
+    if (!isObject(g) || typeof g.x !== 'string' || typeof g.y !== 'string' || !Array.isArray(g.tracks) || !g.tracks.every((x) => typeof x === 'string')) fail('graph');
+    if (g.estimator !== undefined && typeof g.estimator !== 'string') fail('graph');
+  }
   for (const tr of p.tracks) {
     if (!isObject(tr) || typeof tr.id !== 'string' || !isObject(tr.marks)) fail('track');
     for (const [frame, pt] of Object.entries(tr.marks)) {

@@ -16,6 +16,9 @@ export const COLUMN_IDS: readonly ColumnId[] = ['t', 'x', 'y', 'vx', 'vy', 'v', 
 /** Velocity and acceleration estimator (FR-ANL-03). */
 export type Estimator = 'central3' | 'quadratic5';
 
+/** The estimator stored on a graph: absent (older files) or unknown means 3-point. */
+export const asEstimator = (v: unknown): Estimator => (v === 'quadratic5' ? 'quadratic5' : 'central3');
+
 /** Physical dimension as powers of length and time. */
 export interface Dim {
   L: number;
