@@ -190,12 +190,12 @@ Each requirement is testable and carries a priority (M must, S should, C could) 
 | FR-ANL-02 | Compute t, x, y, speed, velocity components, acceleration components and path length for every marked step, using the estimators below. | M | P1 |
 | FR-ANL-03 | Offer smoothing for velocity and acceleration: none, 3-point, or 5-point local quadratic. State the active estimator on screen. | S | P1 |
 | FR-ANL-04 | Plot any column against any other, with several series, pan and zoom; tapping a point seeks to its step and highlights the matching frame. | M | P1 |
-| FR-ANL-05 | Fit linear, quadratic and higher-degree polynomial models (up to degree 4, proposed) to a dragged range of a graph, showing parameters with uncertainties, R squared and a residual plot. | M | P1 |
+| FR-ANL-05 | Fit linear, quadratic and higher-degree polynomial models (up to degree 4, proposed) to a dragged range of a graph, showing parameters with uncertainties, R squared and a residual plot. One range applies to every track shown on the graph; each track has its own model. | M | P1 |
 | FR-ANL-06 | Fit power, exponential, sinusoidal, polynomial (degree up to 5) and user-typed expressions with named parameters. | S | P2 |
 | FR-ANL-07 | Define custom columns from typed formulas, parsed by a safe expression parser (no script evaluation). | S | P2 |
 | FR-ANL-08 | Overlay a typed kinematic model x(t), y(t), with parameter sliders, on the video and graphs. | S | P2 |
 | FR-ANL-09 | Show two graphs at once on tablet and desktop widths. | S | P2 |
-| FR-ANL-10 | Use SI units; allow length and mass units to change; allow decimal places or significant figures to be set. | S | P1 |
+| FR-ANL-10 | Use SI units; allow length and mass units to change; allow decimal places or significant figures to be set, and whether very large and small values show as 1.5 × 10⁻⁷ or 1.5e-7 (exports always use 1.5e-7). | S | P1 |
 
 Default estimators, for step i with times t and positions r (the formulas reduce to the usual central differences when steps are evenly spaced):
 
@@ -233,9 +233,9 @@ A project is a small JSON document plus one media file. Raw marks are stored in 
 | Clip | start frame, end frame, step size, optional true frame rate, t = 0 step |
 | Calibration | two pixel points, real length with unit |
 | Axes | origin (pixels), angle (degrees), grid on or off |
-| Track | id, name, colour, mass, marks by frame index, overlay switches |
-| Graph | x column, y column, tracks shown, view window |
-| Fit | graph, family or expression, fitted range, parameters, uncertainties, R squared |
+| Track | id, name, colour, marker shape, mass, marks by frame index, overlay switches |
+| Graph | x column, y column, tracks shown, fit range (shared by every shown track), view window, velocity and acceleration estimator, residuals shown |
+| Fit | graph, track, family or expression, parameters, uncertainties, R squared (one per track on a graph; the range is the graph's) |
 | Custom column | name, formula, unit (P2) |
 | Model | x(t) and y(t) expressions with parameters (P2) |
 
@@ -346,7 +346,7 @@ One workspace screen with six visible steps carries the whole job; the same cont
 | S4 | Autotrack setup (P2) | Template and search-area handles, auto-mark level, Search buttons, review queue | Searching, uncertain match, lost object |
 | S5 | Fit panel | Family picker, range handles, parameters with uncertainties, R squared, residual plot | No fit, fit failed, several fits |
 | S6 | Export sheet | CSV, copy table, graph PNG or SVG, frame PNG, project file | Success toast, share unavailable |
-| S7 | Settings | Language, theme, text size, units and decimals, storage use, app version, update status | Update ready |
+| S7 | Settings | Language, theme, text size, units and decimals, number notation, video decoder, hints, autotracker on or off, storage use, app version, update status | Update ready |
 
 **Interaction specifications**
 
@@ -368,7 +368,7 @@ One workspace screen with six visible steps carries the whole job; the same cont
 
 - System font stack (no web fonts to download), tabular figures for all numbers.
 - Neutral dark surround for the video in every theme, so footage colours are not tinted.
-- Eight track colours that are colour-blind-safe, each paired with a distinct marker shape.
+- Track colours that are colour-blind-safe, each paired by default with a distinct marker shape; the user can change a track's colour and shape (for example to match the object).
 - Icons as inline SVG; nothing loaded from a CDN.
 - Light, dark and high-contrast themes; text size adjustable.
 
