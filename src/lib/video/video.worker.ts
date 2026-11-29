@@ -5,6 +5,7 @@
  * flushes, and sends back only the frames in the window as ImageBitmaps (transferred, not copied).
  * Every VideoFrame is closed as soon as it has been turned into a bitmap (hard rule 6).
  */
+import { chooseDecoder } from './codecs';
 import { demuxMp4, DemuxError } from './demux';
 import { buildFrameTable, decodeSpan, hasReordering, outputInPresentationOrder, type FrameTable } from './frameTable';
 import type { FromWorker, ToWorker } from './protocol';
@@ -14,6 +15,8 @@ declare const self: DedicatedWorkerGlobalScope;
 let file: File | null = null;
 let table: FrameTable | null = null;
 let config: VideoDecoderConfig | null = null;
+/** The browser's default decoder, to fall back to once if the software one fails. */
+let fallback: VideoDecoderConfig | null = null;
 let frameOfPts = new Map<number, number>();
 let queue: Promise<void> = Promise.resolve();
 
@@ -83,15 +86,9 @@ async function orderCheck(f: File, t: FrameTable, cfg: VideoDecoderConfig, known
 async function open(id: number, f: File): Promise<void> {
   try {
     const v = await demuxMp4((start, end) => f.slice(start, end).arrayBuffer(), f.size);
-    const cfg: VideoDecoderConfig = {
-      codec: v.codec,
-      codedWidth: v.codedWidth,
-      codedHeight: v.codedHeight,
-      description: v.description,
-      optimizeForLatency: true,
-    };
-    const support = await VideoDecoder.isConfigSupported(cfg).catch(() => ({ supported: false }));
-    if (!support.supported) {
+    const base: VideoDecoderConfig = { codec: v.codec, codedWidth: v.codedWidth, codedHeight: v.codedHeight, description: v.description, optimizeForLatency: true };
+    const cfg = await chooseDecoder(base, (c) => VideoDecoder.isConfigSupported(c));
+    if (!cfg) {
       post({ type: 'open-failed', id, kind: 'unsupported-codec', codec: v.codec, message: 'unsupported' });
       return;
     }
@@ -106,6 +103,7 @@ async function open(id: number, f: File): Promise<void> {
     }
     file = f;
     config = cfg;
+    fallback = cfg.hardwareAcceleration === 'prefer-software' ? base : null;
     table = tab;
     frameOfPts = known;
     post({
@@ -171,6 +169,12 @@ async function decode(id: number, from: number, to: number): Promise<void> {
     failure ||= err instanceof Error ? err.message : String(err);
   } finally {
     if (decoder.state !== 'closed') decoder.close();
+  }
+  if (failure && fallback) {
+    // The software decoder said yes but could not decode this video: use the default one from now on.
+    config = fallback;
+    fallback = null;
+    return decode(id, from, to);
   }
   if (failure) post({ type: 'decode-failed', id, message: failure });
   else post({ type: 'decoded', id });
