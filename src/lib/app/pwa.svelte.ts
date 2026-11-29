@@ -4,11 +4,14 @@
  *  otherwise Home offers "Update now". */
 import { registerSW } from 'virtual:pwa-register';
 import { parseRoute } from '../ui/route';
+import { countPrecacheEntries, isPrecache, percentDone } from './firstLoad';
 import { manualCheck, type CheckResult } from './manualCheck';
 import { CHECK_INTERVAL_MS, isRelaunch, shouldApplyNow, shouldCheck } from './updatePolicy';
 
-export const pwa = $state<{ offlineReady: boolean; updateReady: boolean; checking: boolean; checked: CheckResult | null }>({
+export const pwa = $state<{ offlineReady: boolean; progress: number | null; updateReady: boolean; checking: boolean; checked: CheckResult | null }>({
   offlineReady: false,
+  /** First visit: percent of the offline copy downloaded so far (null when not known or done). */
+  progress: null,
   updateReady: false,
   /** Home's manual check: kept here so leaving Home and coming back keeps its progress and result. */
   checking: false,
@@ -93,6 +96,7 @@ export function startServiceWorker(): void {
     immediate: true,
     onOfflineReady() {
       pwa.offlineReady = true;
+      pwa.progress = null;
     },
     onNeedRefresh() {
       pwa.updateReady = true;
@@ -108,8 +112,49 @@ export function startServiceWorker(): void {
     onRegisteredSW(_url, reg) {
       registration = reg ?? null;
       lastCheck = Date.now(); // registering checked already
+      // An offline copy already in place but not controlling this page (after a hard reload): ready.
+      if (reg?.active && !reg.installing && !reg.waiting) pwa.offlineReady = true;
+      if (reg && !pwa.offlineReady) void watchFirstDownload(reg);
     },
   });
+}
+
+/**
+ * First visit (NFR-OFF-03): follow the offline copy as the installing worker fills its precache,
+ * for the percentage on Home's chip. Reads the worker script for the file count (from the HTTP cache
+ * if there, else one same-origin request: part of the first load, never made once Kinemat is ready
+ * offline) and polls Cache Storage twice a second while the worker installs. Anything missing or failing just leaves the chip
+ * without a percentage.
+ */
+async function watchFirstDownload(reg: ServiceWorkerRegistration): Promise<void> {
+  const worker = reg.installing;
+  if (!worker || typeof caches === 'undefined') return;
+  let total = 0;
+  try {
+    const res = await fetch(worker.scriptURL, { cache: 'force-cache' });
+    total = res.ok ? countPrecacheEntries(await res.text()) : 0;
+  } catch {
+    return;
+  }
+  if (!total) return;
+  // Copying ends when the worker leaves 'installing' (installed, or failed and redundant).
+  const over = () => pwa.offlineReady || worker.state !== 'installing';
+  const tick = async () => {
+    if (over()) {
+      pwa.progress = null;
+      return;
+    }
+    try {
+      let done = 0;
+      for (const name of (await caches.keys()).filter(isPrecache)) done += (await (await caches.open(name)).keys()).length;
+      pwa.progress = over() ? null : percentDone(done, total);
+    } catch {
+      pwa.progress = null;
+      return;
+    }
+    setTimeout(() => void tick(), 500);
+  };
+  void tick();
 }
 
 /** Ask the server for a newer service worker (one small request; NFR-OFF-02 allows it), only on

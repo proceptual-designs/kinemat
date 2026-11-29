@@ -134,7 +134,7 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
           {#if install.installed}<span class="short">{t('app.installed')}</span><span class="long">{t('app.installedOffline')}</span>{:else}{t('app.readyOffline')}{/if}
         {:else}
-          <span class="short">{t('app.gettingReadyShort')}</span><span class="long">{t('app.gettingReady')}</span>
+          <span class="short">{t('app.gettingReadyShort')}</span><span class="long">{t('app.gettingReady')}</span>{#if pwa.progress !== null}<span class="pct">&nbsp;{pwa.progress}%</span>{/if}
         {/if}
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
       {/if}
@@ -312,6 +312,7 @@
   .menu-title { display: flex; align-items: center; gap: 10px; }
   .grow { flex: 1; }
   .badge.pending { opacity: 0.85; }
+  .pct { font-variant-numeric: tabular-nums; }
   main { flex: 1; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 14px; }
   .hint {
     display: flex; gap: 6px; align-items: flex-start; padding: 8px 4px 8px 12px; border-radius: var(--radius);

@@ -418,7 +418,7 @@ export const enAU = {
   'analyse.tooFew': 'A {model} fit needs at least {need} points in the range, so its uncertainties can be estimated. The range has {n}. Drag a handle to widen it.',
   'analyse.empty': 'No points to plot: {y} against {x} needs marks on neighbouring frames.',
   'analyse.pickModel': 'Pick a model to fit the {n} points of {name} in the range. Drag across the graph to narrow the range.',
-  'analyse.est3': 'Velocity and acceleration: 3-point differences.',
+  'analyse.est3': 'Velocity and acceleration: 3-point differences (no smoothing).',
   'analyse.est5': 'Velocity and acceleration: 5-point local quadratic (smoother).',
   'analyse.est3short': '3-point',
   'analyse.est5short': '5-point',

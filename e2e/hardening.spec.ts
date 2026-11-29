@@ -16,6 +16,21 @@ const focused = (l: Locator) => () => l.evaluate((el) => el === document.activeE
 test.describe('hardening (step 8)', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'Chromium only');
 
+  test('NFR-OFF-03: a first visit shows how much of the offline copy has downloaded, then Ready offline', async ({ page, context }) => {
+    // Slow the sample clips (the service worker's own fetches) so the download is seen in progress.
+    await context.route('**/sample-clips/*.mp4', async (route) => {
+      await new Promise((r) => setTimeout(r, 1500));
+      await route.continue();
+    });
+    await page.setViewportSize({ width: 320, height: 640 }); // the narrowest phone (no sideways scroll)
+    await page.goto('/');
+    const chip = page.locator('header .badge');
+    await expect(chip).toHaveText(/Getting ready.*\d{1,2}%/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await expect(chip).toHaveText(/Ready offline|Installed/, { timeout: 30_000 });
+    await expect(chip).not.toHaveText(/%/);
+  });
+
   test('AT-01 / NFR-OFF: after one load, the whole workflow runs offline and nothing leaves the origin', async ({ page, context, baseURL }) => {
     await page.addInitScript(noShare);
     const outside: string[] = [];
