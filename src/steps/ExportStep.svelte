@@ -74,14 +74,16 @@
   async function copy() {
     toast((await copyText(toClipboardText(rows()))) ? t('export.copied') : t('export.copyFailed'));
   }
-  const model = () => graphModel({ tracks: project.tracks, clip: project.clip, ptsUs, axes: project.axes, cal: project.calibration, graph: project.graphs[0], fit: project.fits.find((f) => f.graph === 0), selected, estimator });
-  const title = () => {
+  const model = () => graphModel({ tracks: project.tracks, clip: project.clip, ptsUs, axes: project.axes, cal: project.calibration, graph: project.graphs[0], fits: project.fits, selected, estimator });
+  /** The project's name, and the track's when the graph shows only one. */
+  const title = (m: ReturnType<typeof model>) => (m.series.length === 1 ? `${project.name}: ${m.series[0]!.name}` : project.name);
+  /** As on screen: every shown track and its fit, in the saved pan and zoom window. */
+  const svgText = () => {
     const m = model();
-    const main = project.tracks.find((tr) => tr.id === m.mainId);
-    return main ? `${project.name}: ${main.name}` : project.name;
+    return graphSvg(m, title(m), { view: project.graphs[0]?.view });
   };
-  const graphPng = () => run(`${base} graph.png`, () => svgToPng(graphSvg(model(), title())), 'image/png');
-  const graphSvgFile = () => run(`${base} graph.svg`, async () => new Blob([graphSvg(model(), title())], { type: 'image/svg+xml' }), 'image/svg+xml');
+  const graphPng = () => run(`${base} graph.png`, () => svgToPng(svgText()), 'image/png');
+  const graphSvgFile = () => run(`${base} graph.svg`, async () => new Blob([svgText()], { type: 'image/svg+xml' }), 'image/svg+xml');
   const frame = () => run(`${base} frame ${index}.png`, () => frameImage(source!, index, project, ptsUs), 'image/png');
   const whole = () => run(bundleFileName(project, false), async () => writeBundle({ project, media: await getMedia(), thumbnail }));
   const analysis = () => run(bundleFileName(project, true), () => writeBundle({ project, thumbnail }));
@@ -91,7 +93,7 @@
   /** Times come from the stored frame times; a project never opened here with exact timing has none. */
   const noTimes = $derived(ptsUs.length === 0);
   const noData = $derived(exportTracks.length === 0 || noTimes);
-  /** The graph is drawn from every track, whatever the CSV choice. */
+  /** The graph shows the tracks shown in Analyse, whatever the CSV choice. */
   const noGraph = $derived(project.tracks.length === 0 || noTimes);
   async function shareReady() {
     const f = ready;
@@ -175,11 +177,11 @@
 
 <style>
   .list { flex: 1; min-height: 0; overflow: auto; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 8px; }
-  .busy { margin: 0; font-size: 14px; color: var(--ink-2); }
-  .ready { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--info-bg); border: 1px solid var(--info-line); font-size: 14px; }
+  .busy { margin: 0; font-size: 0.875rem; color: var(--ink-2); }
+  .ready { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--info-bg); border: 1px solid var(--info-line); font-size: 0.875rem; }
   .ex {
     display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 12px; border-radius: 12px;
-    border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-align: left; font-size: 15px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-align: left; font-size: 0.9375rem;
   }
   .ex.col { flex-direction: column; align-items: stretch; gap: 6px; }
   button.ex:disabled, .go:disabled { opacity: 0.5; }
@@ -187,21 +189,21 @@
   .ico { width: 36px; height: 36px; border-radius: 10px; background: var(--info-bg); color: var(--brand); display: grid; place-items: center; flex: none; }
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .t { font-weight: 600; }
-  .s { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+  .s { font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
   .row { display: flex; gap: 8px; align-items: center; }
   .seg { display: flex; flex: 1; }
-  .seg button { flex: 1; min-height: var(--tap); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: 14px; }
+  .seg button { flex: 1; min-height: var(--tap); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: 0.875rem; }
   .seg button:first-child { border-radius: 10px 0 0 10px; }
   .seg button:last-child { border-radius: 0 10px 10px 0; border-left: 0; }
   .seg button[aria-pressed='true'] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); font-weight: 600; }
-  .go { min-height: var(--tap); padding: 0 16px; border-radius: 10px; border: 0; background: var(--brand); color: var(--on-brand); font-size: 14px; font-weight: 600; }
+  .go { min-height: var(--tap); padding: 0 16px; border-radius: 10px; border: 0; background: var(--brand); color: var(--on-brand); font-size: 0.875rem; font-weight: 600; }
   .go.small { padding: 0 12px; min-width: 56px; }
   .pair { display: flex; gap: 6px; }
-  .link { align-self: flex-start; min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--brand); font-size: 14px; font-weight: 600; text-decoration: underline; }
-  h2 { margin: 0; font-size: 18px; }
+  .link { align-self: flex-start; min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--brand); font-size: 0.875rem; font-weight: 600; text-decoration: underline; }
+  h2 { margin: 0; font-size: 1.125rem; }
   fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; }
-  legend { font-size: 13px; font-weight: 600; color: var(--ink-2); padding: 0; margin-bottom: 2px; }
-  .chk { display: flex; align-items: center; gap: 10px; min-height: var(--tap); font-size: 15px; }
+  legend { font-size: 0.8125rem; font-weight: 600; color: var(--ink-2); padding: 0; margin-bottom: 2px; }
+  .chk { display: flex; align-items: center; gap: 10px; min-height: var(--tap); font-size: 0.9375rem; }
   .chk input { width: 24px; height: 24px; margin: 0; accent-color: var(--brand); }
-  .muted { color: var(--muted); font-size: 13px; }
+  .muted { color: var(--muted); font-size: 0.8125rem; }
 </style>

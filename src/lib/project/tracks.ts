@@ -26,16 +26,51 @@ export const TRACK_STYLES: readonly { colour: string; ink: string; shape: Marker
 ];
 export const MAX_TRACKS = TRACK_STYLES.length;
 
-export function trackStyle(track: Pick<Track, 'colour'>): (typeof TRACK_STYLES)[number] {
-  return TRACK_STYLES.find((s) => s.colour.toLowerCase() === track.colour.toLowerCase()) ?? TRACK_STYLES[0]!;
+export const MARKER_SHAPES: readonly MarkerShape[] = ['circle', 'square', 'triangle', 'diamond', 'plus', 'cross', 'down', 'hexagon'];
+
+/**
+ * Colours a student can give a track (to match the object): the eight above, with a red and a
+ * purple added, each named. Markers keep their shape too, so colour is never the only cue.
+ */
+export const TRACK_COLOURS: readonly { colour: string; ink: string; name: string }[] = [
+  { colour: '#E53935', ink: '#C62828', name: 'red' },
+  { colour: '#D55E00', ink: '#B54F00', name: 'vermilion' },
+  { colour: '#E69F00', ink: '#A66F00', name: 'orange' },
+  { colour: '#F0E442', ink: '#857B00', name: 'yellow' },
+  { colour: '#009E73', ink: '#007A59', name: 'green' },
+  { colour: '#56B4E9', ink: '#1F78AD', name: 'skyBlue' },
+  { colour: '#0072B2', ink: '#0072B2', name: 'blue' },
+  { colour: '#9C6ADE', ink: '#7445B5', name: 'purple' },
+  { colour: '#CC79A7', ink: '#A6487D', name: 'pink' },
+  { colour: '#FFFFFF', ink: '#5A6B78', name: 'white' },
+];
+
+/** How a track is drawn: its colour (with a darker ink for light panels) and marker shape. */
+export function trackStyle(track: Pick<Track, 'colour' | 'shape'>): { colour: string; ink: string; shape: MarkerShape } {
+  const c = track.colour.toLowerCase();
+  const pair = TRACK_STYLES.find((s) => s.colour.toLowerCase() === c);
+  const named = TRACK_COLOURS.find((s) => s.colour.toLowerCase() === c);
+  const base = pair ?? (named ? { ...named, shape: 'circle' as MarkerShape } : TRACK_STYLES[0]!);
+  const shape = MARKER_SHAPES.includes(track.shape as MarkerShape) ? (track.shape as MarkerShape) : base.shape;
+  return { colour: base.colour, ink: base.ink, shape };
 }
 
-/** A new empty track in the first unused style, or null when all eight are in use. */
+/**
+ * A new empty track in the first default pair whose colour and marker are both unused (tracks
+ * may have been given other colours or markers), so it never looks like another track; null at 8.
+ */
 export function newTrack(existing: readonly Track[], id: string, name: string): Track | null {
-  const used = new Set(existing.map((t) => t.colour.toLowerCase()));
-  const style = TRACK_STYLES.find((s) => !used.has(s.colour.toLowerCase()));
-  if (!style || existing.length >= MAX_TRACKS) return null;
-  return { id, name, colour: style.colour, marks: {}, overlays: { trail: true, velocity: false, acceleration: false } };
+  if (existing.length >= MAX_TRACKS) return null;
+  const looks = existing.map((t) => trackStyle(t));
+  const colours = new Set(looks.map((s) => s.colour.toLowerCase()));
+  const shapes = new Set(looks.map((s) => s.shape));
+  const base = { id, name, marks: {}, overlays: { trail: true, velocity: false, acceleration: false } };
+  const both = TRACK_STYLES.find((s) => !colours.has(s.colour.toLowerCase()) && !shapes.has(s.shape));
+  if (both) return { ...base, colour: both.colour };
+  // Otherwise an unused colour with a marker no other track has (there are as many markers as tracks).
+  const colour = TRACK_STYLES.find((s) => !colours.has(s.colour.toLowerCase()))?.colour ?? TRACK_STYLES[0]!.colour;
+  const shape = MARKER_SHAPES.find((m) => !shapes.has(m))!;
+  return { ...base, colour, shape };
 }
 
 export function getMark(track: Track, frame: number): Point | undefined {

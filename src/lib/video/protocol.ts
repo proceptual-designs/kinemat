@@ -1,4 +1,5 @@
 /** Messages between the main thread and the video worker. */
+import type { DecoderChoice } from './codecs';
 
 export interface OpenedInfo {
   codec: string;
@@ -7,10 +8,12 @@ export interface OpenedInfo {
   rotation: 0 | 90 | 180 | 270;
   ptsUs: number[];
   durationS: number;
+  /** The decoder in use: 'prefer-software', 'prefer-hardware' or 'no-preference' (the browser's choice). */
+  decoder: HardwareAcceleration;
 }
 
 export type ToWorker =
-  | { type: 'open'; id: number; file: File }
+  | { type: 'open'; id: number; file: File; decoder?: DecoderChoice }
   | { type: 'decode'; id: number; from: number; to: number }
   | { type: 'close' };
 

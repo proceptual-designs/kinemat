@@ -126,7 +126,7 @@ Planned homes for new code: `src/lib/storage/` (IndexedDB, OPFS), `src/lib/video
 Workers live next to their module as `*.worker.ts` and are loaded with
 `new Worker(new URL('./x.worker.ts', import.meta.url), { type: 'module' })`.
 
-## 6. Current state (updated 2026-11-28)
+## 6. Current state (updated 2026-11-29)
 
 **Build steps 1 to 8 are done** (storage and project list, video layer, Clip, Scale and Axes, Track, Analyse,
 Export, hardening), including the sample projects (FR-PRJ-06: five animated samples on the New project screen),
@@ -144,21 +144,23 @@ checks in `docs/DEVICE-TESTING.md`. On 2026-11-28 `check` (0 errors), `test` (28
 | Screens | Home (project list, menu: open, rename, duplicate, delete with Undo; storage meter; iOS hint; offline badge), Recently deleted (restore, delete now, empty with confirm), storage-full dialog, placeholder workspace. Hash router (`src/lib/ui/route.ts`) |
 | New project | The S2 New project screen (`src/screens/NewProject.svelte`, `#/new`): choose a video (probed with an HTMLVideoElement in `src/lib/video/probe.ts`: size, duration, thumbnail; stored and opened), open a project file, or start from one of five samples (`src/lib/app/samples.ts`) |
 | i18n | Typed en-AU string table (`src/lib/i18n/`); all new UI text goes through `t()` |
-| Themes | Colour tokens for light, dark and high contrast in `src/app.css`; no theme switch UI yet (Settings is not built) |
-| PWA and app menu | Home's title is the Kinemat menu (About, Help and guides on the wiki, Check for updates, Install where the browser offers it); the Ready offline chip opens the same update and install items and turns into Update now when a version is waiting; no banners. Version on Home. About screen (credits, licence, privacy, disclaimers, third-party notices built by `scripts/thirdPartyNotices.ts`). Updates (`src/lib/app/pwa.svelte.ts`, rules in `updatePolicy.ts`, manual check in `manualCheck.ts`): checks only on Home, installs at a launch. Install: `install.svelte.ts`. `e2e/update.spec.ts` serves a changing, slow or failing sw.js from a test server. No first-load progress screen yet |
+| Themes and Settings | Colour tokens for light, dark and high contrast in `src/app.css`. Settings (`src/screens/Settings.svelte`, `#/settings`, from the Kinemat menu on Home): appearance (System, Light, Dark, High contrast), video decoder (Default, Software, Hardware; `chooseDecoder`) Show the autotracker, text size (Standard, Large, Larger: the root font size; every font size is in rem), table values (automatic, decimal places or significant figures; `src/lib/analysis/format.ts`) and Show hints again, kept in localStorage (`src/lib/app/settings.ts`, `src/lib/ui/theme.ts`; `public/theme.js` applies theme and text size before the first paint). Use rem, not px, for any new font size |
+| PWA and app menu | Home's title is the Kinemat menu (About, Help and guides on the wiki, Check for updates, Install where the browser offers it); the Ready offline chip opens the same update and install items and turns into Update now when a version is waiting; no banners. Version on Home. About screen (credits, licence, privacy, disclaimers, third-party notices built by `scripts/thirdPartyNotices.ts`). Updates (`src/lib/app/pwa.svelte.ts`, rules in `updatePolicy.ts`, manual check in `manualCheck.ts`): checks only on Home, installs at a launch. Install: `install.svelte.ts`. `e2e/update.spec.ts` serves a changing, slow or failing sw.js from a test server. First visit: the chip shows the offline download's percentage (`firstLoad.ts`) |
 | Video layer | `src/lib/video/`: demux (`demux.ts`, mp4box, reads only ftyp and moov), frame table with B-frame reordering (`frameTable.ts`), byte-capped LRU cache (`frameCache.ts`), WebCodecs worker (`video.worker.ts`, `webcodecsSource.ts`), element fallback with approximate timing (`elementSource.ts`), chooser with plain-English errors (`open.ts`). Pure parts unit tested; `e2e/video.spec.ts` checks every frame of a burned-in-counter H.264 clip in Chromium (AT-02 style), the WebM fallback badge and a non-video file (AT-11) |
-| Workspace | Header with save status, six-step `Stepper`, `VideoCanvas` (upright frame, timing badge, arrow keys, Space plays), autosave via `createAutosaver` (flushes on pagehide and when hidden). **Clip step** (`src/steps/ClipStep.svelte`): playhead plus start and end handles, hold-to-repeat stepping, playback 0.1x to 1x, clip settings sheet (nudge, type or use the current frame for each end, step size, real frame rate, t = 0, speed). Time model in `src/lib/project/clip.ts`, tested. **Scale step** (`ScaleStep.svelte`, `ScaleOverlay.svelte`): draggable stick ends, length and unit (m, cm, mm), scale readout, plane-of-motion reminder. **Axes step** (`AxesStep.svelte`, `AxesOverlay.svelte`): draggable origin, round turn handle, typed or nudged angle, snap to 5 degrees, grid. Handles (`Handle.svelte`) drag and move by keyboard. **Track step** (`TrackStep.svelte`, `TrackOverlay.svelte`, `Loupe.svelte`): tap with loupe, click, or keyboard cursor to mark; auto-advance; drag or nudge a mark; up to 8 tracks with colour and shape; trail, velocity and acceleration overlays; mark strip; Delete mark, Go to gap, Fill gaps. Track logic in `src/lib/project/tracks.ts`, tested. **Undo and redo** (`src/lib/project/history.ts`, AT-06 tested) for clip, stick, axes and marks; header buttons and Z / Shift+Z. **Zoom and pan** (`src/lib/ui/view.ts`): pinch, wheel, keys, Hand toggle. **Rescue copy** on page hide (`src/lib/storage/rescue.ts`, AT-07). **Analyse step** (`AnalyseStep.svelte`, `Graph.svelte`, `FrameThumb.svelte`): any column against any other, tap to seek, drag or handles for the fit range, linear to quartic fits with uncertainties, R squared and residuals, selected-point card, table with columns and estimator. **Export step** (`ExportStep.svelte`, `src/lib/export/`): CSV and clipboard, graph PNG and SVG, frame PNG, whole-project and analysis-only `.kinemat` files via share or download. **Import** on Home ("Open a project file") and attaching the video to an analysis-only project (AT-05 tested end to end) |
+| Workspace | Header with save status, six-step `Stepper`, `VideoCanvas` (upright frame, timing badge, arrow keys, Space plays), autosave via `createAutosaver` (flushes on pagehide and when hidden). **Clip step** (`src/steps/ClipStep.svelte`): playhead plus start and end handles, hold-to-repeat stepping, playback 0.1x to 1x, clip settings sheet (nudge, type or use the current frame for each end, step size, real frame rate, t = 0, speed). Time model in `src/lib/project/clip.ts`, tested. **Scale step** (`ScaleStep.svelte`, `ScaleOverlay.svelte`): draggable stick ends, length and unit (m, cm, mm), scale readout, plane-of-motion reminder. **Axes step** (`AxesStep.svelte`, `AxesOverlay.svelte`): draggable origin, round turn handle, typed or nudged angle, snap to 5 degrees, grid. Handles (`Handle.svelte`) drag and move by keyboard. **Track step** (`TrackStep.svelte`, `TrackOverlay.svelte`, `Loupe.svelte`): tap with loupe, click, or keyboard cursor to mark; auto-advance; drag or nudge a mark; up to 8 tracks with colour and shape; trail, velocity and acceleration overlays; mark strip; Delete mark, Go to gap, Fill gaps. Track logic in `src/lib/project/tracks.ts`, tested. **Undo and redo** (`src/lib/project/history.ts`, AT-06 tested) for clip, stick, axes and marks; header buttons and Z / Shift+Z. **Zoom and pan** (`src/lib/ui/view.ts`): pinch, wheel, keys, Hand toggle. **Rescue copy** on page hide (`src/lib/storage/rescue.ts`, AT-07). **Analyse step** (`AnalyseStep.svelte`, `Graph.svelte`, `FrameThumb.svelte`): status line (pixels warning, approximate timing) only when needed; Show chips (which tracks the graph draws and fits); Analyse row (object, y vs x shared by the graph, a model per object, Residuals); one graph with every shown track and its fit in its colour, one shared fit range (drag or handles), pan and zoom (pinch, wheel, Shift-drag, buttons, + - 0; saved as `graph.view`; `src/lib/analysis/graphView.ts`, tested); fit card with uncertainties, R squared and residuals for the analysed object, and a comparison of every shown fit; tap any point to seek and see its frame (thumbnail, values, Adjust, Delete); table with columns and estimator. Model in `src/lib/analysis/graphModel.ts` (tested), shared with the graph exports. **Export step** (`ExportStep.svelte`, `src/lib/export/`): CSV and clipboard, graph PNG and SVG, frame PNG, whole-project and analysis-only `.kinemat` files via share or download. **Import** on Home ("Open a project file") and attaching the video to an analysis-only project (AT-05 tested end to end) |
+| Autotracker (P2) | `src/lib/tracking/`: colour ZNCC template tracker with prediction, wider and colour re-search, gaps not guesses (`autotrack.ts`), the run loop (`run.ts`), frames read from the video (`frames.ts`); unit tested on synthetic scenes (`testing/scene.ts`). Autotrack and Check buttons on the Track step; e2e on the Thrown ball and both Colliding carts. Research and the comparison with learned trackers: branch `spike/autotracking` |
 | Git | `main` tracks `origin` (github.com/proceptual-designs/kinemat, private). `release` is Cloudflare's production branch (see Working style) |
 
 **Not verified:** real iPhone, iPad and Chromebook behaviour; Safari's OPFS writable streams (Playwright's
 WebKit on Windows cannot open OPFS at all, so the app shows its "cannot store videos" message there); quota
 errors on a genuinely full device; persistent-storage prompts; WebCodecs on Safari and Firefox (including the
 B-frame order bug in AT-13); HEVC phone video; real 1080p and 240 fps clips against NFR-PERF-01 and -03; the
-fallback path's frame accuracy on real devices.
+fallback path's frame accuracy on real devices. Checked on a Pixel 6 (Chrome 158, 2026-11-29): its hardware H.264
+decoder returned stale frames, so WebCodecs now prefers the software decoder up to 1080p (DECISIONS); HEVC and
+4K still use the hardware decoder and are not checked for stale frames.
 
 ### Known gaps to fix in the step that touches them
 
-- **Step 1 leftovers:** the first-load progress screen, Settings, and the theme switch.
 - **Video layer gaps:** WebM and fragmented MP4 use the approximate fallback (a WebM demuxer, or Mediabunny, could
   give them exact times); edit lists are ignored; wide layouts are not built.
 - **Step 4 leftovers:** grid opacity is fixed (FR-CAL-04 asks for adjustable; needs a schema field, ask first).
@@ -171,14 +173,13 @@ fallback path's frame accuracy on real devices.
 - **Safari OPFS writes:** `mediaStore.put` needs `createWritable`. If an older Safari lacks it, add a worker that
   writes with `createSyncAccessHandle`.
 - **Step 8 leftovers:** everything in `docs/DEVICE-TESTING.md` (real-device AT-01, AT-09 with screen readers,
-  AT-10, AT-12 numbers, AT-13 on Safari, touch, sharing, storage). Settings (theme choice, text size) and the
-  first-load progress screen are still not built.
+  AT-10, AT-12 numbers, AT-13 on Safari, touch, sharing, storage).
 - **Step 7 leftovers:** Allowing a re-encoded copy of the video
   for an analysis-only file (it would need re-timing the marks) is not built. No ZIP64, so project files stay under 4 GB.
-- **Step 6 leftovers:** graph pan and zoom (FR-ANL-04), the table rounding setting (FR-ANL-10, with Settings), saving
-  the estimator choice, and storing cached fit results in `project.fits` (export should compute them).
-- **CSP.** `style-src 'unsafe-inline'` may be removable, because Svelte emits component CSS to a file. Check this
-  before release. Add `'wasm-unsafe-eval'` to `script-src` only if WASM ships.
+- **Step 6 leftovers:** storing cached fit results in `project.fits` (export should compute them).
+- **CSP.** `style-src 'self'` with no `'unsafe-inline'` (checked 2026-11-30, `e2e/csp.spec.ts`): never set a
+  style with a `style="..."` attribute in markup or `setAttribute('style')`; use `style:` directives or classes.
+  Add `'wasm-unsafe-eval'` to `script-src` only if WASM ships.
 - **`npm audit`.** 4 moderate findings, all in build-time `workbox-build` (glob, minimatch). Nothing ships to users.
   Do not run `npm audit fix --force`, because it downgrades vite-plugin-pwa.
 
@@ -206,7 +207,8 @@ P1 first. Do **one step per session** and commit after each. Plan first: list th
 8. **Hardening.** Airplane-mode test (AT-01), WCAG 2.2 AA pass (AT-09), NFR-PERF checks on a low-end Chromebook and
    an iPhone (AT-12), Safari B-frame order (AT-13).
 
-**P2 and later: do not start without asking.** That covers image sequences, the autotracker, sinusoidal and
+**P2 and later: do not start without asking.** The autotracker (FR-TRK-09) was started at Simon's request on
+2026-11-29. The rest covers image sequences, sinusoidal and
 exponential fits, custom columns, model overlays, camera capture, mass and momentum, TRZ import, and video
 stabilisation (automatic or from user-marked fixed points).
 

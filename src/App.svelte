@@ -10,6 +10,7 @@
   import Home from './screens/Home.svelte';
   import NewProject from './screens/NewProject.svelte';
   import About from './screens/About.svelte';
+  import Settings from './screens/Settings.svelte';
   import Workspace from './screens/Workspace.svelte';
 
   const library = new Library();
@@ -43,6 +44,8 @@
   <NewProject {library} {toast} />
 {:else if route.name === 'about'}
   <About />
+{:else if route.name === 'settings'}
+  <Settings />
 {:else if route.name === 'bin'}
   <Bin {library} {toast} />
 {:else if route.name === 'project'}
@@ -67,8 +70,8 @@
 
 <style>
   .fatal { padding: 24px; max-width: 480px; margin: 0 auto; }
-  .title { margin: 0; font-size: 18px; }
-  .body { margin: 0; font-size: 15px; line-height: 1.45; }
+  .title { margin: 0; font-size: 1.125rem; }
+  .body { margin: 0; font-size: 0.9375rem; line-height: 1.45; }
   .grow { flex: 1; text-align: left; }
   .note { font-weight: 400; color: var(--muted); }
   .plain { border: 0; color: var(--ink-2); }

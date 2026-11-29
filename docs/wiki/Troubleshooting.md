@@ -8,6 +8,11 @@ iPhone. Film again with Settings, Camera, Formats, *Most Compatible*, or convert
 for WebM and some MOV files, and in some browsers). Times come from the frame rate rather than from each frame, so
 they may be slightly out. For measurements, convert to MP4 (H.264).
 
+**A mark stays put for a few frames while the object moves, or the picture repeats.** Some phones' hardware video
+decoders repeat a frame now and then. Kinemat uses the browser's software decoder for videos up to 1080p to avoid this.
+If you changed *Video decoder* in *Settings* (Kinemat menu on the Home screen), set it back to *Default* or try
+*Software*, then open the project again.
+
 **The times are 8 times too slow.** The video was filmed in slow motion. In Clip, open the clip settings and enter the
 real frame rate (for example 240).
 

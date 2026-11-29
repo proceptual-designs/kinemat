@@ -2,7 +2,7 @@
 import { uprightSize } from './codecs';
 import type { FrameSource } from './types';
 
-export function drawUpright(c: HTMLCanvasElement, bitmap: ImageBitmap, source: Pick<FrameSource, 'width' | 'height' | 'rotation'>, scale = 1): void {
+export function drawUpright(c: HTMLCanvasElement | OffscreenCanvas, bitmap: ImageBitmap, source: Pick<FrameSource, 'width' | 'height' | 'rotation'>, scale = 1): void {
   const up = uprightSize(source.width, source.height, source.rotation);
   const w = Math.max(1, Math.round(up.width * scale));
   const h = Math.max(1, Math.round(up.height * scale));
@@ -10,7 +10,8 @@ export function drawUpright(c: HTMLCanvasElement, bitmap: ImageBitmap, source: P
     c.width = w;
     c.height = h;
   }
-  const ctx = c.getContext('2d');
+  // Both canvas kinds have the 2D methods used here (the union's getContext overloads do not merge).
+  const ctx = c.getContext('2d') as CanvasRenderingContext2D | null;
   if (!ctx) return;
   ctx.save();
   ctx.scale(scale, scale);

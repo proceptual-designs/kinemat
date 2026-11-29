@@ -40,12 +40,12 @@
 <style>
   .mi {
     display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 0 4px;
-    border: 0; background: transparent; font-size: 16px; color: var(--ink); text-align: left; cursor: pointer;
+    border: 0; background: transparent; font-size: 1rem; color: var(--ink); text-align: left; cursor: pointer;
   }
   .mi:disabled { color: var(--muted); cursor: default; }
   .grow { flex: 1; }
   .block { display: block; }
-  .note { display: block; font-size: 13px; color: var(--muted); }
-  .status { margin: -6px 0 0 40px; font-size: 14px; color: var(--muted); line-height: 1.4; }
+  .note { display: block; font-size: 0.8125rem; color: var(--muted); }
+  .status { margin: -6px 0 0 40px; font-size: 0.875rem; color: var(--muted); line-height: 1.4; }
   .status:empty { display: none; }
 </style>

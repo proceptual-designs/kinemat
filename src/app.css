@@ -19,6 +19,7 @@
   --line-strong: #7f909c; /* control borders: 3:1 against the panels (WCAG 1.4.11) */
   --info-bg: #e7f0f7;
   --info-line: #bcd3e4;
+  --check: #f59f00; /* the dashed ring on autotracked marks to check, drawn over video (neutral dark in every theme) */
   --danger: #b3261e;
   --danger-ink: #8c1d18;
   --danger-line: #e3a9a5;
@@ -151,20 +152,20 @@ button { min-height: var(--tap); min-width: var(--tap); cursor: pointer; }
 .btn {
   display: flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 52px; padding: 0 18px; border-radius: var(--radius); border: 0;
-  background: var(--brand); color: var(--on-brand); font-size: 16px; font-weight: 600; text-decoration: none;
+  background: var(--brand); color: var(--on-brand); font-size: 1rem; font-weight: 600; text-decoration: none;
 }
 .btn:hover { background: var(--brand-hover); }
 .btn-2 {
   display: flex; align-items: center; justify-content: center; gap: 8px;
   min-height: var(--tap); padding: 0 16px; border-radius: var(--radius);
   border: 1px solid var(--line-strong); background: var(--surface); color: var(--brand);
-  font-size: 15px; font-weight: 600; text-decoration: none;
+  font-size: 0.9375rem; font-weight: 600; text-decoration: none;
 }
 .btn-danger {
   display: flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 48px; padding: 0 18px; border-radius: var(--radius);
   border: 1px solid var(--danger-line); background: var(--surface); color: var(--danger-ink);
-  font-size: 16px; font-weight: 600;
+  font-size: 1rem; font-weight: 600;
 }
 .btn-danger.solid { background: var(--danger); border-color: var(--danger); color: var(--on-brand); }
 .icon-btn {

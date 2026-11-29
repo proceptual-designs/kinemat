@@ -3,6 +3,7 @@
  * the same as tab-separated text for the clipboard, which pastes into a spreadsheet one value per
  * cell. Values keep full precision (up to 10 significant figures); missing values are empty cells.
  */
+import { tooSmallOrBig } from '../analysis/format';
 import { COLUMN_DIMS, unitText, type ColumnId, type TrackTable } from '../analysis/columns';
 
 export interface NamedTable {
@@ -14,7 +15,12 @@ function cell(v: string, sep: string): string {
   return /["\r\n]/.test(v) || v.includes(sep) ? `"${v.replace(/"/g, '""')}"` : v;
 }
 
-const num = (v: number) => (Number.isFinite(v) ? String(Number(v.toPrecision(10))) : '');
+/** Ten significant figures; very large or small values as 1.5e-7, which spreadsheets read (never × 10). */
+const num = (v: number) => {
+  if (!Number.isFinite(v)) return '';
+  const r = Number(v.toPrecision(10));
+  return tooSmallOrBig(r) ? r.toExponential() : String(r);
+};
 
 /**
  * Rows: one per clip step. Columns: frame, t, then each chosen column for each track. With more

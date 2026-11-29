@@ -60,15 +60,15 @@
   .panel { padding: 10px 16px 12px; display: flex; flex-direction: column; gap: 8px; }
   .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .field { display: flex; flex-direction: column; gap: 4px; }
-  .lab { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+  .lab { font-size: 0.8125rem; font-weight: 600; color: var(--ink-2); }
   .num {
     width: 100%; height: var(--tap); border: 1px solid var(--line-strong); border-radius: 10px; padding: 0 10px;
-    font: inherit; font-size: 16px; background: var(--surface); color: var(--ink);
+    font: inherit; font-size: 1rem; background: var(--surface); color: var(--ink);
   }
-  .readout { margin: 0; font-size: 14px; color: var(--ink-2); }
+  .readout { margin: 0; font-size: 0.875rem; color: var(--ink-2); }
   .note {
     display: flex; gap: 10px; padding: 8px 12px; border-radius: 10px; background: var(--info-bg); border: 1px solid var(--info-line);
-    font-size: 14px; line-height: 1.4; color: var(--ink);
+    font-size: 0.875rem; line-height: 1.4; color: var(--ink);
   }
   .note svg { flex: none; margin-top: 1px; color: var(--brand); }
 </style>

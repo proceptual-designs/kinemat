@@ -8,7 +8,8 @@ import type { Page } from '@playwright/test';
  * - 4.1.2 every visible control (button, link, input, select, slider, tab) has an accessible name
  * - 1.1.1 every image (img, svg role="img") has a text alternative
  * - 1.3.1 tables have header cells; ids are unique (labels and ARIA references depend on them)
- * - 2.5.8 every visible control is at least 24 by 24 CSS px (inline text links excepted)
+ * - 2.5.8 every visible control is at least 24 by 24 CSS px (inline text links and visually hidden
+ *   controls, clipped away until focused, excepted)
  * Colour contrast is checked separately against the theme tokens (src/lib/ui/contrast.test.ts).
  */
 export async function a11yProblems(page: Page): Promise<string[]> {
@@ -51,7 +52,10 @@ export async function a11yProblems(page: Page): Promise<string[]> {
       if (!name(el)) out.push(`4.1.2: no accessible name: ${describe(el)}`);
       const r = box.getBoundingClientRect();
       const inlineLink = el.tagName === 'A' && getComputedStyle(el).display === 'inline';
-      if (!inlineLink && (r.width < 23.5 || r.height < 23.5)) out.push(`2.5.8: target ${Math.round(r.width)}x${Math.round(r.height)}: ${describe(el)}`);
+      // A visually hidden control (clipped away until focused, for keyboards and screen readers,
+      // such as a hint's × on a phone) is not a pointer target.
+      const clipped = /^rect\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\)$/.test(getComputedStyle(box).clip);
+      if (!inlineLink && !clipped && (r.width < 23.5 || r.height < 23.5)) out.push(`2.5.8: target ${Math.round(r.width)}x${Math.round(r.height)}: ${describe(el)}`);
     }
     for (const img of document.querySelectorAll('img')) if (visible(img) && !img.hasAttribute('alt')) out.push(`1.1.1: img without alt: ${describe(img)}`);
     for (const svg of document.querySelectorAll('svg[role=img]')) if (visible(svg) && !name(svg)) out.push(`1.1.1: svg role=img without a name: ${describe(svg)}`);

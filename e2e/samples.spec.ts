@@ -116,6 +116,18 @@ async function exportCsv(page: Page): Promise<Record<string, number[]>> {
   return cols;
 }
 
+/** Leading coefficient of a least-squares quadratic y = a x² + b x + c. */
+function quadratic(x: number[], y: number[]): number {
+  const m = x.reduce((s, v) => s + v, 0) / x.length; // centre x for conditioning
+  const u = x.map((v) => v - m);
+  const S = (k: number) => u.reduce((s, v) => s + v ** k, 0);
+  const T = (k: number) => u.reduce((s, v, i) => s + v ** k * y[i]!, 0);
+  const M = [[S(4), S(3), S(2)], [S(3), S(2), S(1)], [S(2), S(1), x.length]];
+  const B = [T(2), T(1), T(0)];
+  const det = (A: number[][]) => A[0]![0]! * (A[1]![1]! * A[2]![2]! - A[1]![2]! * A[2]![1]!) - A[0]![1]! * (A[1]![0]! * A[2]![2]! - A[1]![2]! * A[2]![0]!) + A[0]![2]! * (A[1]![0]! * A[2]![1]! - A[1]![1]! * A[2]![0]!);
+  return det(M.map((r, i) => [B[i]!, r[1]!, r[2]!])) / det(M);
+}
+
 /** Least-squares slope of y on x over the points where both are numbers. */
 function slope(x: number[], y: number[]): number {
   const pts = x.map((v, i) => [v, y[i]!] as const).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b));
@@ -138,6 +150,51 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     expect(Math.abs(a! / (-num(t.truth.g) / 2) - 1)).toBeLessThan(0.02); // y = A t² + ...: A = -g/2, in m/s²
     const [vx] = await fit(page, 'x', 't', 'linear');
     expect(Math.abs(vx! / num(t.truth.vx0) - 1)).toBeLessThan(0.01);
+  });
+
+  test('Thrown ball, autotracked both ways from one mark in mid-flight (FR-TRK-09): g from the flight; one undo takes it back', async ({ page }) => {
+    test.setTimeout(120_000);
+    const { truth: t } = clip('projectile');
+    await openSample(page, 'Thrown ball');
+    await setScale(page, t);
+    await page.getByRole('button', { name: /^4\. Track/ }).click();
+    // All with nothing to start from asks for the tracker. Autotrack, a tap on the ball in mid-flight
+    // (it stays on that frame), then All: back through the launch to the start, and forward through
+    // the bounce until the ball leaves the view.
+    const mid = Math.round((num(t.truth.launchTime) + num(t.truth.flightTime) / 2) * t.fps);
+    await markFrames(page, t.positions, mid, 0, t);
+    await page.getByRole('button', { name: /^All/ }).click();
+    await expect(page.getByText('Place the tracker first: tap the object on this frame.')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Autotrack/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText('Tap the object to place the tracker')).toBeVisible();
+    const [bx, by] = await toScreen(page, t, t.positions[mid]!);
+    await page.mouse.click(bx, by);
+    await expect(page.getByRole('slider', { name: /Video/ })).toHaveAttribute('aria-valuenow', String(mid)); // no auto-advance
+    // The box is sized from the ball (an estimate the student can change).
+    const size = page.getByRole('slider', { name: 'Tracker size' });
+    await expect(size).toBeVisible();
+    expect(Number(await size.inputValue())).toBeGreaterThanOrEqual(5);
+    expect(Number(await size.inputValue())).toBeLessThanOrEqual(30);
+    await expect(page.getByText(/^Fit the box to the object, then Step or All/)).toBeVisible();
+    await page.getByRole('button', { name: /^All: track Object 1 forward to the end/ }).click();
+    await expect(page.getByText(/^Autotrack marked \d+ frames, from frame 0 to/)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('slider', { name: /Video/ })).toHaveAttribute('aria-valuenow', String(mid)); // back at the mark
+    const inViewCount = inView(t, t.positions, 0);
+    const marked = Number(/^Object 1, (\d+)/.exec((await page.getByRole('button', { name: /^Object 1, \d+/ }).getAttribute('aria-label'))!)![1]);
+    expect(Math.abs(marked - inViewCount)).toBeLessThanOrEqual(2); // to about where the ball leaves the view
+    const cols = await exportCsv(page);
+    // g from a quadratic through the flight (launch to bounce), against the true value.
+    const launch = num(t.truth.launchTime);
+    const bounce = launch + num(t.truth.flightTime);
+    const keep = cols['t']!.map((s, i) => s > launch + 0.02 && s < bounce - 0.02 && Number.isFinite((cols['y'] ?? cols['y Object 1'])![i]!));
+    const ts = cols['t']!.filter((_, i) => keep[i]);
+    const ys = (cols['y'] ?? cols['y Object 1'])!.filter((_, i) => keep[i]);
+    const a2 = quadratic(ts, ys);
+    expect(Math.abs(-2 * a2 / num(t.truth.g) - 1)).toBeLessThan(0.01);
+    // The whole run is one undo step: undo leaves just the student's mark.
+    await page.getByRole('button', { name: /^4\. Track/ }).click();
+    await page.getByRole('button', { name: /^Undo/ }).click();
+    await expect(page.getByRole('button', { name: 'Object 1, 1', exact: true })).toBeVisible();
   });
 
   test('Trolley: a steady 0.6 m/s once it starts', async ({ page }) => {
@@ -194,6 +251,46 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     await markFrames(page, t.positions, 0, inView(t, t.positions, 0), t);
     await page.getByRole('button', { name: 'Add track' }).click();
     await markFrames(page, t.positions2!, 0, inView(t, t.positions2!, 0), t);
+    // Both carts on one graph, each with its own linear fit, compared side by side.
+    const slopes: Record<string, number> = {};
+    for (const name of ['Object 1', 'Object 2']) {
+      await page.getByRole('button', { name: /^5\. Analyse/ }).click();
+      await page.getByLabel('Object to analyse').selectOption({ label: name });
+      slopes[name] = (await fit(page, 'x', 't', 'linear'))[0]!;
+      await expect(page.getByRole('slider', { name: new RegExp(`for ${name},`) })).toBeVisible();
+      await page.getByRole('tab', { name: 'Table' }).click();
+      await expect(page.locator('caption')).toContainText(name);
+      await page.getByRole('tab', { name: 'Graph' }).click();
+    }
+    const compare = page.getByRole('region', { name: 'Fit comparison' });
+    for (const name of ['Object 1', 'Object 2']) {
+      const col = compare.getByRole('group', { name });
+      await expect(col).toContainText('Linear');
+      await expect(col).toContainText('x = A t + B');
+      await expect(col).toContainText(/R² \d/);
+    }
+    await expect(page.getByRole('group', { name: 'Tracks shown on the graph' }).getByRole('checkbox', { name: 'Object 1' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('svg[role=slider] polyline.fit-all')).toHaveCount(2);
+    // One shared range, before the collision and then after it: each cart's slope is its velocity,
+    // read from the comparison. Both carts are marked from frame 0, so handle i is frame i.
+    const startH = page.getByRole('slider', { name: 'Fit range start' });
+    const endH = page.getByRole('slider', { name: 'Fit range end' });
+    const last = Number(await endH.getAttribute('max'));
+    const vel = async (name: string) => Number((await compare.getByRole('group', { name }).locator('.pv').first().textContent())!.split('±')[0]!.replace('−', '-').trim());
+    const momentum = async () => num(t.truth.massA) * (await vel('Object 1')) + num(t.truth.massB) * (await vel('Object 2'));
+    const tcol = num(t.truth.collisionTime);
+    await startH.fill(String(Math.ceil((num(t.truth.startTime) + 0.05) * t.fps)));
+    await endH.fill(String(Math.floor((tcol - 0.1) * t.fps)));
+    await expect(compare.getByRole('group', { name: 'Object 1' })).toContainText(`${Math.floor((tcol - 0.1) * t.fps) - Math.ceil((num(t.truth.startTime) + 0.05) * t.fps) + 1} points`);
+    const shownBefore = await momentum();
+    await endH.fill(String(last));
+    await startH.fill(String(Math.ceil((tcol + 0.1) * t.fps)));
+    await expect.poll(() => vel('Object 1')).toBeLessThan(0); // A bounces back
+    const shownAfter = await momentum();
+    expect(Math.abs(shownBefore / num(t.truth.momentum) - 1)).toBeLessThan(0.02);
+    expect(Math.abs(shownAfter / shownBefore - 1)).toBeLessThan(0.03);
+    expect(slopes['Object 1']).toBeLessThan(0); // A bounces back
+    expect(slopes['Object 2']).toBeGreaterThan(0); // B moves off forwards
     const cols = await exportCsv(page);
     const time = cols['t']!;
     const xa = cols['x Object 1']!;
@@ -210,6 +307,70 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     expect(Math.abs(pBefore / num(t.truth.momentum) - 1)).toBeLessThan(0.01);
     expect(Math.abs(pAfter / pBefore - 1)).toBeLessThan(0.02);
     expect(Math.abs(after(xa) / num(t.truth.vAafter) - 1)).toBeLessThan(0.03);
+  });
+
+  test('Colliding carts, both autotracked (FR-TRK-09): momentum is the same before and after', async ({ page }) => {
+    test.setTimeout(150_000);
+    const { truth: t } = clip('collision');
+    await openSample(page, 'Colliding carts');
+    await setScale(page, t);
+    await page.getByRole('button', { name: /^4\. Track/ }).click();
+    const video = page.getByRole('slider', { name: /Video/ });
+    for (const [i, pos] of [t.positions, t.positions2!].entries()) {
+      if (i) await page.getByRole('button', { name: 'Add track' }).click();
+      await markFrames(page, pos, 0, 1, t);
+      await video.focus();
+      await page.keyboard.press('Home');
+      await page.getByRole('button', { name: new RegExp(`^All: track Object ${i + 1} forward to the end`) }).click();
+      // Done when the run has marked this cart up to the collision and beyond, and stopped.
+      const chip = page.getByRole('button', { name: new RegExp(`^Object ${i + 1}, `) });
+      await expect.poll(async () => Number(/, (\d+)/.exec((await chip.getAttribute('aria-label')) ?? '')?.[1] ?? 0), { timeout: 60_000 }).toBeGreaterThan(100);
+      await expect(page.getByRole('button', { name: /^Autotrack/ })).toBeVisible({ timeout: 60_000 });
+    }
+    // Both carts, analysed in turn.
+    await page.getByRole('button', { name: /^5\. Analyse/ }).click();
+    for (const name of ['Object 1', 'Object 2']) {
+      await page.getByLabel('Object to analyse').selectOption({ label: name });
+      await expect(page.getByRole('slider', { name: new RegExp(`for ${name}, [0-9]+ points`) })).toBeVisible();
+    }
+    const cols = await exportCsv(page);
+    const time = cols['t']!;
+    const tc = num(t.truth.collisionTime);
+    const start = num(t.truth.startTime);
+    const v = (c: number[], keep: (s: number) => boolean) => slope(time.filter((s, i) => keep(s) && Number.isFinite(c[i]!)), c.filter((x, i) => keep(time[i]!) && Number.isFinite(x)));
+    const before = (c: number[]) => v(c, (s) => s > start + 0.05 && s < tc - 0.1);
+    const after = (c: number[]) => v(c, (s) => s > tc + 0.1);
+    const xa = cols['x Object 1']!;
+    const xb = cols['x Object 2']!;
+    const pBefore = num(t.truth.massA) * before(xa) + num(t.truth.massB) * before(xb);
+    const pAfter = num(t.truth.massA) * after(xa) + num(t.truth.massB) * after(xb);
+    expect(Math.abs(pBefore / num(t.truth.momentum) - 1)).toBeLessThan(0.01);
+    expect(Math.abs(pAfter / pBefore - 1)).toBeLessThan(0.02);
+  });
+
+  test('Colliding carts, autotracked a step at a time (FR-TRK-09): each Step marks the next frame and moves there', async ({ page }) => {
+    const { truth: t } = clip('collision');
+    await openSample(page, 'Colliding carts');
+    await page.getByRole('button', { name: /^4\. Track/ }).click();
+    const video = page.getByRole('slider', { name: /Video/ });
+    // Cart A is moving from frame 15 (0.5 s).
+    await markFrames(page, t.positions, 20, 0, t);
+    await page.getByRole('button', { name: /^Autotrack/ }).click();
+    const [x, y] = await toScreen(page, t, t.positions[20]!);
+    await page.mouse.click(x, y);
+    await expect(video).toHaveAttribute('aria-valuenow', '20');
+    await expect(page.getByRole('slider', { name: 'Tracker size' })).toBeVisible();
+    const stepBtn = page.getByRole('button', { name: /^Step: track Object 1 one step forward/ });
+    for (const f of [21, 22, 23]) {
+      await stepBtn.click();
+      await expect(video).toHaveAttribute('aria-valuenow', String(f));
+    }
+    await expect(page.getByRole('button', { name: 'Object 1, 4', exact: true })).toBeVisible();
+    // The tracker follows: its box is on the new mark, still sized.
+    await expect(page.getByRole('slider', { name: 'Tracker size' })).toBeVisible();
+    // Each Step is its own undo step.
+    await page.getByRole('button', { name: /^Undo/ }).click();
+    await expect(page.getByRole('button', { name: 'Object 1, 3', exact: true })).toBeVisible();
   });
 
   test('samples open with no network once the app has loaded (NFR-OFF-01)', async ({ page, context }) => {

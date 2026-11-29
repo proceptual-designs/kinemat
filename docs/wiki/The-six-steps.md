@@ -46,24 +46,50 @@ Mark the object on each frame.
 - Drag a mark, or select it and use the arrow keys, to correct it. *Delete mark* removes it.
 - Missed frames show as gaps in the mark strip. *Go to gap* jumps to one. *Fill gaps by interpolation* fills them, but only do
   that if you are sure; otherwise leave gaps, because Kinemat never invents data across a gap.
-- **Add track** marks a second object (up to 8), each with its own colour and shape. Track options also show a trail
-  and velocity and acceleration arrows on the video.
+- **Autotrack** follows the object for you, with three buttons: *Autotrack*, *Step* and *All*.
+  - *Autotrack* places the tracker: tap the object on any frame where it is clear (the middle of the clip is fine).
+    Kinemat stays on that frame and draws a dashed box around the mark: the patch it looks for on other frames. Use
+    *Tracker size* to fit the box to the object (a little bigger than the object is best).
+  - *Step* tracks one step forward and moves there, so you can follow it a step at a time and correct any mark.
+  - *All* marks forward to the end of the clip and back to its start, in each direction stopping early if the object
+    leaves the view or is lost, or at a mark you placed yourself. *Stop* ends it early; one *Undo* takes back the
+    whole run.
+
+  Where it had to find the object again, the mark gets a dashed amber ring and *Check: frame n* takes you to it. If it
+  loses the object, mark it on that frame and tap *All* again. Check the trail: autotracking works best on a ball or
+  cart that stands out from the background, and cannot tell two identical objects apart after they touch. A teacher
+  who wants students to mark by hand can hide the autotracker in *Settings* (Kinemat menu on the Home screen).
+- **Add track** marks a second object (up to 8), each with its own colour and shape. In track options you can change
+  the colour (to match the object) and the marker, and show a trail and velocity and acceleration arrows on the video.
+  To rename a track, double-click or long-press its chip (or press F2).
+- **Hints** over the video can be swiped away (or closed with ×); *Settings* brings them back.
 
 Mark the same point on the object every time (the centre of a ball, a dot on a cart). Zoom in for accuracy.
 
 ## 5. Analyse
 
-- Choose what to plot: any column against any other (*y* against *t*, *vx* against *t*, *y* against *x*...).
-- Tap a point to see that frame of the video. Tap *Adjust this mark* to fix it.
-- Drag across the graph (or use the range handles) to choose the **fit range**: only those points are fitted.
-- **Model to fit:** linear, quadratic, cubic or quartic. The fit card shows each parameter **± its standard
-  uncertainty**, R², and the *RMS residual*.
-- **Residuals** are the gaps between each point and the fitted curve. Turn on *Residuals* to see them under the graph.
-  A good fit leaves residuals scattered randomly around zero; a curve or pattern in them means the model is wrong
-  (try the next power, or a smaller range). The RMS residual is their typical size, in the plotted units.
-- **Table** shows every value. *Columns* adds velocity, acceleration, speed, residual and more. Velocity and
-  acceleration are estimated from neighbouring marks (finite differences), so they are noisier than positions:
-  fitting position against time is usually the better way to get them.
+- **Show** (with more than one track) ticks which objects are drawn on the graph: their points and their fitted
+  curves, each in its own colour and marker.
+- **Analyse** row: the first box chooses the **object** the model, the fit card, the residuals and the table are for.
+  *y* vs *x* chooses what to plot for the whole graph: any column against any other (*y* against *t*, *vx* against
+  *t*, *y* against *x*...). **Model to fit** is linear, quadratic, cubic or quartic, and each object keeps its own
+  model. *Residuals* shows the chosen object's residuals under the graph.
+- Drag across the graph (or use the handles under it) to choose the **fit range**. The range is the graph's: every
+  object shown is fitted over it. The fit card shows each parameter **± its standard uncertainty**, R², and the *RMS
+  residual*. When two or more objects shown have a fit, a comparison lists their parameters side by side.
+- For momentum in a collision, show both carts, give each a linear model of *x* against *t*, and set the range before
+  the collision, then after it: each slope is that cart's velocity.
+- **Zoom and pan:** pinch, or drag with two fingers, on a phone or tablet; with a mouse, scroll to zoom where the
+  pointer is and Shift-drag to pan. The zoom buttons above the graph (and +, − and 0 on the keyboard) zoom in, zoom
+  out and reset the view. The view is saved with the project and used for the exported graph.
+- Tap a point (any object's) to see that frame of the video, with its values. Tap the picture or *Adjust this mark*
+  to fix the mark in Track, or *Delete mark*.
+- **Residuals** are the gaps between each point and the fitted curve. A good fit leaves residuals scattered randomly
+  around zero; a curve or pattern in them means the model is wrong (try the next power, or a smaller range). The RMS
+  residual is their typical size, in the plotted units.
+- **Table** shows every value for the chosen object. *Columns* adds velocity, acceleration, speed, residual and more.
+  Velocity and acceleration are estimated from neighbouring marks (finite differences), so they are noisier than
+  positions: fitting position against time is usually the better way to get them.
 
 ## 6. Export
 

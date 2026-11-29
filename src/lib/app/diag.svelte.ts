@@ -18,6 +18,8 @@ export const diag = $state({
   stepsMs: [] as number[],
   /** ms from tap (or Enter) to the mark drawn (NFR-PERF-02). */
   marksMs: [] as number[],
+  /** The video decoder of the open project: a WebCodecs hardwareAcceleration value, or 'element'. */
+  decoder: '',
 });
 
 export function initDiag(): void {

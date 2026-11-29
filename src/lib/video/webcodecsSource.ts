@@ -1,5 +1,5 @@
 /** FrameSource over WebCodecs in a worker, with a byte-capped frame cache on this side. */
-import { codecName } from './codecs';
+import { codecName, type DecoderChoice } from './codecs';
 import { FrameCache, frameBytes, missRange, prefetchRange, trimRange, windowFrames } from './frameCache';
 import type { FromWorker, OpenedInfo, ToWorker } from './protocol';
 import { VideoOpenError, type FrameSource } from './types';
@@ -19,6 +19,7 @@ export class WebCodecsSource implements FrameSource {
   readonly ptsUs: readonly number[];
   readonly approximateTiming = false;
   readonly codecLabel: string;
+  readonly decoder: string;
 
   private cache: FrameCache<ImageBitmap>;
   private waiters = new Map<number, Waiter[]>();
@@ -29,6 +30,8 @@ export class WebCodecsSource implements FrameSource {
   /** Direction of travel, for prefetching (forwards until the student steps back). */
   private dir: 1 | -1 = 1;
   private last = -1;
+  /** Frames asked for again after a decode finished without serving their waiters. */
+  private retried = new Set<number>();
 
   private constructor(
     private worker: Worker,
@@ -40,12 +43,13 @@ export class WebCodecsSource implements FrameSource {
     this.rotation = info.rotation;
     this.ptsUs = info.ptsUs;
     this.codecLabel = codecName(info.codec);
+    this.decoder = info.decoder;
     this.cache = new FrameCache<ImageBitmap>(capBytes);
     this.window = windowFrames(capBytes, info.width, info.height);
     worker.onmessage = (e: MessageEvent<FromWorker>) => this.onMessage(e.data);
   }
 
-  static open(file: File, capBytes = DEFAULT_CACHE_BYTES): Promise<WebCodecsSource> {
+  static open(file: File, capBytes = DEFAULT_CACHE_BYTES, decoder: DecoderChoice = 'default'): Promise<WebCodecsSource> {
     const worker = new Worker(new URL('./video.worker.ts', import.meta.url), { type: 'module' });
     return new Promise((resolve, reject) => {
       worker.onerror = (e) => {
@@ -60,7 +64,7 @@ export class WebCodecsSource implements FrameSource {
           reject(new VideoOpenError(m.message, m.kind, m.codec ? codecName(m.codec) : undefined));
         }
       };
-      const msg: ToWorker = { type: 'open', id: 0, file };
+      const msg: ToWorker = { type: 'open', id: 0, file, decoder };
       worker.postMessage(msg);
     });
   }
@@ -151,6 +155,7 @@ export class WebCodecsSource implements FrameSource {
         bitmap = m.bitmap;
         this.cache.put(m.index, bitmap, frameBytes(this.width, this.height));
       }
+      this.retried.delete(m.index);
       const list = this.waiters.get(m.index);
       if (list) {
         this.waiters.delete(m.index);
@@ -163,6 +168,15 @@ export class WebCodecsSource implements FrameSource {
       for (let i = range.from; i <= range.to; i++) {
         const list = this.waiters.get(i);
         if (list && !this.isRequested(i)) {
+          // A waiter that arrived after its frame went by (decoded, then dropped from the cache
+          // before it was asked for: two callers, such as the video and the autotracker, moving
+          // the cache's focus) is served by decoding that frame again, once.
+          if (m.type === 'decoded' && !this.retried.has(i)) {
+            this.retried.add(i);
+            this.request(i, i);
+            continue;
+          }
+          this.retried.delete(i);
           this.waiters.delete(i);
           const err = new Error(m.type === 'decode-failed' ? m.message : `Frame ${i} could not be decoded.`);
           list.forEach((w) => w.reject(err));

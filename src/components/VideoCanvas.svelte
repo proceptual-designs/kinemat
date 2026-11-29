@@ -15,6 +15,7 @@
    *  plays (UX-07); + and - zoom, 0 resets. The frame shown always matches `index` (FR-CLP-07).
    *  Zoom and pan (FR-CLP-06, UX-02): pinch with two fingers, wheel, or the Hand toggle for
    *  one-finger pan; the view is kept by the workspace, so it persists across steps. */
+  import Hint from './Hint.svelte';
   import { untrack, type Snippet } from 'svelte';
   import { t } from '../lib/i18n';
   import { afterPaint, diag, record } from '../lib/app/diag.svelte';
@@ -35,6 +36,7 @@
     ontoggleplay,
     overlay,
     hint,
+    onhintdismiss,
     view = $bindable(NO_ZOOM),
     hand = $bindable(false),
     loupe = null,
@@ -52,8 +54,10 @@
     /** Drawn over the frame, zoomed with it. It sits beside (not inside) the focusable video, so
      *  its handles are not nested inside the slider. */
     overlay?: Snippet;
-    /** A short instruction over the bottom of the video (Scale, Axes, Track). */
+    /** A short instruction just under the video (Scale, Axes, Track). */
     hint?: string;
+    /** Put the hint away (swipe or ×); absent: it cannot be. */
+    onhintdismiss?: () => void;
     view?: View;
     hand?: boolean;
     loupe?: LoupeRequest | null;
@@ -243,7 +247,7 @@
 </script>
 
 <!-- No context menu over the video: a long press there is for lining up a mark. -->
-<div class="stage" class:hand bind:this={stage} oncontextmenu={(e) => e.preventDefault()} role="presentation">
+<div class="stage" class:hand class:hinted={!!hint && !problem} bind:this={stage} oncontextmenu={(e) => e.preventDefault()} role="presentation">
   <div class="view" style:transform="translate({view.tx}px, {view.ty}px) scale({view.zoom})">
     <div
       class="frame"
@@ -274,9 +278,10 @@
   {#if loupe && loupeAt && canvas}
     <Loupe {canvas} at={loupe.at} x={loupeAt.x} y={loupeAt.y} stageWidth={stageW} stageHeight={stageH} {screenPerImagePx} frame={drawn} topOnly={loupe.pointerType === 'mouse'} />
   {/if}
-  {#if hint && !problem && (!loupe || loupe.pointerType === 'mouse')}<p class="hint">{hint}</p>{/if}
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 </div>
+<!-- The hint sits under the video, not over it, so it never hides a handle or the object. -->
+{#if hint && !problem}<Hint text={hint} ondismiss={onhintdismiss} />{/if}
 
 <style>
   /* touch-action: none so pinch and drag work the video, not the page (the workspace does not scroll). */
@@ -293,29 +298,27 @@
   .stage.hand :global(.view svg *) { pointer-events: none !important; }
   .badge {
     position: absolute; top: 8px; left: 8px; padding: 3px 10px; border-radius: 12px;
-    background: rgba(0, 0, 0, 0.6); color: #e8eef2; font-size: 12px;
+    background: rgba(0, 0, 0, 0.6); color: #e8eef2; font-size: 0.75rem;
   }
   .badge.approx { background: #fff3dc; color: #7a4500; font-weight: 700; }
   .tools { position: absolute; top: 0; right: 0; display: flex; }
   .tool {
     min-width: var(--tap); height: var(--tap); padding: 0 8px; display: grid; place-items: center; border: 0; border-radius: 0;
-    background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 13px; font-weight: 700;
+    background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 0.8125rem; font-weight: 700;
   }
   .tool:last-child { border-bottom-left-radius: 0; }
   .tool:first-child { border-bottom-left-radius: 10px; }
   .tool[aria-pressed='true'] { background: #fff; color: var(--video-bg); }
-  .hint {
-    position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); max-width: calc(100% - 24px); margin: 0;
-    padding: 5px 12px; border-radius: 14px; background: rgba(0, 0, 0, 0.65); color: #fff;
-    font-size: 13px; line-height: 1.3; text-align: center; pointer-events: none; width: max-content;
-  }
   .problem {
     position: absolute; left: 8px; right: 8px; bottom: 8px; margin: 0; padding: 8px 12px;
-    border-radius: var(--radius); background: var(--surface); color: var(--ink); border: 2px solid var(--danger); font-size: 14px;
+    border-radius: var(--radius); background: var(--surface); color: var(--ink); border: 2px solid var(--danger); font-size: 0.875rem;
   }
   /* Wider screens: a bigger video, but always leaving room for the step controls below it
      (header, stepper and Clip controls take about 400 px). */
+  /* While a hint shows under it, the video gives up the hint's height, so the page still fits. */
+  .stage.hinted { height: 208px; }
   @media (min-width: 600px) {
     .stage { height: clamp(240px, calc(100dvh - 400px), 56vw); }
+    .stage.hinted { height: clamp(208px, calc(100dvh - 432px), 56vw); }
   }
 </style>

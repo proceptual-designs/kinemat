@@ -27,7 +27,7 @@ phones, tablets, Chromebooks and laptops, works offline after the first visit, a
 ## Roadmap
 
 Next: settings (theme, text size, table rounding); graph pan and zoom; a first-visit progress screen; exact frame
-times for more video types. Later: image sequences, an autotracker, more fit types and formulas, model overlays, mass
+times for more video types. Later: image sequences, more fit types and formulas, model overlays, mass
 and momentum, in-app recording. Details: the wiki's [Roadmap](docs/wiki/Roadmap.md).
 
 ## Develop

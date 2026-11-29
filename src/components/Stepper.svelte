@@ -35,11 +35,11 @@
   button {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
     min-height: 56px; min-width: 0; padding: 0; border: 0; border-bottom: 3px solid transparent;
-    background: transparent; font-size: 12px; color: var(--muted);
+    background: transparent; font-size: 0.75rem; color: var(--muted);
   }
   .n {
     width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid currentColor;
-    display: grid; place-items: center; font-size: 11px; font-weight: 700;
+    display: grid; place-items: center; font-size: 0.6875rem; font-weight: 700;
   }
   .done { color: var(--ink); }
   .done .n { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }

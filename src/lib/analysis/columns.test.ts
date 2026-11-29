@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Axes, Calibration, Clip, Track } from '../project/schema';
-import { axisBounds, coefficientDim, COLUMN_DIMS, niceTicks, trackTable, unitText } from './columns';
+import { asEstimator, axisBounds, coefficientDim, COLUMN_DIMS, niceTicks, trackTable, unitText } from './columns';
 import { polyfit } from './fit';
 
 const pts = Array.from({ length: 60 }, (_, i) => Math.round((i * 1e6) / 30));
@@ -18,6 +18,15 @@ function thrown(skip: number[] = []): Track {
   }
   return { id: 'b', name: 'ball', colour: '#E69F00', marks, overlays: { trail: true, velocity: false, acceleration: false } };
 }
+
+describe('asEstimator', () => {
+  it('reads a saved estimator; absent or unknown is 3-point', () => {
+    expect(asEstimator('quadratic5')).toBe('quadratic5');
+    expect(asEstimator('central3')).toBe('central3');
+    expect(asEstimator(undefined)).toBe('central3');
+    expect(asEstimator('none')).toBe('central3');
+  });
+});
 
 describe('trackTable', () => {
   it('gives world positions, velocities and accelerations in metres and seconds (FR-ANL-02)', () => {

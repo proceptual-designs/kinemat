@@ -5,6 +5,7 @@
  * flushes, and sends back only the frames in the window as ImageBitmaps (transferred, not copied).
  * Every VideoFrame is closed as soon as it has been turned into a bitmap (hard rule 6).
  */
+import { chooseDecoder, type DecoderChoice } from './codecs';
 import { demuxMp4, DemuxError } from './demux';
 import { buildFrameTable, decodeSpan, hasReordering, outputInPresentationOrder, type FrameTable } from './frameTable';
 import type { FromWorker, ToWorker } from './protocol';
@@ -14,6 +15,8 @@ declare const self: DedicatedWorkerGlobalScope;
 let file: File | null = null;
 let table: FrameTable | null = null;
 let config: VideoDecoderConfig | null = null;
+/** The browser's default decoder, to fall back to once if the software one fails. */
+let fallback: VideoDecoderConfig | null = null;
 let frameOfPts = new Map<number, number>();
 let queue: Promise<void> = Promise.resolve();
 
@@ -21,7 +24,7 @@ const post = (msg: FromWorker, transfer: Transferable[] = []) => self.postMessag
 
 self.onmessage = (e: MessageEvent<ToWorker>) => {
   const msg = e.data;
-  if (msg.type === 'open') queue = queue.then(() => open(msg.id, msg.file));
+  if (msg.type === 'open') queue = queue.then(() => open(msg.id, msg.file, msg.decoder));
   else if (msg.type === 'decode') queue = queue.then(() => decode(msg.id, msg.from, msg.to));
   else if (msg.type === 'close') self.close();
 };
@@ -80,18 +83,12 @@ async function orderCheck(f: File, t: FrameTable, cfg: VideoDecoderConfig, known
   return outputInPresentationOrder(out, known) ? 'ok' : 'order';
 }
 
-async function open(id: number, f: File): Promise<void> {
+async function open(id: number, f: File, choice: DecoderChoice = 'default'): Promise<void> {
   try {
     const v = await demuxMp4((start, end) => f.slice(start, end).arrayBuffer(), f.size);
-    const cfg: VideoDecoderConfig = {
-      codec: v.codec,
-      codedWidth: v.codedWidth,
-      codedHeight: v.codedHeight,
-      description: v.description,
-      optimizeForLatency: true,
-    };
-    const support = await VideoDecoder.isConfigSupported(cfg).catch(() => ({ supported: false }));
-    if (!support.supported) {
+    const base: VideoDecoderConfig = { codec: v.codec, codedWidth: v.codedWidth, codedHeight: v.codedHeight, description: v.description, optimizeForLatency: true };
+    const cfg = await chooseDecoder(base, (c) => VideoDecoder.isConfigSupported(c), choice);
+    if (!cfg) {
       post({ type: 'open-failed', id, kind: 'unsupported-codec', codec: v.codec, message: 'unsupported' });
       return;
     }
@@ -100,18 +97,26 @@ async function open(id: number, f: File): Promise<void> {
     // AT-13: with B-frames, check once that this browser's decoder returns frames in presentation
     // order with the right timestamps. If not, the opener uses the video element instead
     // (approximate timing, with its badge) rather than showing the wrong picture for a frame.
-    if (hasReordering(tab) && (await orderCheck(f, tab, cfg, known)) === 'order') {
-      post({ type: 'open-failed', id, kind: 'frame-order', codec: v.codec, message: 'decoder returned frames out of order' });
-      return;
+    // A decoder chosen for this video (Default's software, or one picked in Settings) that gets
+    // the order wrong gives way to the browser's default before the video element is used.
+    let use = cfg;
+    if (hasReordering(tab) && (await orderCheck(f, tab, use, known)) === 'order') {
+      if (use === base || (await orderCheck(f, tab, base, known)) === 'order') {
+        post({ type: 'open-failed', id, kind: 'frame-order', codec: v.codec, message: 'decoder returned frames out of order' });
+        return;
+      }
+      use = base;
     }
     file = f;
-    config = cfg;
+    config = use;
+    // A chosen decoder that then fails falls back once to the browser's default (order-checked first).
+    fallback = use.hardwareAcceleration ? base : null;
     table = tab;
     frameOfPts = known;
     post({
       type: 'opened',
       id,
-      info: { codec: v.codec, width: v.codedWidth, height: v.codedHeight, rotation: v.rotation, ptsUs: table.ptsUs, durationS: v.durationS },
+      info: { codec: v.codec, width: v.codedWidth, height: v.codedHeight, rotation: v.rotation, ptsUs: table.ptsUs, durationS: v.durationS, decoder: use.hardwareAcceleration ?? 'no-preference' },
     });
   } catch (err) {
     const message = err instanceof DemuxError || err instanceof Error ? err.message : String(err);
@@ -171,6 +176,16 @@ async function decode(id: number, from: number, to: number): Promise<void> {
     failure ||= err instanceof Error ? err.message : String(err);
   } finally {
     if (decoder.state !== 'closed') decoder.close();
+  }
+  if (failure && fallback) {
+    // The chosen decoder said yes but could not decode this video: use the browser's default from
+    // now on, if it gets B-frames in order (AT-13).
+    const next = fallback;
+    fallback = null;
+    if (!hasReordering(t) || (await orderCheck(file, t, next, frameOfPts)) !== 'order') {
+      config = next;
+      return decode(id, from, to);
+    }
   }
   if (failure) post({ type: 'decode-failed', id, message: failure });
   else post({ type: 'decoded', id });

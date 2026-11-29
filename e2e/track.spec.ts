@@ -125,7 +125,9 @@ test.describe('Track step', () => {
     // Options: rename and turn on velocity.
     await page.getByRole('button', { name: /Track options/ }).click();
     await page.getByRole('textbox', { name: 'Name' }).fill('ball');
-    await page.getByRole('textbox', { name: 'Name' }).press('Enter');
+    await page.getByRole('textbox', { name: 'Name' }).press('Enter'); // Enter is Done: the sheet closes
+    await expect(page.getByRole('button', { name: /^ball, / })).toBeVisible();
+    await page.getByRole('button', { name: /Track options/ }).click();
     await page.getByRole('button', { name: 'Velocity' }).click();
     await expect(page.getByRole('button', { name: 'Velocity' })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: 'Done', exact: true }).click();
@@ -144,6 +146,21 @@ test.describe('Track step', () => {
     }));
     expect(fit.overflowsX).toBe(false);
     expect(fit.bottom).toBeLessThanOrEqual(fit.height);
+    // Autotrack | Step | All (FR-TRK-09): full-size buttons in one row on a phone. Step with nothing
+    // to start from asks for the tracker and turns Autotrack on; Autotrack again turns it off.
+    const autoBtn = page.getByRole('button', { name: /^Autotrack: place the tracker on Object 2/ });
+    const stepBtn = page.getByRole('button', { name: /^Step: track Object 2 one step forward/ });
+    const allBtn = page.getByRole('button', { name: /^All: track Object 2 forward to the end/ });
+    const boxes = await Promise.all([autoBtn, stepBtn, allBtn].map(async (b) => (await b.boundingBox())!));
+    for (const b of boxes) expect(b.height).toBeGreaterThanOrEqual(44);
+    expect(new Set(boxes.map((b) => Math.round(b.y))).size).toBe(1);
+    await stepBtn.click();
+    await expect(page.getByText('Place the tracker first: tap the object on this frame.')).toBeVisible();
+    await expect(autoBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText('Tap the object to place the tracker')).toBeVisible();
+    await autoBtn.click();
+    await expect(autoBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByText('Tap the object to place the tracker')).toHaveCount(0);
 
     // AT-07: close straight after placing a mark; it is there on reopen.
     await page.getByRole('button', { name: /^ball, 6$/ }).click();
@@ -159,4 +176,49 @@ test.describe('Track step', () => {
     expect(await frame(page)).toBe(last);
     await expect(page.getByRole('button', { name: new RegExp(`Mark for ball on frame ${last}`) })).toBeVisible();
   });
+
+  test('rename a track from its chip; choose its colour and marker; Enter is Done', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await openCounter(page);
+    await clickVideo(page, 0.3, 0.5);
+    const chip = page.getByRole('button', { name: /^Object 1, / });
+    // Double-click: a small rename box; Enter keeps the name.
+    await chip.dblclick();
+    const box = page.getByRole('textbox', { name: 'Rename track' });
+    await expect(box).toBeFocused();
+    await box.fill('red ball');
+    await box.press('Enter');
+    await expect(page.getByRole('button', { name: /^red ball, / })).toBeVisible();
+    // F2 on the chip; Cancel keeps it.
+    await page.getByRole('button', { name: /^red ball, / }).press('F2');
+    await expect(page.getByRole('textbox', { name: 'Rename track' })).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    // A long press (touch).
+    const b = (await page.getByRole('button', { name: /^red ball, / }).boundingBox())!;
+    const at = { pointerType: 'touch', pointerId: 7, isPrimary: true, clientX: b.x + 20, clientY: b.y + 10, bubbles: true };
+    await page.getByRole('button', { name: /^red ball, / }).dispatchEvent('pointerdown', at);
+    await page.waitForTimeout(650);
+    await page.getByRole('button', { name: /^red ball, / }).dispatchEvent('pointerup', at);
+    await expect(page.getByRole('textbox', { name: 'Rename track' })).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+
+    // Colour and marker in the track options; each is one undo step.
+    await page.getByRole('button', { name: 'Track options' }).click();
+    await page.getByRole('radio', { name: 'Red' }).click();
+    await expect(page.getByRole('radio', { name: 'Red' })).toHaveAttribute('aria-checked', 'true');
+    await page.getByRole('radio', { name: 'Square' }).click();
+    await expect(page.getByRole('radio', { name: 'Square' })).toHaveAttribute('aria-checked', 'true');
+    // Enter in the name field is Done.
+    const name = page.getByLabel('Name', { exact: true });
+    await name.fill('ball');
+    await name.press('Enter');
+    await expect(page.getByRole('button', { name: /^ball, / })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Red' })).toHaveCount(0); // the sheet closed
+    await page.getByRole('button', { name: /^Undo/ }).click(); // the name
+    await page.getByRole('button', { name: /^Undo/ }).click(); // the marker
+    await page.getByRole('button', { name: 'Track options' }).click();
+    await expect(page.getByRole('radio', { name: 'Red' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('radio', { name: 'Square' })).toHaveAttribute('aria-checked', 'false');
+  });
 });
+
