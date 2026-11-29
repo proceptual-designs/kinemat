@@ -32,6 +32,24 @@ function write(key: string, value: string | null): void {
   }
 }
 
+const HINTS = 'kinemat.hintsHidden';
+
+/** Step hints put away (swiped or ×), by key; Settings brings them back. */
+export function parseHiddenHints(v: string | null): string[] {
+  try {
+    const a: unknown = JSON.parse(v ?? '[]');
+    return Array.isArray(a) ? a.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+export const hiddenHints = (): string[] => parseHiddenHints(read(HINTS));
+export function hideHint(key: string): void {
+  const now = hiddenHints();
+  if (!now.includes(key)) write(HINTS, JSON.stringify([...now, key]));
+}
+export const showAllHints = (): void => write(HINTS, null);
+
 /** The autotracker is shown unless it was turned off. */
 export const parseShowAutotrack = (v: string | null): boolean => v !== 'off';
 export const parseDecoder = (v: string | null): DecoderChoice => (v === 'software' || v === 'hardware' ? v : 'default');

@@ -75,4 +75,39 @@ test.describe('Settings', () => {
       expect(asked[name]).toContain(used);
     }
   });
+
+  test('a hint can be put away (swiped on a phone, × on a computer), stays away, and comes back from Settings', async ({ page, browserName }, info) => {
+    chromiumOnly(browserName);
+    await page.goto('/');
+    await page.getByRole('link', { name: 'New project' }).click();
+    await page.getByRole('button', { name: 'Thrown ball', exact: true }).click();
+    await expect(page.getByText(/Exact frame times/)).toBeVisible();
+    await page.getByRole('button', { name: /^2\. Scale/ }).click();
+    const hint = page.getByRole('note').filter({ hasText: 'Drag the ends' });
+    await expect(hint).toBeVisible();
+    if (info.project.use.hasTouch) {
+      // Swipe it sideways; the × is there for screen readers but not shown.
+      const b = (await hint.boundingBox())!;
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(b.x + b.width / 2 + 120, b.y + b.height / 2, { steps: 6 });
+      await page.mouse.up();
+    } else {
+      await hint.getByRole('button', { name: 'Hide this hint' }).click();
+    }
+    await expect(hint).toHaveCount(0);
+    // Other steps keep theirs.
+    await page.getByRole('button', { name: /^3\. Axes/ }).click();
+    await expect(page.getByRole('note')).toBeVisible();
+    const project = page.url();
+    await page.reload();
+    await page.getByRole('button', { name: /^2\. Scale/ }).click();
+    await expect(page.getByRole('note').filter({ hasText: 'Drag the ends' })).toHaveCount(0);
+    await openSettings(page);
+    await page.getByRole('button', { name: 'Show hints again' }).click();
+    await expect(page.getByText('The hints will show again.')).toBeVisible();
+    await page.goto(project);
+    await page.getByRole('button', { name: /^2\. Scale/ }).click();
+    await expect(page.getByRole('note').filter({ hasText: 'Drag the ends' })).toBeVisible();
+  });
 });

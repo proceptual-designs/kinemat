@@ -3,7 +3,7 @@
    * Settings (FR-SET-02 and more), kept on this device: appearance, whether the autotracker is
    * shown, and which video decoder to ask for.
    */
-  import { storedDecoder, storedShowAutotrack, storeDecoder, storeShowAutotrack, type DecoderChoice } from '../lib/app/settings';
+  import { hiddenHints, showAllHints, storedDecoder, storedShowAutotrack, storeDecoder, storeShowAutotrack, type DecoderChoice } from '../lib/app/settings';
   import { t, type StringKey } from '../lib/i18n';
   import { routeHref } from '../lib/ui/route';
   import { setStoredTheme, storedTheme, type Theme } from '../lib/ui/theme';
@@ -11,6 +11,8 @@
   let theme = $state<Theme | 'system'>(storedTheme() ?? 'system');
   let autotrack = $state(storedShowAutotrack());
   let decoder = $state<DecoderChoice>(storedDecoder());
+  let hintsHidden = $state(hiddenHints().length);
+  let hintsBack = $state(false);
 
   const themes: { value: Theme | 'system'; label: StringKey; note?: StringKey }[] = [
     { value: 'system', label: 'options.system', note: 'options.systemNote' },
@@ -58,6 +60,18 @@
     </fieldset>
 
     <fieldset>
+      <legend>{t('options.hints')}</legend>
+      <p class="muted">{t('options.hintsNote')}</p>
+      <button type="button" class="btn-2" aria-disabled={hintsHidden === 0} onclick={() => {
+        if (!hintsHidden) return;
+        showAllHints();
+        hintsHidden = 0;
+        hintsBack = true;
+      }}>{t('options.hintsShow')}</button>
+      <p class="muted" role="status">{hintsBack ? t('options.hintsShown') : ''}</p>
+    </fieldset>
+
+    <fieldset>
       <legend>{t('options.trackStep')}</legend>
       <label class="choice">
         <input type="checkbox" bind:checked={autotrack} onchange={() => storeShowAutotrack(autotrack)} />
@@ -80,4 +94,5 @@
   .choice input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--brand); }
   .grow { flex: 1; }
   .note { color: var(--muted); }
+  .btn-2[aria-disabled='true'] { opacity: 0.5; }
 </style>

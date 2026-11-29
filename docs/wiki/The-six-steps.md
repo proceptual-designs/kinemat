@@ -59,8 +59,10 @@ Mark the object on each frame.
   loses the object, mark it on that frame and tap *All* again. Check the trail: autotracking works best on a ball or
   cart that stands out from the background, and cannot tell two identical objects apart after they touch. A teacher
   who wants students to mark by hand can hide the autotracker in *Settings* (Kinemat menu on the Home screen).
-- **Add track** marks a second object (up to 8), each with its own colour and shape. Track options also show a trail
-  and velocity and acceleration arrows on the video.
+- **Add track** marks a second object (up to 8), each with its own colour and shape. In track options you can change
+  the colour (to match the object) and the marker, and show a trail and velocity and acceleration arrows on the video.
+  To rename a track, double-click or long-press its chip (or press F2).
+- **Hints** over the video can be swiped away (or closed with ×); *Settings* brings them back.
 
 Mark the same point on the object every time (the centre of a ball, a dot on a cart). Zoom in for accuracy.
 

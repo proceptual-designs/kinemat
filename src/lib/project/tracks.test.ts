@@ -3,6 +3,8 @@ import type { Clip, Track } from './schema';
 import {
   MAX_TRACKS,
   TRACK_STYLES,
+  TRACK_COLOURS,
+  MARKER_SHAPES,
   fillGaps,
   gapFrames,
   getMark,
@@ -108,5 +110,37 @@ describe('image series', () => {
       expect(s.ay[i]).toBeCloseTo(600, 1);
     }
     expect(s.vx[0]).toBeNaN();
+  });
+});
+
+describe('track colours and markers chosen by the student', () => {
+  it('keeps the default pair for a track with no shape, and the chosen shape otherwise', () => {
+    expect(trackStyle({ colour: TRACK_STYLES[1]!.colour })).toEqual(TRACK_STYLES[1]);
+    expect(trackStyle({ colour: TRACK_STYLES[1]!.colour, shape: 'cross' }).shape).toBe('cross');
+    expect(trackStyle({ colour: TRACK_STYLES[1]!.colour, shape: 'blob' }).shape).toBe(TRACK_STYLES[1]!.shape);
+  });
+  it('draws an added colour (red) in its own ink, as a circle unless a shape is chosen', () => {
+    const red = TRACK_COLOURS.find((c) => c.name === 'red')!;
+    expect(trackStyle({ colour: red.colour })).toEqual({ colour: red.colour, ink: red.ink, shape: 'circle' });
+    expect(trackStyle({ colour: red.colour, shape: 'square' }).shape).toBe('square');
+  });
+  it('offers distinct named colours, inks readable on white (3:1), and every shape', () => {
+    expect(new Set(TRACK_COLOURS.map((c) => c.colour.toLowerCase())).size).toBe(TRACK_COLOURS.length);
+    expect(new Set(TRACK_COLOURS.map((c) => c.name)).size).toBe(TRACK_COLOURS.length);
+    for (const c of TRACK_COLOURS) expect(1.05 / (luminance(c.ink) + 0.05)).toBeGreaterThanOrEqual(3);
+    for (const s of TRACK_STYLES) expect(TRACK_COLOURS.some((c) => c.colour === s.colour)).toBe(true);
+    expect(new Set(MARKER_SHAPES).size).toBe(8);
+  });
+  it('gives a new track a colour and marker no other track has, even after recolouring', () => {
+    const one = newTrack([], 'a', 'A')!; // orange circle
+    const red = { ...one, colour: TRACK_COLOURS.find((c) => c.name === 'red')!.colour }; // red, still a circle
+    const two = newTrack([red], 'b', 'B')!;
+    expect(trackStyle(two).shape).not.toBe(trackStyle(red).shape);
+    expect(trackStyle(two).colour).not.toBe(trackStyle(red).colour);
+    // Eight tracks with all the markers taken in a scrambled way: each new one still differs.
+    const tracks = [red];
+    for (let i = 0; i < 7; i++) tracks.push(newTrack(tracks, `t${i}`, `T${i}`)!);
+    expect(new Set(tracks.map((t) => trackStyle(t).shape)).size).toBe(8);
+    expect(newTrack(tracks, 'z', 'too many')).toBeNull();
   });
 });

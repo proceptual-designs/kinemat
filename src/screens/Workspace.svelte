@@ -21,6 +21,7 @@
   import { clipFrames } from '../lib/project/clip';
   import { autotrack, type RunResult } from '../lib/tracking/run';
   import { frameReader } from '../lib/tracking/frames';
+  import { hiddenHints, hideHint } from '../lib/app/settings';
   import { estimateRadius, fittedRadius, templateHalf } from '../lib/tracking/autotrack';
   import { diag } from '../lib/app/diag.svelte';
   import { createAutosaver } from '../lib/storage/autosave';
@@ -443,6 +444,14 @@
     const tr = selTrack;
     if (tr) edit(t('edit.rename'), () => updateTrack(tr.id, (x) => ({ ...x, name })));
   }
+  function setLook(look: { colour?: string; shape?: string }) {
+    const tr = selTrack;
+    if (tr) edit(t('edit.look'), () => updateTrack(tr.id, (x) => ({ ...x, ...look })));
+  }
+  function renameTrack(id: string, name: string) {
+    const tr = project?.tracks.find((x) => x.id === id);
+    if (tr && name !== tr.name) edit(t('edit.rename'), () => updateTrack(id, (x) => ({ ...x, name })));
+  }
   function setOverlay(key: keyof Track['overlays'], on: boolean) {
     const tr = selTrack;
     if (tr) edit(t('edit.overlay'), () => updateTrack(tr.id, (x) => ({ ...x, overlays: { ...x.overlays, [key]: on } })));
@@ -721,9 +730,19 @@
     clip: !!project && project.media.ptsUs.length > 0, scale: pixelsPerMetre(project?.calibration) !== null, axes: !!source && (axesVisited || axesMoved),
     track: !!project && project.tracks.some((tr) => markedSteps(tr, project!.clip).length >= 3),
   });
+  /** Which hint this is (Scale, Axes, Track, or placing the tracker), so it can be put away. */
+  const hintKey = $derived(step === 'scale' || step === 'axes' ? step : step === 'track' && !hand ? (trackerOn ? 'autotrack' : 'track') : null);
+  let hintsHidden = $state(hiddenHints());
   const hint = $derived(
-    step === 'scale' ? t('scale.hint') : step === 'axes' ? t('axes.hint') : step === 'track' && !hand ? t(trackerOn ? (trackerMark ? 'auto.hintReady' : 'auto.hintPlace') : autoAdvance ? 'track.hintAdvance' : 'track.hint') : undefined,
+    !hintKey || hintsHidden.includes(hintKey)
+      ? undefined
+      : step === 'scale' ? t('scale.hint') : step === 'axes' ? t('axes.hint') : t(trackerOn ? (trackerMark ? 'auto.hintReady' : 'auto.hintPlace') : autoAdvance ? 'track.hintAdvance' : 'track.hint'),
   );
+  function dismissHint() {
+    if (!hintKey) return;
+    hideHint(hintKey);
+    hintsHidden = hiddenHints();
+  }
   const comingIn: Record<StepId, number> = { clip: 3, scale: 4, axes: 4, track: 5, analyse: 6, export: 7 };
 </script>
 
@@ -801,6 +820,7 @@
       step={tracking ? clip.step : 1}
       {valueText}
       {hint}
+      onhintdismiss={dismissHint}
       bind:view
       bind:hand
       {loupe}
@@ -865,6 +885,8 @@
           ondeletemark={() => deleteMark()}
           ongoto={(f) => (index = f)}
           onrename={rename}
+          onrenametrack={renameTrack}
+          onlook={setLook}
           onoverlay={setOverlay}
           onfill={fill}
           ondeletetrack={deleteTrack}

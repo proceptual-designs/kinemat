@@ -71,6 +71,8 @@ export interface Track {
   name: string;
   /** CSS colour from the colour-blind-safe palette; paired with a marker shape (NFR-A11Y-04). */
   colour: string;
+  /** Marker shape chosen by the student; absent (older files): the colour's own shape. */
+  shape?: string;
   massKg?: number;
   /** Marks keyed by frame index, sub-pixel floats (FR-TRK-05). */
   marks: Record<string, Point>;
