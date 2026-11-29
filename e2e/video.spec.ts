@@ -95,6 +95,30 @@ test.describe('Clip step', () => {
     await page.reload();
     await expect(page.getByRole('button', { name: /Clip frames 5 to 50, 240 frames/ })).toBeVisible();
 
+    // Moving an end past the current frame drags the frame along (by handle, button or typing).
+    await stage.focus();
+    await page.keyboard.press('Home');
+    for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowRight'); // frame 10
+    const startHandle = page.getByRole('slider', { name: 'Clip start' });
+    await startHandle.focus();
+    for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowRight'); // start 5 -> 15
+    await expect(stage).toHaveAttribute('aria-valuenow', '15');
+    const endHandle = page.getByRole('slider', { name: 'Clip end' });
+    await endHandle.fill('40'); // end 50 -> 40, playhead at 15 stays
+    await expect(stage).toHaveAttribute('aria-valuenow', '15');
+    await stage.focus();
+    await page.keyboard.press('End'); // frame 59, past the end
+    await page.getByRole('button', { name: /Change clip settings/ }).click();
+    await page.getByRole('textbox', { name: 'End frame', exact: true }).fill('30');
+    await page.getByRole('textbox', { name: 'End frame', exact: true }).press('Enter');
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(stage).toHaveAttribute('aria-valuenow', '30');
+    // Within the clip, moving an end leaves the frame where it is.
+    await startHandle.focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(stage).toHaveAttribute('aria-valuenow', '30');
+    await page.getByRole('button', { name: /Clip frames 14 to 30/ }).waitFor();
+
     // Holding Next repeats (UX-03).
     const next = page.getByRole('button', { name: 'Next frame' });
     const before = Number(await stage.getAttribute('aria-valuenow'));
