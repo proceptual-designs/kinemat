@@ -3,7 +3,7 @@
    *  On a computer a video or project file can also be dropped anywhere on the screen. */
   import AppMenu from '../components/AppMenu.svelte';
   import Sheet from '../components/Sheet.svelte';
-  import { classifyDrop, dragHasFiles } from '../lib/app/dropped';
+  import { classifyDrop } from '../lib/app/dropped';
   import type { Library } from '../lib/app/library.svelte';
   import { SampleError, SAMPLES, type Sample } from '../lib/app/samples';
   import { t } from '../lib/i18n';
@@ -69,27 +69,37 @@
   /** Only computers with a mouse or trackpad are told they can drop a file. */
   const finePointer = matchMedia('(pointer: fine)').matches;
 
+  // Every drag from outside the page is taken, whatever it says it carries: a real drag of a video
+  // from Explorer or Chrome's downloads can list a link or other types rather than "Files", and
+  // one not taken is opened by the browser in a new tab. What arrived is sorted out on drop.
+  // Drags that start on the page itself (an image, selected text) are left alone.
+  let fromPage = false;
   // Enter and leave fire for every element crossed, so count them: the highlight holds steady
   // until the drag really leaves the window (some browsers give no relatedTarget on leave).
   let depth = 0;
   function dragEnter(e: DragEvent) {
-    if (!dragHasFiles(e.dataTransfer)) return;
+    // A drag carrying files came from outside, whatever an earlier drag left behind (dragend
+    // is not fired if the dragged element was removed mid-drag).
+    if (e.dataTransfer?.types.includes('Files')) fromPage = false;
+    if (fromPage) return;
     depth++;
     dragging = ready;
   }
   function dragOver(e: DragEvent) {
-    if (!dragHasFiles(e.dataTransfer)) return;
+    if (fromPage) return;
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = ready ? 'copy' : 'none';
     dragging = ready;
   }
-  function dragLeave(e: DragEvent) {
-    if (!dragHasFiles(e.dataTransfer)) return;
+  function dragLeave() {
+    if (fromPage) return;
     depth = Math.max(0, depth - 1);
     if (depth === 0) dragging = false;
   }
   function drop(e: DragEvent) {
-    if (!dragHasFiles(e.dataTransfer)) return;
+    const own = fromPage;
+    fromPage = false; // no drag outlives its drop
+    if (own) return;
     e.preventDefault();
     depth = 0;
     dragging = false;
@@ -97,7 +107,12 @@
       if (busy) problem = t('new.dropBusy');
       return;
     }
-    const d = classifyDrop(e.dataTransfer?.files);
+    const files = e.dataTransfer?.files;
+    if (!files || files.length === 0) {
+      problem = t('new.dropNoFile');
+      return;
+    }
+    const d = classifyDrop(files);
     if (d.kind === 'project') openProjectFile(d.file);
     else if (d.kind === 'video') {
       if (canStore) openVideo(d.file);
@@ -119,7 +134,7 @@
   }
 </script>
 
-<svelte:window ondragenter={dragEnter} ondragover={dragOver} ondragleave={dragLeave} ondrop={drop} />
+<svelte:window ondragstart={() => (fromPage = true)} ondragend={() => (fromPage = false)} ondragenter={dragEnter} ondragover={dragOver} ondragleave={dragLeave} ondrop={drop} />
 
 <div class="page">
   <header class="topbar">

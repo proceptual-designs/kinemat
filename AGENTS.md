@@ -11,7 +11,7 @@ Owner: Simon Tyler (maths teacher). Australian English in UI text, docs and comm
 ## 1. Sources of truth, in order of precedence
 
 1. **`docs/SRS.md`**: the requirements. IDs such as FR-TRK-03, NFR-OFF-01, UX-01, DM-04 and AT-05 refer to it.
-   Simon keeps a live working copy elsewhere. If they differ, ask Simon to re-export it.
+   It is the only copy: update it in the same commit as any change to a requirement.
 2. **`docs/DECISIONS.md`**: the agreed stack and every later technical decision. Do not change the stack without asking.
    UI work follows the phone-first mockups (kept privately by Simon); where a mockup and the SRS differ, the SRS wins.
 3. **This file**: how to work in the repo.

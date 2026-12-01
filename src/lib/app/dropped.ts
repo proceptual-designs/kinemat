@@ -15,8 +15,3 @@ export function classifyDrop(files: ArrayLike<File> | null | undefined): Dropped
   if (file.type.startsWith('video/') || VIDEO_EXT.test(file.name)) return { kind: 'video', file };
   return { kind: 'none' };
 }
-
-/** True when a drag carries files (not text or a link), so the page should accept it. */
-export function dragHasFiles(dt: DataTransfer | null): boolean {
-  return !!dt && Array.from(dt.types).includes('Files');
-}
