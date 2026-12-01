@@ -43,6 +43,8 @@ Please note the device model, browser version and each number.
 - Drag a stick end and the axes handles: the loupe shows; the page does not scroll or zoom.
 - Rotate the device mid-task: the frame, selection and marks are kept.
 - Pull-to-refresh and back-swipe do not fire while marking.
+- On a short phone (or with Larger text), Track with the autotracker on scrolls: swipe below the video to
+  reach the Tracker size slider and back. The video stays the same size and place on every step.
 
 ## 4. Video formats (FR-MED, AT-11, AT-13)
 

@@ -146,7 +146,7 @@ test.describe('Clip step', () => {
 test.describe('Scale and Axes steps', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'Chromium only');
 
-  test('a 16:9 video is as wide on Scale, Axes and Track (with their hints) as on Clip, on a 412 px phone, and every step still fits', async ({ page }) => {
+  test('on a phone a 16:9 video is the same size and in the same place on every step, whatever the controls below it; the page scrolls when short', async ({ page }) => {
     await page.setViewportSize({ width: 412, height: 915 });
     await page.goto('/');
     const mp4 = await makeCounterMp4(page);
@@ -154,59 +154,72 @@ test.describe('Scale and Axes steps', () => {
     await chooseVideo(page, { name: 'counter.mp4', mimeType: 'video/mp4', buffer: mp4! });
     await expect(page.getByRole('slider', { name: /Video/ })).toBeVisible();
     // The picture's drawn width: the canvas fills the stage and keeps the frame's shape (contain).
-    const pictureWidth = () =>
+    const picture = () =>
       page.locator('.frame canvas').evaluate((c: HTMLCanvasElement) => {
         const r = c.getBoundingClientRect();
-        return Math.min(r.width, (r.height * c.width) / c.height);
+        const w = Math.min(r.width, (r.height * c.width) / c.height);
+        return Math.round(w * 10) / 10;
       });
-    // The whole step fits the window: nothing to scroll to.
+    // Where the picture is drawn, with the page scrolled to the top: centred in the canvas.
+    const place = () =>
+      page.locator('.frame canvas').evaluate((c: HTMLCanvasElement) => {
+        window.scrollTo(0, 0);
+        const r = c.getBoundingClientRect();
+        const s = Math.min(r.width / c.width, r.height / c.height);
+        const [w, h] = [c.width * s, c.height * s];
+        return [r.left + (r.width - w) / 2, r.top + (r.height - h) / 2, w, h].map((v) => Math.round(v * 10) / 10).join(',');
+      });
     const fits = () => page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight);
-    const steps = [['2. Scale', 'Drag the ends onto something'], ['3. Axes', 'Drag the origin onto a point'], ['4. Track', 'Tap the object']] as const;
+    const steps = [['1. Clip', null], ['2. Scale', 'Drag the ends onto something'], ['3. Axes', 'Drag the origin onto a point'], ['4. Track', 'Tap the object']] as const;
     const go = async ([step, hint]: (typeof steps)[number]) => {
       await page.getByRole('button', { name: new RegExp(`^${step.replace('.', '\\.')}`) }).click();
-      await expect(page.getByText(new RegExp(`^${hint}`))).toBeVisible();
+      if (hint) await expect(page.getByText(new RegExp(`^${hint}`))).toBeVisible();
     };
-    const clipWidth = await pictureWidth();
-    expect(clipWidth).toBeGreaterThan(405);
-    for (const s of steps) {
-      await go(s);
-      expect(await pictureWidth()).toBeCloseTo(clipWidth, 0);
-      expect(await fits()).toBe(true);
-    }
-    // Elsewhere the video only takes room the step leaves over: every step either fits the window or
-    // shows the video no taller than it was before (208 px), in any window and text size, and with
-    // the autotracker's extra controls and longer hint.
-    const stageH = () => page.locator('.stage').evaluate((e) => Math.round(e.getBoundingClientRect().height));
-    const sizes = [[360, 670], [390, 664], [412, 680], [412, 700], [412, 760]] as const;
-    const noWorse = async (what: string, fitsDesign = true) => {
-      for (const [w, h] of sizes) {
-        await page.setViewportSize({ width: w, height: h });
-        const [ok, sh] = [await fits(), await stageH()];
-        expect(ok || sh === 208, `${what} at ${w} x ${h}: fits ${ok}, video ${sh} px`).toBe(true);
-        if (w === 360) {
-          expect(sh, `${what} at 360 x ${h}`).toBe(208); // as before at the design size
-          if (fitsDesign) expect(ok, `${what} fits 360 x ${h}`).toBe(true);
-        }
+    for (const [w, h] of [[412, 915], [412, 680], [390, 664]] as const) {
+      await page.setViewportSize({ width: w, height: h });
+      const sizes = [];
+      const places = new Set<string>();
+      for (const s of steps) {
+        await go(s);
+        sizes.push(await picture());
+        places.add(await place());
       }
-    };
+      expect(sizes.every((v) => v === w), `picture widths at ${w} x ${h}: ${sizes}`).toBe(true);
+      expect([...places], `the picture does not move between steps at ${w} x ${h}`).toHaveLength(1);
+    }
+    // The design size: every step fits without scrolling, as before.
+    await page.setViewportSize({ width: 360, height: 670 });
     for (const s of steps) {
       await go(s);
-      await noWorse(s[0]);
+      expect(await picture()).toBe(360);
+      expect(await fits(), `${s[0]} fits 360 x 670`).toBe(true);
     }
+    // Placing the autotracker adds a longer hint and the Tracker size row: the picture stays put, and on
+    // a short phone the page scrolls to the slider instead.
+    await page.setViewportSize({ width: 412, height: 680 });
     await page.getByRole('button', { name: /^Autotrack/ }).click();
+    const before = await picture();
     const fb = (await page.locator('.frame canvas').boundingBox())!;
     await page.mouse.click(fb.x + fb.width / 2, fb.y + fb.height / 2);
     await expect(page.getByText(/^Fit the box to the object/)).toBeVisible();
-    await noWorse('Track with the tracker placed', false); // its extra rows never fitted 360 x 670
-    await page.setViewportSize({ width: 412, height: 915 });
-    expect(await pictureWidth()).toBeCloseTo(clipWidth, 0); // full width where there is room
-    expect(await fits()).toBe(true);
+    expect(await picture()).toBe(before);
+    const slider = page.getByRole('slider', { name: 'Tracker size' });
+    await slider.scrollIntoViewIfNeeded();
+    await expect(slider).toBeInViewport();
+    // Larger text: taller controls, the same picture on every step, and the slider still in reach.
     await page.evaluate(() => localStorage.setItem('kinemat.textSize', 'larger'));
     await page.reload();
+    await expect(page.getByRole('slider', { name: /Video/ })).toBeVisible();
+    const places = new Set<string>();
     for (const s of steps) {
       await go(s);
-      await noWorse(`${s[0]}, Larger text`, false); // Larger text never fitted 360 x 670
+      places.add(await place());
     }
+    expect([...places], 'the picture does not move between steps with Larger text').toHaveLength(1);
+    expect(await picture()).toBe(412);
+    const last = page.getByRole('button', { name: /^All: track/ }); // the bottom row of Track
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
   });
 
   test('sets the stick, length and axes by keyboard and drag, saves, and fits a phone', async ({ page }) => {

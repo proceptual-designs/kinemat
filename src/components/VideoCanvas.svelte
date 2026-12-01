@@ -284,9 +284,10 @@
 {#if hint && !problem}<Hint text={hint} ondismiss={onhintdismiss} />{/if}
 
 <style>
-  /* touch-action: none so pinch and drag work the video, not the page (the workspace does not scroll). */
+  /* touch-action: none so pinch and drag work the video, not the page. Where a short phone makes the
+     workspace scroll, the page scrolls from below the video. */
   .stage {
-    position: relative; height: 240px; background: var(--video-bg); overflow: hidden; touch-action: none;
+    position: relative; background: var(--video-bg); overflow: hidden; touch-action: none;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
   .view { position: absolute; inset: 0; transform-origin: 0 0; }
@@ -313,18 +314,18 @@
     position: absolute; left: 8px; right: 8px; bottom: 8px; margin: 0; padding: 8px 12px;
     border-radius: var(--radius); background: var(--surface); color: var(--ink); border: 2px solid var(--danger); font-size: 0.875rem;
   }
-  /* While a hint shows under it, the video gives up the hint's height (down to 208 px), so the page
-     still fits. Where the step leaves room below (a taller phone), the video takes that room back, up
-     to the height at which a 16:9 picture (phone video, the samples) is as wide as on Clip, which has
-     no hint. The workspace is a column at least one window tall, so the room is what is left over
-     after whatever the step shows, hint lines and rows of controls included. On a phone with just
-     some room to spare, the video can change size when a row of controls comes or goes. */
-  .stage.hinted { height: 208px; flex: 1 0 auto; max-height: max(208px, min(240px, 56.25vw)); }
+  /* Phones: the video is the same size and in the same place on every step, so it never moves when
+     changing steps, and its size depends only on the screen's width, never on the hint or controls
+     below it (nor jumps when a row of controls comes or goes). Tall enough for a 16:9 picture (phone
+     video, the samples) to fill the width, up to 240 px, and at least 208 px, which is what every
+     step needs to fit a 360 x 670 screen; where a wider phone is short of height, the page scrolls
+     instead. */
+  .stage { height: max(208px, min(240px, 56.25vw)); }
   /* Wider screens: a bigger video, but always leaving room for the step controls below it
      (header, stepper and Clip controls take about 400 px). Here the height limits the video, so
      taking the hint's height from it is what keeps the controls on screen. */
   @media (min-width: 600px) {
     .stage { height: clamp(240px, calc(100dvh - 400px), 56vw); }
-    .stage.hinted { height: clamp(208px, calc(100dvh - 432px), 56vw); flex: none; max-height: none; }
+    .stage.hinted { height: clamp(208px, calc(100dvh - 432px), 56vw); }
   }
 </style>
