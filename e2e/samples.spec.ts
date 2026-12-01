@@ -175,7 +175,21 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     await expect(size).toBeVisible();
     expect(Number(await size.inputValue())).toBeGreaterThanOrEqual(5);
     expect(Number(await size.inputValue())).toBeLessThanOrEqual(30);
-    await expect(page.getByText(/^Fit the box to the object, then Step or All/)).toBeVisible();
+    await expect(page.getByText(/^Fit the box to the object by dragging its corner or with Tracker size, then Step or All/)).toBeVisible();
+    // The box's corner handle resizes it too, by keyboard or by dragging; the slider follows.
+    const r0 = Number(await size.inputValue());
+    const corner = page.getByRole('button', { name: /^Tracker box \d+ px/ });
+    await corner.focus();
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect.poll(async () => Number(await size.inputValue())).toBeGreaterThan(r0);
+    const r1 = Number(await size.inputValue());
+    const cb = (await corner.boundingBox())!;
+    await page.mouse.move(cb.x + cb.width / 2, cb.y + cb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(cb.x + cb.width / 2 - 15, cb.y + cb.height / 2 - 15, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(async () => Number(await size.inputValue())).toBeLessThan(r1);
+    await size.fill(String(r0)); // back to the estimate for the run below
     await page.getByRole('button', { name: /^All: track Object 1 forward to the end/ }).click();
     await expect(page.getByText(/^Autotrack marked \d+ frames, from frame 0 to/)).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole('slider', { name: /Video/ })).toHaveAttribute('aria-valuenow', String(mid)); // back at the mark

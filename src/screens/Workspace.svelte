@@ -553,6 +553,9 @@
   function setTrackerSize(r: number) {
     if (selTrack) trackerR = { ...trackerR, [selTrack.id]: r };
   }
+  /** From the box's corner handle: a half side in image pixels, as the Tracker size slider's radius
+   *  (the inverse of templateHalf, within the slider's 3 to 80). */
+  const resizeTracker = (half: number) => setTrackerSize(Math.min(80, Math.max(3, Math.round(half / 1.25))));
   $effect(() => {
     // Leaving Track, choosing another track, or playing the video stops a run.
     if (auto && (step !== 'track' || selected !== autoTrackId || playing)) stopAuto();
@@ -876,6 +879,7 @@
             bind:cursor
             check={checkList}
             {tracker}
+            onresize={resizeTracker}
             onplace={place}
             onmovemark={moveMark}
             onloupe={(r) => (loupe = r)}

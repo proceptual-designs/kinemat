@@ -32,6 +32,7 @@
     cursor = $bindable(),
     check = [],
     tracker = null,
+    onresize,
     onplace,
     onmovemark,
     onloupe,
@@ -52,12 +53,20 @@
     check?: readonly number[];
     /** The autotracker's box (FR-TRK-09): centred on the mark it starts from, `half` pixels each side. */
     tracker?: { at: Point; half: number } | null;
+    /** Resize the tracker's box from its corner handle: the new half side, in image pixels. */
+    onresize?: (half: number) => void;
     /** Place a mark; false if nothing was placed. */
     onplace: (p: Point) => boolean;
     onmovemark: (p: Point) => void;
     onloupe: (r: LoupeRequest | null) => void;
     onreveal?: (p: Point) => void;
   } = $props();
+
+  // The box's corner handle (FR-TRK-09): drag it, or use the arrow keys, to fit the box to the
+  // object. It sits at least 32 screen px out from the mark, so it never covers the mark's own
+  // handle; a drag changes the size by as much as the finger moves, so a small box never jumps.
+  let resizeFrom: { half: number; h: number } | null = null;
+  const knobH = (half: number, k: number) => Math.max(half + 0.5, 32 * k);
 
   /** Set for a moment after Enter places a mark, so the mark (or the cursor on the next step)
    *  keeps keyboard focus. */
@@ -258,6 +267,27 @@
       {@const s = 2 * tracker.half + 1}
       <rect x={tracker.at[0] - tracker.half - 0.5} y={tracker.at[1] - tracker.half - 0.5} width={s} height={s} fill="none" stroke="var(--video-bg)" stroke-width={4 * k} aria-hidden="true" />
       <rect x={tracker.at[0] - tracker.half - 0.5} y={tracker.at[1] - tracker.half - 0.5} width={s} height={s} fill="none" stroke={sel ? trackStyle(sel).colour : 'var(--brand)'} stroke-width={2 * k} stroke-dasharray="{6 * k} {4 * k}" aria-hidden="true" />
+      {#if onresize}
+        {@const tr = tracker}
+        {@const h = knobH(tr.half, k)}
+        {@const c = tr.half + 0.5}
+        {#if h > c}
+          <line x1={tr.at[0] + c} y1={tr.at[1] + c} x2={tr.at[0] + h} y2={tr.at[1] + h} stroke={sel ? trackStyle(sel).colour : 'var(--brand)'} stroke-width={2 * k} aria-hidden="true" />
+        {/if}
+        <Handle
+          at={[tr.at[0] + h, tr.at[1] + h]}
+          {scale}
+          kind="resize"
+          colour={sel ? trackStyle(sel).colour : 'var(--brand)'}
+          label={t('auto.resize', { n: s })}
+          ondrag={(on) => (resizeFrom = on ? { half: tr.half, h } : null)}
+          onmove={(p) => {
+            const d = Math.max(p[0] - tr.at[0], p[1] - tr.at[1]);
+            onresize(resizeFrom ? resizeFrom.half + (d - resizeFrom.h) : d);
+          }}
+          onnudge={(dx, dy) => onresize(tr.half + dx + dy)}
+        />
+      {/if}
     {/if}
     {#if sel && selMark}
       <Handle
