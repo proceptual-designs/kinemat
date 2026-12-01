@@ -535,6 +535,8 @@
   const trackerSize = $derived(selTrack ? trackerR[selTrack.id] : undefined);
   /** The box the tracker will match, as the tracker clamps it near the frame edge. */
   const tracker = $derived(trackerMark && trackerSize ? { at: trackerMark, half: templateHalf(fittedRadius(up.width, up.height, trackerMark, trackerSize)) } : null);
+  /** The box is smaller than the chosen size, because it must fit in the frame near the edge. */
+  const trackerClamped = $derived(!!tracker && !!trackerSize && tracker.half < templateHalf(trackerSize));
   $effect(() => {
     if (step !== 'track') trackerOn = false;
   });
@@ -555,7 +557,12 @@
   }
   /** From the box's corner handle: a half side in image pixels, as the Tracker size slider's radius
    *  (the inverse of templateHalf, within the slider's 3 to 80). */
-  const resizeTracker = (half: number) => setTrackerSize(Math.min(80, Math.max(3, Math.round(half / 1.25))));
+  const resizeTracker = (half: number) => {
+    // Near the edge the box is drawn smaller than the chosen size (it must fit in the frame) and
+    // cannot grow; the chosen size is kept for when the object is further in.
+    if (tracker && trackerClamped && half >= tracker.half) return;
+    setTrackerSize(Math.min(80, Math.max(3, Math.round(half / 1.25))));
+  };
   $effect(() => {
     // Leaving Track, choosing another track, or playing the video stops a run.
     if (auto && (step !== 'track' || selected !== autoTrackId || playing)) stopAuto();
@@ -930,6 +937,7 @@
           {trackerOn}
           {trackerSize}
           trackerSide={tracker ? 2 * tracker.half + 1 : undefined}
+          {trackerClamped}
           ontracker={() => (trackerOn = !trackerOn)}
           onsize={setTrackerSize}
           onstepauto={() => runAutotrack('step')}

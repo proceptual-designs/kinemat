@@ -152,6 +152,42 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     expect(Math.abs(vx! / num(t.truth.vx0) - 1)).toBeLessThan(0.01);
   });
 
+  test('the tracker box keeps its resize handle on the video when the object is near the bottom-right corner (FR-TRK-09)', async ({ page }) => {
+    const { truth: t } = clip('projectile');
+    await openSample(page, 'Thrown ball');
+    await page.getByRole('button', { name: /^4\. Track/ }).click();
+    await page.getByRole('button', { name: /^Autotrack/ }).click();
+    const [x, y] = await toScreen(page, t, [t.width - 30, t.height - 30]);
+    await page.mouse.click(x, y);
+    const size = page.getByRole('slider', { name: 'Tracker size' });
+    await expect(size).toBeVisible();
+    // The handle moves to the top-left corner, inside the frame, where it can be reached.
+    const corner = page.getByRole('button', { name: /^Tracker box \d+ px/ });
+    const cb = (await corner.boundingBox())!;
+    const [cx, cy] = [cb.x + cb.width / 2, cb.y + cb.height / 2];
+    const [x0, y0] = await toScreen(page, t, [0, 0]);
+    const [x1, y1] = await toScreen(page, t, [t.width, t.height]);
+    expect(cx).toBeGreaterThan(x0);
+    expect(cx).toBeLessThan(Math.min(x1, x));
+    expect(cy).toBeGreaterThan(y0);
+    expect(cy).toBeLessThan(Math.min(y1, y));
+    // A size bigger than fits here: the box is drawn as big as it can be, and the slider says so.
+    await size.fill('40');
+    await expect(page.getByText(/^\d+ px at the edge$/)).toBeVisible();
+    // Growing it from the handle cannot work here and keeps the chosen size; towards the box (right,
+    // down, on this corner) makes it smaller, every press, without the handle changing corner.
+    const side = async () => Number(/(\d+) px/.exec((await corner.getAttribute('aria-label'))!)![1]);
+    const n0 = await side();
+    await corner.focus();
+    await page.keyboard.press('Shift+ArrowLeft');
+    await expect(size).toHaveValue('40');
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect.poll(side).toBeLessThan(n0);
+    const n1 = await side();
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect.poll(side).toBeLessThan(n1);
+  });
+
   test('Thrown ball, autotracked both ways from one mark in mid-flight (FR-TRK-09): g from the flight; one undo takes it back', async ({ page }) => {
     test.setTimeout(120_000);
     const { truth: t } = clip('projectile');

@@ -70,7 +70,9 @@ describe('predict', () => {
   });
 });
 
-describe('autotrack on synthetic video', () => {
+// These decode-free runs take 1 to 8 s each; on a busy machine (the build or the e2e suite running
+// alongside) they passed the default 5 s limit and failed for no fault of the tracker.
+describe('autotrack on synthetic video', { timeout: 30_000 }, () => {
   it('follows a projectile to well under a pixel and recovers its acceleration', async () => {
     // a = 0.4 px per frame squared downward.
     const pos = (f: number): Point => [80.4 + 9 * f, 330.2 - 10 * f + 0.2 * f * f];

@@ -33,6 +33,7 @@
     trackerOn = false,
     trackerSize,
     trackerSide,
+    trackerClamped = false,
     ontracker,
     onsize,
     onstepauto,
@@ -66,6 +67,8 @@
     trackerSize?: number;
     /** Side of the box the tracker matches, in image pixels (as drawn on the video). */
     trackerSide?: number;
+    /** The box is drawn smaller than the slider's size: it must fit in the frame near the edge. */
+    trackerClamped?: boolean;
     ontracker: () => void;
     onsize: (r: number) => void;
     onstepauto: () => void;
@@ -230,8 +233,8 @@
     {#if trackerOn && trackerSize !== undefined}
       <div class="size">
         <label for="trk-size">{t('auto.size')}</label>
-        <input id="trk-size" type="range" min="3" max="80" step="1" value={trackerSize} aria-valuetext={trackerSide ? t('auto.sizeValue', { n: trackerSide }) : undefined} oninput={(e) => onsize(Number(e.currentTarget.value))} />
-        <span class="sv">{trackerSide ? t('auto.sizeValue', { n: trackerSide }) : ''}</span>
+        <input id="trk-size" type="range" min="3" max="80" step="1" value={trackerSize} aria-valuetext={trackerSide ? t(trackerClamped ? 'auto.sizeEdge' : 'auto.sizeValue', { n: trackerSide }) : undefined} oninput={(e) => onsize(Number(e.currentTarget.value))} />
+        <span class="sv">{trackerSide ? t(trackerClamped ? 'auto.sizeEdge' : 'auto.sizeValue', { n: trackerSide }) : ''}</span>
       </div>
     {/if}
   {/if}
