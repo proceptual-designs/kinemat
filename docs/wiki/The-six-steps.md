@@ -34,7 +34,9 @@ the floor in front of the trolley's path makes everything look slower than it is
 ## 3. Axes
 
 Drag the origin to a useful point (where the object starts, or the floor). The round handle turns the axes; +y is
-always 90° anticlockwise from +x. Turn on *Snap to 5°* to line up with a sloping track, and *Show grid* to check the
+always 90° anticlockwise from +x. The handle stays wherever you leave it along the x axis, so you can put the origin
+on one point of a line in the video (a mark on the floor, the end of a ramp) and the handle on a second point of the
+same line: the x axis then runs through both. Turn on *Snap to 5°* to line up with a sloping track, and *Show grid* to check the
 axes match the scene.
 
 ## 4. Track

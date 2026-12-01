@@ -31,14 +31,23 @@
     onreveal?: (p: Point) => void;
   } = $props();
 
-  // Which side of the origin the turn knob sits on is fixed for the length of a drag, so +x
-  // never flips by 180 degrees under the finger when the knob's usual spot comes back into view.
-  let dragSide: 1 | -1 | null = $state(null);
+  // The turn knob stays where it is dropped along the x axis, so the origin and the knob can sit on
+  // two points of a line in the frame (a floor, a ramp) and the axis runs through both. `arm` is
+  // its side of the origin and its distance in image pixels; it moves with the origin and turns
+  // with the axis. Not saved: a reopened project puts the knob back in its usual place.
+  let arm: { side: 1 | -1; d: number } | null = $state(null);
+  // The side is fixed for the length of a drag, so +x never flips by 180 degrees under the finger.
+  let dragging = $state(false);
+  const MIN_ARM = 30; // screen px: closer than this, the knob would cover the origin
   const inside = (p: Point) => p[0] >= 0 && p[0] <= width && p[1] >= 0 && p[1] <= height;
   const far = $derived(Math.hypot(width, height) * 2); // axis lines run past every edge
 
-  function turn(p: Point, side: 1 | -1) {
-    const a = angleOf(axes.origin, p) + (side === 1 ? 0 : 180);
+  function turn(p: Point, side: 1 | -1, k: number) {
+    const o = axes.origin;
+    const d = Math.hypot(p[0] - o[0], p[1] - o[1]);
+    arm = { side, d: Math.max(d, MIN_ARM * k) };
+    if (d < MIN_ARM * k) return; // too near the origin to read an angle from
+    const a = angleOf(o, p) + (side === 1 ? 0 : 180);
     onchange({ ...axes, angleDeg: snap ? snapAngle(a) : normaliseAngle(a) });
   }
   function turnBy(dx: number, dy: number) {
@@ -48,12 +57,16 @@
     onchange({ ...axes, angleDeg: a });
   }
 
-  /** Where the turn knob goes: on +x if it fits in the frame, else on -x, shortening the arm (down
-   *  to 30 screen px) before giving up, so touch users can always reach it. */
+  /** Where the turn knob goes: where it was left, if that is still in the frame; else on +x if it
+   *  fits, else on -x, shortening the arm (down to 30 screen px) before giving up, so touch users
+   *  can always reach it. */
   function knobPlace(k: number): { side: 1 | -1; at: Point } {
     const o = axes.origin;
     const th = axes.angleDeg;
-    if (dragSide !== null) return { side: dragSide, at: pointAt(o, th + (dragSide === 1 ? 0 : 180), 120 * k) };
+    if (arm) {
+      const at = pointAt(o, th + (arm.side === 1 ? 0 : 180), Math.max(arm.d, MIN_ARM * k));
+      if (dragging || inside(at)) return { side: arm.side, at };
+    }
     for (let r = 120; r >= 30; r -= 10) {
       for (const side of [1, -1] as const) {
         const p = pointAt(o, th + (side === 1 ? 0 : 180), r * k);
@@ -105,6 +118,9 @@
     <text x={plusX[0] + 6 * k} y={plusX[1] + 18 * k} font-size={12 * k} font-weight="700" fill="var(--axes-label)" aria-hidden="true">{t('axes.plusX')}</text>
     <text x={plusY[0] + 8 * k} y={plusY[1] + 4 * k} font-size={12 * k} font-weight="700" fill="var(--axes-label)" aria-hidden="true">{t('axes.plusY')}</text>
     <Handle {onloupe} {onreveal} at={o} {scale} kind="ring" colour="var(--axes)" label={t('axes.origin')} onmove={moveOrigin} onnudge={(dx, dy) => moveOrigin([o[0] + dx, o[1] + dy])} />
-    <Handle {onloupe} at={knob} {scale} kind="turn" colour="var(--axes)" label={t('axes.turn', { deg: th.toFixed(1) })} keepOffset={false} onmove={(p) => turn(p, side)} onnudge={turnBy} ondrag={(on) => (dragSide = on ? side : null)} />
+    <Handle {onloupe} at={knob} {scale} kind="turn" colour="var(--axes)" label={t('axes.turn', { deg: th.toFixed(1) })} keepOffset={false} onmove={(p) => turn(p, side, k)} onnudge={turnBy} ondrag={(on) => {
+      dragging = on;
+      if (on) arm = { side, d: Math.hypot(knob[0] - o[0], knob[1] - o[1]) };
+    }} />
   {/snippet}
 </Overlay>

@@ -218,7 +218,7 @@ test.describe('Scale and Axes steps', () => {
     // Axes: snap starts off (FR-CAL-02: on request). + turns 1 degree, or to the next 5 with snap on;
     // a typed angle is kept as typed.
     await page.getByRole('button', { name: /^3\. Axes/ }).click();
-    await expect(page.getByText('Drag the origin. The round handle turns the axes')).toBeVisible();
+    await expect(page.getByText(/^Drag the origin onto a point\. Drag the round handle along the x axis/)).toBeVisible();
     const angle = page.getByLabel('Angle of +x (degrees, anticlockwise)');
     await expect(angle).toHaveValue('0.0');
     await page.getByRole('button', { name: 'Turn 1° anticlockwise' }).click();
@@ -228,6 +228,26 @@ test.describe('Scale and Axes steps', () => {
     await expect(angle).toHaveValue('5.0');
     await page.getByRole('button', { name: 'Turn 5° clockwise' }).click();
     await expect(angle).toHaveValue('0.0');
+
+    // The round handle stays where it is dropped along the axis, so the origin and the handle can
+    // sit on two points of a line in the frame and the axis runs through both.
+    await page.getByLabel('Snap to 5°').uncheck();
+    const centre = async (name: RegExp) => {
+      const b = (await page.getByRole('button', { name }).boundingBox())!;
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    };
+    const o = await centre(/^Origin/);
+    for (const [dx, dy] of [[100, -40], [55, -22]] as const) {
+      const k = await centre(/^Axis angle/);
+      await page.mouse.move(k.x, k.y);
+      await page.mouse.down();
+      await page.mouse.move(o.x + dx, o.y + dy, { steps: 8 });
+      await page.mouse.up();
+      expect(Number(await angle.inputValue())).toBeCloseTo((Math.atan2(40, 100) * 180) / Math.PI, 0);
+      const now = await centre(/^Axis angle/);
+      expect(Math.abs(now.x - (o.x + dx))).toBeLessThan(3);
+      expect(Math.abs(now.y - (o.y + dy))).toBeLessThan(3);
+    }
     await angle.fill('-32.5');
     await angle.press('Enter');
     await expect(angle).toHaveValue('-32.5');

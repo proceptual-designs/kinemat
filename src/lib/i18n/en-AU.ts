@@ -278,7 +278,7 @@ export const enAU = {
   'scale.tooShort': 'Move the ends apart to set the scale.',
   'scale.plane': 'Put the stick the same distance from the camera as the moving object.',
 
-  'axes.hint': 'Drag the origin. The round handle turns the axes',
+  'axes.hint': 'Drag the origin onto a point. Drag the round handle along the x axis to turn it, onto a second point if you like',
   'axes.origin': 'Origin. Drag, or use the arrow keys (Shift for 10 pixels)',
   'axes.turn': 'Axis angle {deg} degrees. Drag, or use the arrow keys to turn',
   'axes.settings': 'Axes settings',
