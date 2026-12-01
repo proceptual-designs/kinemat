@@ -168,6 +168,7 @@ export const enAU = {
   'new.choose': 'Choose a video',
   'new.dropHere': 'or drop a video or project file here',
   'new.dropNoStorage': 'The video was not opened, because this browser cannot store videos here (see above).',
+  'new.dropNoFile': 'Kinemat could not get a file from that. Drop the video file itself, from File Explorer or Finder, or use Choose a video.',
   'new.dropBusy': 'Wait until the current file has opened, then drop again.',
   'new.dropNotVideo': 'That file is not a video or a Kinemat project file. Drop an MP4, MOV or WebM video, or a .kinemat file.',
   'new.chooseHelp': 'MP4 works everywhere. MOV and WebM work when this browser can play them.',

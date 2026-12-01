@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 /** The Kinemat menu on every screen (UX-10) and dropping a file on New project (UX-11), at phone size. */
@@ -95,4 +96,34 @@ test('a video dropped on New project opens as a new project', async ({ page }, i
   await dropFiles(page, [{ name: 'dropped-ball.mp4', type: 'video/mp4', base64 }]);
   await expect(page.getByRole('heading', { level: 1, name: /dropped.ball/i })).toBeVisible();
   await expect(page.getByText(/Exact frame times/)).toBeVisible();
+});
+
+/** A drag from outside the browser, through Chromium's own drag and drop (not page events). */
+async function osDrag(page: Page, data: { files?: string[]; items?: { mimeType: string; data: string }[] }) {
+  const box = (await page.locator('label.choose').boundingBox())!;
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const cdp = await page.context().newCDPSession(page);
+  const d = { items: data.items ?? [], files: data.files ?? [], dragOperationsMask: 1 };
+  await cdp.send('Input.dispatchDragEvent', { type: 'dragEnter', ...at, data: d });
+  await cdp.send('Input.dispatchDragEvent', { type: 'dragOver', ...at, data: d });
+  await expect(page.locator('label.choose')).toHaveClass(/dragging/); // shown as a drop target
+  await cdp.send('Input.dispatchDragEvent', { type: 'drop', ...at, data: d });
+}
+
+test('a real drag of a video file from the computer opens it', async ({ page }, info) => {
+  test.skip(info.project.name !== 'chromium', 'Chromium only (OPFS, CDP drag)');
+  await page.goto('/#/new');
+  await expect(page.locator('input[type=file][accept^=".kinemat"]')).toBeEnabled();
+  await osDrag(page, { files: [resolve('public/sample-clips/free-fall.mp4')] });
+  await expect(page.getByRole('heading', { level: 1, name: /free.fall/i })).toBeVisible();
+});
+
+test('a real drag with no file in it (a link) is taken, not opened by the browser', async ({ page, context }, info) => {
+  test.skip(info.project.name !== 'chromium', 'Chromium only (CDP drag)');
+  await page.goto('/#/new');
+  await expect(page.locator('input[type=file][accept^=".kinemat"]')).toBeEnabled();
+  await osDrag(page, { items: [{ mimeType: 'text/uri-list', data: 'https://example.com/ball.mp4' }] });
+  await expect(page.getByRole('alert')).toHaveText(/could not get a file from that/);
+  await expect(page).toHaveURL(/#\/new$/);
+  expect(context.pages()).toHaveLength(1);
 });
