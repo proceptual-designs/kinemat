@@ -12,6 +12,7 @@
   import { getMark, imageSeries, marksOutsideClip, trackStyle } from '../lib/project/tracks';
   import { markerPath } from '../lib/ui/markers';
   import Handle from './Handle.svelte';
+  import { keepCorner, type Corner } from '../lib/ui/trackerCorner';
   import Overlay from './Overlay.svelte';
   import type { LoupeRequest } from './VideoCanvas.svelte';
 
@@ -65,8 +66,22 @@
   // The box's corner handle (FR-TRK-09): drag it, or use the arrow keys, to fit the box to the
   // object. It sits at least 32 screen px out from the mark, so it never covers the mark's own
   // handle; a drag changes the size by as much as the finger moves, so a small box never jumps.
-  let resizeFrom: { half: number; h: number } | null = null;
+  // Its corner is bottom-right unless that is off the video (an object near the right or bottom
+  // edge); it is kept for the length of a drag, so the handle never jumps under the finger.
+  let resizeFrom: { half: number; h: number; corner: Corner } | null = $state(null);
   const knobH = (half: number, k: number) => Math.max(half + 0.5, 32 * k);
+  // The corner in use is kept while it fits (after a drag too), so the handle never jumps away from
+  // the finger or reverses the arrow keys; a box placed somewhere else chooses afresh. A plain
+  // variable, read and written while drawing: it only remembers, it never causes a redraw.
+  let lastCorner: { at: Point; corner: Corner } | null = null;
+  function cornerFor(at: Point, h: number, k: number): Corner {
+    if (resizeFrom) return resizeFrom.corner;
+    const prev = lastCorner && lastCorner.at[0] === at[0] && lastCorner.at[1] === at[1] ? lastCorner.corner : null;
+    // 22 screen px: the whole 44 px touch target stays on the video.
+    const corner = keepCorner(prev, at, h, width, height, 22 * k);
+    lastCorner = { at, corner };
+    return corner;
+  }
 
   /** Set for a moment after Enter places a mark, so the mark (or the cursor on the next step)
    *  keeps keyboard focus. */
@@ -271,21 +286,24 @@
         {@const tr = tracker}
         {@const h = knobH(tr.half, k)}
         {@const c = tr.half + 0.5}
+        {@const [sx, sy] = cornerFor(tr.at, h, k)}
         {#if h > c}
-          <line x1={tr.at[0] + c} y1={tr.at[1] + c} x2={tr.at[0] + h} y2={tr.at[1] + h} stroke={sel ? trackStyle(sel).colour : 'var(--brand)'} stroke-width={2 * k} aria-hidden="true" />
+          <line x1={tr.at[0] + sx * c} y1={tr.at[1] + sy * c} x2={tr.at[0] + sx * h} y2={tr.at[1] + sy * h} stroke={sel ? trackStyle(sel).colour : 'var(--brand)'} stroke-width={2 * k} aria-hidden="true" />
         {/if}
         <Handle
-          at={[tr.at[0] + h, tr.at[1] + h]}
+          at={[tr.at[0] + sx * h, tr.at[1] + sy * h]}
           {scale}
           kind="resize"
+          mirror={sx !== sy}
           colour={sel ? trackStyle(sel).colour : 'var(--brand)'}
           label={t('auto.resize', { n: s })}
-          ondrag={(on) => (resizeFrom = on ? { half: tr.half, h } : null)}
+          ondrag={(on) => (resizeFrom = on ? { half: tr.half, h, corner: [sx, sy] } : null)}
           onmove={(p) => {
-            const d = Math.max(p[0] - tr.at[0], p[1] - tr.at[1]);
+            // How far out the finger is, measured away from the box on the handle's corner.
+            const d = Math.max(sx * (p[0] - tr.at[0]), sy * (p[1] - tr.at[1]));
             onresize(resizeFrom ? resizeFrom.half + (d - resizeFrom.h) : d);
           }}
-          onnudge={(dx, dy) => onresize(tr.half + dx + dy)}
+          onnudge={(dx, dy) => onresize(tr.half + sx * dx + sy * dy)}
         />
       {/if}
     {/if}

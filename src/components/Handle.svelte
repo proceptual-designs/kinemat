@@ -23,6 +23,7 @@
     ghost = false,
     onreveal,
     autofocus = false,
+    mirror = false,
   }: {
     at: Point;
     label: string;
@@ -47,6 +48,8 @@
     onreveal?: (p: Point) => void;
     /** Take focus when it appears (after Enter placed a mark, the new mark gets focus). */
     autofocus?: boolean;
+    /** A resize handle on the other diagonal (top-right or bottom-left): its arrow is mirrored. */
+    mirror?: boolean;
   } = $props();
 
   let node: SVGGElement | undefined = $state();
@@ -134,6 +137,7 @@
   class="handle"
   class:ghost
   class:resize={kind === 'resize'}
+  class:mirror
   class:focused
   role="button"
   tabindex="0"
@@ -153,7 +157,7 @@
   {#if focused}<circle r={18 * k} fill="none" stroke="var(--accent)" stroke-width={3 * k} />{/if}
   {#if kind === 'resize'}
     <rect x={-9 * k} y={-9 * k} width={18 * k} height={18 * k} rx={3 * k} fill={colour} stroke="#fff" stroke-width={2 * k} />
-    <path d="M{-4 * k} {-4 * k}L{4 * k} {4 * k}M{4 * k} {-0.5 * k}v{4.5 * k}h{-4.5 * k}M{-4 * k} {0.5 * k}v{-4.5 * k}h{4.5 * k}" fill="none" stroke="#fff" stroke-width={1.6 * k} />
+    <path d="M{-4 * k} {-4 * k}L{4 * k} {4 * k}M{4 * k} {-0.5 * k}v{4.5 * k}h{-4.5 * k}M{-4 * k} {0.5 * k}v{-4.5 * k}h{4.5 * k}" fill="none" stroke="#fff" stroke-width={1.6 * k} transform={mirror ? 'scale(-1 1)' : undefined} />
   {:else if kind === 'turn'}
     <circle r={11 * k} fill={colour} stroke="#fff" stroke-width={2 * k} />
     <path d="M{-4 * k} {-4 * k}a{6 * k} {6 * k} 0 1 1 0 {8 * k}" fill="none" stroke="#fff" stroke-width={1.6 * k} />
@@ -169,4 +173,5 @@
   .handle.ghost.focused { opacity: 1; }
   .handle:active { cursor: grabbing; }
   .handle.resize, .handle.resize:active { cursor: nwse-resize; }
+  .handle.resize.mirror, .handle.resize.mirror:active { cursor: nesw-resize; }
 </style>

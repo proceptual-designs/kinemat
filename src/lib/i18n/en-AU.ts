@@ -347,6 +347,7 @@ export const enAU = {
   'auto.allLabel': 'All: track {name} forward to the end of the clip and back to its start',
   'auto.size': 'Tracker size',
   'auto.sizeValue': '{n} px',
+  'auto.sizeEdge': '{n} px at the edge',
   'auto.hintPlace': 'Tap the object to place the tracker',
   'auto.hintReady': 'Fit the box to the object by dragging its corner or with Tracker size, then Step or All. A tap moves the tracker here',
   'auto.resize': 'Tracker box {n} px. Drag the corner, or use the arrow keys to resize',
