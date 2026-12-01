@@ -1,7 +1,7 @@
 /**
  * Table columns for a track (FR-ANL-01, -02): t, x, y, speed, velocity and acceleration
- * components and magnitudes, and path length, for every clip step, in world units (metres, or
- * pixels on the student's axes until the stick is set). Missing marks are NaN, and nothing is
+ * components and magnitudes, and path length, for every clip step, in world units (the stick's
+ * unit, or pixels on the student's axes until the stick is set). Missing marks are NaN, and nothing is
  * estimated across a gap (FR-TRK-06).
  */
 import { stepTimes, clipFrames } from '../project/clip';
@@ -39,14 +39,16 @@ export const COLUMN_DIMS: Record<ColumnId, Dim> = {
 };
 
 const SUP: Record<string, string> = { '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸' };
-const power = (base: string, p: number) => (p === 1 ? base : `${base}${String(p).replace(/\d/g, (d) => SUP[d] ?? d)}`);
+// A unit of several words is bracketed before a power: (body lengths)².
+const power = (base: string, p: number) =>
+  p === 1 ? base : `${base.includes(' ') ? `(${base})` : base}${String(p).replace(/\d/g, (d) => SUP[d] ?? d)}`;
 
 /** "m/s²", "s", "1/s", "s/m", "" for a dimension, with `len` as the length unit. */
-export function unitText(dim: Dim, len: 'm' | 'px'): string {
+export function unitText(dim: Dim, len: string): string {
   const top: string[] = [];
   const bottom: string[] = [];
   if (dim.L > 0) top.push(power(len, dim.L));
-  if (dim.L < 0) bottom.push(power(len, -dim.L));
+  if (dim.L < 0) bottom.push(dim.L === -1 && len.includes(' ') ? `(${len})` : power(len, -dim.L));
   if (dim.T > 0) top.push(power('s', dim.T));
   if (dim.T < 0) bottom.push(power('s', -dim.T));
   const num = top.join(' ') || (bottom.length ? '1' : '');
@@ -60,7 +62,8 @@ export function coefficientDim(y: Dim, x: Dim, k: number): Dim {
 
 export interface TrackTable {
   frames: number[];
-  unit: 'm' | 'px';
+  /** The stick's unit, or 'px' before the scale is set. */
+  unit: string;
   cols: Record<ColumnId, number[]>;
 }
 

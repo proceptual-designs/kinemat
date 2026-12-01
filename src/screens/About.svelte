@@ -1,8 +1,9 @@
 <script lang="ts">
   /** About Kinemat: who made it, the licence, privacy, disclaimers and third-party notices. */
+  import AppMenu from '../components/AppMenu.svelte';
   import AppIcon from '../components/AppIcon.svelte';
   import { APP_BETA, APP_VERSION } from '../lib/app/pwa.svelte';
-  import { HELP_URL, RELEASE_URL, SOURCE_URL, TRACKER_URL } from '../lib/app/links';
+  import { HELP_URL, NOT_URL, RELEASE_URL, ROADMAP_URL, SOURCE_URL, TRACKER_URL } from '../lib/app/links';
   import { t } from '../lib/i18n';
   import { routeHref } from '../lib/ui/route';
 
@@ -19,11 +20,15 @@
 </script>
 
 <div class="page">
-  <header>
-    <a class="icon-btn" href={routeHref({ name: 'home' })} aria-label={t('app.backToProjects')}>
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-    </a>
-    <h1>{t('about.title')}</h1>
+  <header class="topbar">
+    <div class="topbar-start">
+      <a class="icon-btn" href={routeHref({ name: 'home' })} aria-label={t('app.backToProjects')}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+      </a>
+      <h1>{t('about.title')}</h1>
+    </div>
+    <AppMenu />
+    <div class="topbar-end"></div>
   </header>
 
   <main>
@@ -44,6 +49,13 @@
     <p>{t('about.made')}</p>
     <p>{t('about.inspired')} <a href={TRACKER_URL} target="_blank" rel="noopener noreferrer">{t('about.trackerLink')}</a></p>
     <p><a href={HELP_URL} target="_blank" rel="noopener noreferrer">{t('menu.help')}</a></p>
+
+    <section aria-labelledby="h-scope">
+      <h2 id="h-scope">{t('about.scopeTitle')}</h2>
+      <p>{t('about.does')}</p>
+      <p>{t('about.doesNot')}</p>
+      <p><a href={NOT_URL} target="_blank" rel="noopener noreferrer">{t('about.notLink')}</a> · <a href={ROADMAP_URL} target="_blank" rel="noopener noreferrer">{t('about.roadmapLink')}</a></p>
+    </section>
 
     <section aria-labelledby="h-privacy">
       <h2 id="h-privacy">{t('about.privacyTitle')}</h2>
@@ -82,8 +94,6 @@
 
 <style>
   .page { display: flex; flex-direction: column; min-height: 100dvh; max-width: 760px; margin: 0 auto; background: var(--page); }
-  header { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 4px; background: var(--bar); color: var(--on-bar); }
-  h1 { margin: 0; font-size: 1.125rem; font-weight: 600; }
   main { padding: 16px; display: flex; flex-direction: column; gap: 10px; font-size: 0.9375rem; line-height: 1.5; color: var(--ink); }
   p { margin: 0; }
   .hero { display: flex; align-items: center; gap: 14px; }

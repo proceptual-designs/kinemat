@@ -10,7 +10,7 @@ they may be slightly out. For measurements, convert to MP4 (H.264).
 
 **A mark stays put for a few frames while the object moves, or the picture repeats.** Some phones' hardware video
 decoders repeat a frame now and then. Kinemat uses the browser's software decoder for videos up to 1080p to avoid this.
-If you changed *Video decoder* in *Settings* (Kinemat menu on the Home screen), set it back to *Default* or try
+If you changed *Video decoder* in *Settings* (the ☰ Kinemat menu at the top of the screen), set it back to *Default* or try
 *Software*, then open the project again.
 
 **The times are 8 times too slow.** The video was filmed in slow motion. In Clip, open the clip settings and enter the
@@ -28,7 +28,7 @@ adding Kinemat to the Home Screen makes Safari much less likely to clear its sto
 needs. Use a normal window.
 
 **A new version is available.** Kinemat looks for a new version when you are on the Home screen and online, never
-while you are working in a project. To look now, open the **Kinemat** menu (or the *Ready offline* button) and choose
+while you are working in a project. To look now, open the ☰ **Kinemat** menu (or the *Ready offline* button on Home) and choose
 *Check for updates*. A new version installs itself when you next open Kinemat (or come back to it after a while), before you start
 anything, and never in the middle of your work. If one is waiting, the *Ready offline* button at the top of Home turns into
 **Update now**. Your projects are saved and stay as they are.

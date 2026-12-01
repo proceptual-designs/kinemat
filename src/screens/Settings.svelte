@@ -3,6 +3,7 @@
    * Settings (FR-SET-02 and more), kept on this device: appearance, whether the autotracker is
    * shown, and which video decoder to ask for.
    */
+  import AppMenu from '../components/AppMenu.svelte';
   import { ROUNDINGS, type Notation, type Rounding } from '../lib/analysis/format';
   import {
     hiddenHints,
@@ -54,11 +55,15 @@
 </script>
 
 <div class="page">
-  <header>
-    <a class="icon-btn" href={routeHref({ name: 'home' })} aria-label={t('app.backToProjects')}>
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-    </a>
-    <h1>{t('options.title')}</h1>
+  <header class="topbar">
+    <div class="topbar-start">
+      <a class="icon-btn" href={routeHref({ name: 'home' })} aria-label={t('app.backToProjects')}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+      </a>
+      <h1>{t('options.title')}</h1>
+    </div>
+    <AppMenu />
+    <div class="topbar-end"></div>
   </header>
 
   <main>
@@ -139,8 +144,6 @@
 
 <style>
   .page { display: flex; flex-direction: column; min-height: 100dvh; max-width: 760px; margin: 0 auto; background: var(--page); }
-  header { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 4px; background: var(--bar); color: var(--on-bar); }
-  h1 { margin: 0; font-size: 1.125rem; font-weight: 600; }
   main { padding: 16px; display: flex; flex-direction: column; gap: 16px; font-size: 0.9375rem; line-height: 1.45; color: var(--ink); }
   p { margin: 0; }
   .muted { color: var(--muted); font-size: 0.875rem; }

@@ -4,13 +4,15 @@
    *  the tab is hidden or closed (FR-PRJ-02). Undo and redo (FR-PRJ-03, UX-06) cover the clip,
    *  stick, axes and marks; Z undoes and Shift+Z redoes (UX-07). */
   import { onDestroy } from 'svelte';
+  import AppMenu from '../components/AppMenu.svelte';
   import AxesOverlay from '../components/AxesOverlay.svelte';
   import FrameBar from '../components/FrameBar.svelte';
   import ScaleOverlay from '../components/ScaleOverlay.svelte';
   import Stepper, { type StepId } from '../components/Stepper.svelte';
   import TrackOverlay from '../components/TrackOverlay.svelte';
   import VideoCanvas, { type LoupeRequest } from '../components/VideoCanvas.svelte';
-  import { defaultCalibration, pixelsPerMetre } from '../lib/analysis/calibration';
+  import { defaultCalibration, pixelsPerUnit, worldFrame } from '../lib/analysis/calibration';
+  import { graphInUnit } from '../lib/analysis/graphView';
   import { asEstimator, type Estimator } from '../lib/analysis/columns';
   import { graphXs } from '../lib/analysis/graphModel';
   import type { Library } from '../lib/app/library.svelte';
@@ -115,7 +117,11 @@
     started = true;
     // A rescue copy the library could not save yet (storage full) is newer: work from it.
     const rescued = takeRescue(id, record.project.modified);
-    project = rescued ?? ($state.snapshot(record.project) as Project);
+    const p = rescued ?? ($state.snapshot(record.project) as Project);
+    // A saved zoom or fit range in an older length unit (a 0.2.0 file kept metres) is dropped.
+    const unit = worldFrame(p.axes, p.calibration).unit;
+    p.graphs = p.graphs.map((g) => graphInUnit(g, unit));
+    project = p;
     estimator = asEstimator(project.graphs[0]?.estimator);
     if (rescued) changed();
     void openSource();
@@ -689,7 +695,9 @@
   // Analyse: the graph and fits are saved with the project but are not undo steps (FR-PRJ-03
   // covers marks, calibration, axes and clip).
   function setGraph(g: Graph) {
-    project!.graphs = [g, ...project!.graphs.slice(1)];
+    // Its range and view are in today's unit: say so, for the next time it opens.
+    const unit = worldFrame(project!.axes, project!.calibration).unit;
+    project!.graphs = [{ ...g, unit }, ...project!.graphs.slice(1)];
     changed();
   }
   /** One model per track on graph 0. */
@@ -715,7 +723,7 @@
     if (!p || !g || (!g.range && !g.view)) return;
     let next = g;
     if (lastEditMovedAxis) {
-      next = { ...g };
+      next = { ...g, unit: worldFrame(p.axes, p.calibration).unit };
       delete next.range;
       delete next.view;
     } else if (g.range) {
@@ -744,7 +752,7 @@
   // Axes are done once looked at (the centred, level default is a fine choice) or changed.
   const axesMoved = $derived(!!source && !!project && (project.axes.angleDeg !== 0 || Math.abs(project.axes.origin[0] - up.width / 2) > 0.5 || Math.abs(project.axes.origin[1] - up.height / 2) > 0.5));
   const done = $derived({
-    clip: !!project && project.media.ptsUs.length > 0, scale: pixelsPerMetre(project?.calibration) !== null, axes: !!source && (axesVisited || axesMoved),
+    clip: !!project && project.media.ptsUs.length > 0, scale: pixelsPerUnit(project?.calibration) !== null, axes: !!source && (axesVisited || axesMoved),
     track: !!project && project.tracks.some((tr) => markedSteps(tr, project!.clip).length >= 3),
   });
   /** Which hint this is (Scale, Axes, Track, or placing the tracker), so it can be put away. */
@@ -764,22 +772,27 @@
 </script>
 
 <div class="app" class:fixed={step === 'analyse'}>
-  <header>
-    <a class="icon-btn" href={routeHref({ name: 'home' })} aria-label={t('app.backToProjects')}>
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-    </a>
-    <div class="title">
-      <h1>{project?.name ?? record?.project.name ?? ''}</h1>
-      <span class="status" role="status">{t(saveState === 'saved' ? 'save.saved' : saveState === 'saving' ? 'save.saving' : 'save.failed')}</span>
+  <header class="topbar">
+    <div class="topbar-start">
+      <a class="icon-btn" href={routeHref({ name: 'home' })} aria-label={t('app.backToProjects')}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+      </a>
+      <div class="title">
+        <h1>{project?.name ?? record?.project.name ?? ''}</h1>
+        <span class="status" role="status">{t(saveState === 'saved' ? 'save.saved' : saveState === 'saving' ? 'save.saving' : 'save.failed')}</span>
+      </div>
     </div>
-    {#if step !== 'export'}
-    <button type="button" class="icon-btn" aria-label={undoLabel ? t('history.undoWhat', { what: undoLabel }) : t('history.undo')} aria-disabled={!canUndo} onclick={undo}>
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg>
-    </button>
-    <button type="button" class="icon-btn" aria-label={redoLabel ? t('history.redoWhat', { what: redoLabel }) : t('history.redo')} aria-disabled={!canRedo} onclick={redo}>
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5" /><path d="M20 9H10a6 6 0 0 0 0 12h3" /></svg>
-    </button>
-    {/if}
+    <AppMenu />
+    <div class="topbar-end">
+      {#if step !== 'export'}
+        <button type="button" class="icon-btn" aria-label={undoLabel ? t('history.undoWhat', { what: undoLabel }) : t('history.undo')} aria-disabled={!canUndo} onclick={undo}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg>
+        </button>
+        <button type="button" class="icon-btn" aria-label={redoLabel ? t('history.redoWhat', { what: redoLabel }) : t('history.redo')} aria-disabled={!canRedo} onclick={redo}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5" /><path d="M20 9H10a6 6 0 0 0 0 12h3" /></svg>
+        </button>
+      {/if}
+    </div>
   </header>
 
   <Stepper current={step} {done} onselect={(s) => (step = s)} />
@@ -937,9 +950,8 @@
      is too short for the panel's minimum (landscape phone, large text), the workspace scrolls
      instead, so the results can always be reached. */
   .app.fixed { height: 100dvh; min-height: 0; overflow-y: auto; }
-  header { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 4px; background: var(--bar); color: var(--on-bar); }
   .title { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-left: 2px; }
-  h1 { margin: 0; font-size: 1rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topbar h1 { display: block; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .status { font-size: 0.75rem; opacity: 0.85; }
   .opening { margin: 0; padding: 48px 16px; text-align: center; background: var(--video-bg); color: #cfd8de; }
   .problem { margin: 16px; padding: 12px; border: 2px solid var(--danger); border-radius: var(--radius); background: var(--surface); font-size: 0.9375rem; line-height: 1.45; }

@@ -8,6 +8,7 @@
  */
 import type { Axes, Calibration, Clip, Fit, Graph, Track } from '../project/schema';
 import { trackStyle, type MarkerShape } from '../project/tracks';
+import { worldFrame } from './calibration';
 import { COLUMN_DIMS, COLUMN_IDS, coefficientDim, trackTable, unitText, type ColumnId, type Estimator, type TrackTable } from './columns';
 import { polyfit, type PolyFit } from './fit';
 
@@ -49,7 +50,7 @@ export interface ModelSeries {
 export interface GraphModel {
   xCol: ColumnId;
   yCol: ColumnId;
-  unit: 'm' | 'px';
+  unit: string;
   /** Tables of the shown tracks and of the analysed track (shown or not). */
   tables: Map<string, TrackTable>;
   /** Shown tracks, in track order. */
@@ -151,7 +152,7 @@ export function graphModel(m: ModelInput): GraphModel {
   for (const tr of m.tracks) {
     if (ids.includes(tr.id) || tr.id === analysedTrack?.id) tables.set(tr.id, trackTable(tr, m.clip, m.ptsUs, m.axes, m.cal, m.estimator));
   }
-  const unit = analysedTrack ? (tables.get(analysedTrack.id)?.unit ?? 'px') : m.cal ? 'm' : 'px';
+  const unit = analysedTrack ? (tables.get(analysedTrack.id)?.unit ?? 'px') : worldFrame(m.axes, m.cal).unit;
   const shown = m.tracks.filter((tr) => ids.includes(tr.id));
   const pts = new Map(shown.map((tr) => [tr.id, pointsOf(tables.get(tr.id)!, xCol, yCol)] as const));
   const xs = uniqueSorted([...pts.values()].flatMap((p) => p.map((q) => q.x)));
@@ -187,7 +188,7 @@ export function graphModel(m: ModelInput): GraphModel {
 }
 
 /** "y (m)" style label for a column. */
-export function columnLabel(c: ColumnId, unit: 'm' | 'px'): string {
+export function columnLabel(c: ColumnId, unit: string): string {
   const u = unitText(COLUMN_DIMS[c], unit);
   return u ? `${c} (${u})` : c;
 }

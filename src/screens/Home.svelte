@@ -4,9 +4,9 @@
   import StorageMeter from '../components/StorageMeter.svelte';
   import type { Library } from '../lib/app/library.svelte';
   import AppIcon from '../components/AppIcon.svelte';
+  import AppMenu from '../components/AppMenu.svelte';
   import UpdateItems from '../components/UpdateItems.svelte';
   import { install } from '../lib/app/install.svelte';
-  import { HELP_URL } from '../lib/app/links';
   import { APP_VERSION, applyUpdate, pwa } from '../lib/app/pwa.svelte';
   import { t } from '../lib/i18n';
   import type { ProjectRecord } from '../lib/storage/rules';
@@ -27,17 +27,14 @@
   const isIos =
     /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let showIosHint = $state(isIos && !install.installed && localStorage.getItem('kinemat.iosHintDismissed') !== '1');
-  let appMenu = $state(false);
   let chipMenu = $state(false);
-  // The buttons the menus came from: on tablets and computers each menu drops down from its button.
-  let appMenuButton: HTMLElement | undefined = $state();
+  // The button the menu came from: on tablets and computers the menu drops down from it.
   let chipButton: HTMLElement | undefined = $state();
   let menuButton: HTMLElement | null = $state(null);
-  /** Open a menu with a fresh start: no update-check message left from last time. */
-  function openMenu(which: 'app' | 'chip') {
+  /** Open the chip's menu with a fresh start: no update-check message left from last time. */
+  function openChipMenu() {
     if (!pwa.checking) pwa.checked = null;
-    if (which === 'app') appMenu = true;
-    else chipMenu = true;
+    chipMenu = true;
   }
 
   async function chooseProjectFile(e: Event) {
@@ -109,10 +106,7 @@
   <header class="bar">
     <!-- The page heading is the app's name; the visible button is the Kinemat menu. -->
     <h1 class="visually-hidden">{t('app.name')}</h1>
-    <button bind:this={appMenuButton} type="button" class="appmenu" aria-label={t('menu.app')} aria-haspopup="dialog" onclick={() => openMenu('app')}>
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
-      <span>{t('app.name')}</span>
-    </button>
+    <AppMenu named />
     <span class="logo"><AppIcon size={30} /></span>
     <!-- One chip: it opens Offline and updates, or becomes Update now when a version is waiting,
          so an open menu stays attached to it when an update turns up. -->
@@ -124,7 +118,7 @@
       class:update={pwa.updateReady}
       aria-label={pwa.updateReady ? t('chip.updateLabel') : undefined}
       aria-haspopup={pwa.updateReady ? undefined : 'dialog'}
-      onclick={() => (pwa.updateReady ? applyUpdate() : openMenu('chip'))}
+      onclick={() => (pwa.updateReady ? applyUpdate() : openChipMenu())}
     >
       {#if pwa.updateReady}
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" /></svg>
@@ -246,24 +240,6 @@
   </form>
 </Sheet>
 
-<Sheet open={appMenu} onclose={() => (appMenu = false)} label={t('menu.app')} anchor={appMenuButton}>
-  <h2 class="sheet-title menu-title"><AppIcon size={28} /> {t('app.name')}</h2>
-  <a class="mi" href={routeHref({ name: 'settings' })} onclick={() => (appMenu = false)}>
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
-    <span class="grow">{t('menu.settings')}</span>
-  </a>
-  <a class="mi" href={routeHref({ name: 'about' })} onclick={() => (appMenu = false)}>
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.01" /></svg>
-    <span class="grow">{t('menu.about')}</span>
-  </a>
-  <a class="mi" href={HELP_URL} target="_blank" rel="noopener noreferrer" onclick={() => (appMenu = false)}>
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z" /></svg>
-    <span class="grow">{t('menu.help')}</span>
-  </a>
-  <UpdateItems onclose={() => (appMenu = false)} />
-  <button type="button" class="btn-2" data-sheet-close onclick={() => (appMenu = false)}>{t('menu.close')}</button>
-</Sheet>
-
 <Sheet open={chipMenu} onclose={() => (chipMenu = false)} label={t('chip.menu')} anchor={chipButton}>
   <h2 class="sheet-title">{t('chip.title')}</h2>
   <p class="small">{pwa.offlineReady ? t('chip.ready') : t('chip.notYet')}</p>
@@ -280,7 +256,7 @@
     height: 56px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 0 16px;
     background: var(--bar); color: var(--on-bar);
   }
-  .appmenu { justify-self: start; }
+  .bar > :global(.appmenu) { justify-self: start; }
   .logo { display: flex; }
   /* The narrowest phones (320 px: 288 px inside the bar) have no room for the centre icon. A container query, so it depends on the
      bar's own width. */
@@ -292,13 +268,6 @@
     .long { display: inline; }
   }
   .bar > .badge { grid-column: 3; justify-self: end; }
-  /* The title button never shrinks; with the short chip labels, both fit a 320 px phone. */
-  .appmenu { white-space: nowrap; }
-  .appmenu {
-    display: flex; align-items: center; gap: 10px; min-height: var(--tap); margin-left: -8px; padding: 0 8px;
-    border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; font-size: 1.1875rem; font-weight: 700; cursor: pointer;
-  }
-  .appmenu:hover { background: rgba(255, 255, 255, 0.1); }
   .badge {
     display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px;
     border: 0; border-radius: 16px; background: rgba(255, 255, 255, 0.14); color: inherit; font: inherit; font-size: 0.8125rem; cursor: pointer;
@@ -309,7 +278,6 @@
   .badge::after { content: ''; position: absolute; inset: -6px 0; }
   .badge.update { background: var(--on-bar); color: var(--bar); font-weight: 700; }
   .version { margin: 8px 0 0; font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .menu-title { display: flex; align-items: center; gap: 10px; }
   .grow { flex: 1; }
   .badge.pending { opacity: 0.85; }
   .pct { font-variant-numeric: tabular-nums; }

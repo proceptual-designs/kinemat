@@ -96,6 +96,14 @@ describe('units', () => {
     expect(unitText({ L: 0, T: 0 }, 'm')).toBe('');
   });
 
+  it('uses the stick unit as given, bracketing a unit of several words', () => {
+    expect(unitText(COLUMN_DIMS.ay, 'ft')).toBe('ft/s²');
+    expect(unitText(COLUMN_DIMS.v, 'tiles')).toBe('tiles/s');
+    expect(unitText(COLUMN_DIMS.v, 'body lengths')).toBe('body lengths/s');
+    expect(unitText({ L: 2, T: 0 }, 'body lengths')).toBe('(body lengths)²');
+    expect(unitText({ L: -1, T: 1 }, 'body lengths')).toBe('s/(body lengths)');
+  });
+
   it('gives fit coefficient units', () => {
     // y = A + B t + C t^2: A in m, B in m/s, C in m/s^2.
     expect(unitText(coefficientDim(COLUMN_DIMS.y, COLUMN_DIMS.t, 2), 'm')).toBe('m/s²');

@@ -24,7 +24,9 @@ out from the frame rate and are less trustworthy. See [Troubleshooting](Troubles
 ## 2. Scale
 
 Tell Kinemat how big things are. Drag the two ends of the stick onto something of known length, such as a metre ruler,
-then type the length and unit (m, cm or mm). Until you do, values stay in pixels.
+then type the length and choose its unit: m, cm, mm, in or ft, or *Other…* to name your own (such as tiles or body
+lengths). Results stay in that unit: a stick in cm gives cm/s and cm/s², and one in tiles gives tiles/s. Nothing is
+converted to metres, so use m when you want SI values. Until you set the stick, values stay in pixels.
 
 The reference must be **the same distance from the camera as the moving object** (in the plane of motion). A ruler on
 the floor in front of the trolley's path makes everything look slower than it is.
@@ -58,7 +60,7 @@ Mark the object on each frame.
   Where it had to find the object again, the mark gets a dashed amber ring and *Check: frame n* takes you to it. If it
   loses the object, mark it on that frame and tap *All* again. Check the trail: autotracking works best on a ball or
   cart that stands out from the background, and cannot tell two identical objects apart after they touch. A teacher
-  who wants students to mark by hand can hide the autotracker in *Settings* (Kinemat menu on the Home screen).
+  who wants students to mark by hand can hide the autotracker in *Settings* (the ☰ Kinemat menu at the top of the screen).
 - **Add track** marks a second object (up to 8), each with its own colour and shape. In track options you can change
   the colour (to match the object) and the marker, and show a trail and velocity and acceleration arrows on the video.
   To rename a track, double-click or long-press its chip (or press F2).

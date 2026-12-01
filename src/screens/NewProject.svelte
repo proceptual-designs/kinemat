@@ -1,6 +1,9 @@
 <script lang="ts">
-  /** New project (S2): choose a video, open a project file, or start from a sample (FR-PRJ-06). */
+  /** New project (S2): choose a video, open a project file, or start from a sample (FR-PRJ-06).
+   *  On a computer a video or project file can also be dropped anywhere on the screen. */
+  import AppMenu from '../components/AppMenu.svelte';
   import Sheet from '../components/Sheet.svelte';
+  import { classifyDrop, dragHasFiles } from '../lib/app/dropped';
   import type { Library } from '../lib/app/library.svelte';
   import { SampleError, SAMPLES, type Sample } from '../lib/app/samples';
   import { t } from '../lib/i18n';
@@ -34,14 +37,21 @@
     const input = e.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (file) void run(file.name, (p) => library.createFromFile(file, p));
+    if (file) openVideo(file);
+  }
+
+  function openVideo(file: File) {
+    void run(file.name, (p) => library.createFromFile(file, p));
   }
 
   function chooseProjectFile(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file) return;
+    if (file) openProjectFile(file);
+  }
+
+  function openProjectFile(file: File) {
     void run(file.name, async (p) => {
       const r = await library.importFile(file, p);
       if (!r.ok) {
@@ -51,6 +61,49 @@
       if (r.needsVideo && !library.mediaProblem) toast(t('import.needsVideo'));
       return r.id;
     });
+  }
+
+  // Drag and drop (computers). Files dropped anywhere on the screen are taken, so a near miss
+  // never makes the browser leave Kinemat to play the video.
+  let dragging = $state(false);
+  /** Only computers with a mouse or trackpad are told they can drop a file. */
+  const finePointer = matchMedia('(pointer: fine)').matches;
+
+  // Enter and leave fire for every element crossed, so count them: the highlight holds steady
+  // until the drag really leaves the window (some browsers give no relatedTarget on leave).
+  let depth = 0;
+  function dragEnter(e: DragEvent) {
+    if (!dragHasFiles(e.dataTransfer)) return;
+    depth++;
+    dragging = ready;
+  }
+  function dragOver(e: DragEvent) {
+    if (!dragHasFiles(e.dataTransfer)) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = ready ? 'copy' : 'none';
+    dragging = ready;
+  }
+  function dragLeave(e: DragEvent) {
+    if (!dragHasFiles(e.dataTransfer)) return;
+    depth = Math.max(0, depth - 1);
+    if (depth === 0) dragging = false;
+  }
+  function drop(e: DragEvent) {
+    if (!dragHasFiles(e.dataTransfer)) return;
+    e.preventDefault();
+    depth = 0;
+    dragging = false;
+    if (!ready) {
+      if (busy) problem = t('new.dropBusy');
+      return;
+    }
+    const d = classifyDrop(e.dataTransfer?.files);
+    if (d.kind === 'project') openProjectFile(d.file);
+    else if (d.kind === 'video') {
+      if (canStore) openVideo(d.file);
+      else problem = t('new.dropNoStorage');
+    }
+    else if (d.kind === 'none') problem = t('new.dropNotVideo');
   }
 
   function openSample(s: Sample) {
@@ -66,23 +119,30 @@
   }
 </script>
 
+<svelte:window ondragenter={dragEnter} ondragover={dragOver} ondragleave={dragLeave} ondrop={drop} />
+
 <div class="page">
-  <header>
-    <a class="icon-btn" href={routeHref({ name: 'home' })} aria-label={t('app.backToProjects')}>
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-    </a>
-    <h1>{t('new.title')}</h1>
+  <header class="topbar">
+    <div class="topbar-start">
+      <a class="icon-btn" href={routeHref({ name: 'home' })} aria-label={t('app.backToProjects')}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+      </a>
+      <h1>{t('new.title')}</h1>
+    </div>
+    <AppMenu />
+    <div class="topbar-end"></div>
   </header>
 
   <main>
     {#if library.mediaProblem}<p class="problem" role="alert">{library.mediaProblem}</p>{/if}
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
-    <label class="choose" class:disabled={!canStore}>
+    <label class="choose" class:disabled={!canStore} class:dragging>
       <span class="big" aria-hidden="true">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4" /></svg>
       </span>
       <span class="ct">{t('new.choose')}</span>
+      {#if finePointer}<span class="cs">{t('new.dropHere')}</span>{/if}
       <span class="cs">{t('new.chooseHelp')}</span>
       <input class="visually-hidden" type="file" accept="video/*,.mov,.mp4,.webm" disabled={!canStore} onchange={chooseVideo} />
     </label>
@@ -118,8 +178,6 @@
 
 <style>
   .page { display: flex; flex-direction: column; min-height: 100dvh; max-width: 760px; margin: 0 auto; background: var(--page); }
-  header { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 4px; background: var(--bar); color: var(--on-bar); }
-  h1 { margin: 0; font-size: 1.125rem; font-weight: 600; }
   main { flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
   .problem { margin: 0; padding: 12px; border: 2px solid var(--danger); border-radius: var(--radius); background: var(--surface); font-size: 0.9375rem; line-height: 1.45; }
   .choose {
@@ -127,6 +185,8 @@
     border-radius: 16px; border: 2px dashed var(--line-strong); background: var(--surface); color: var(--ink); cursor: pointer; text-align: center;
   }
   .choose:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+  /* A file is being dragged over the window: a solid border and tint, not colour alone. */
+  .choose.dragging { border-style: solid; border-color: var(--brand); background: var(--info-bg); }
   .big { width: 56px; height: 56px; border-radius: 16px; background: var(--brand); color: var(--on-brand); display: grid; place-items: center; }
   .ct { font-size: 1.125rem; font-weight: 600; }
   .cs { font-size: 0.875rem; color: var(--muted); line-height: 1.4; }

@@ -159,7 +159,7 @@ Each requirement is testable and carries a priority (M must, S should, C could) 
 
 | ID | The app shall | Pri | Phase |
 | --- | --- | --- | --- |
-| FR-CAL-01 | Provide a calibration stick with two draggable ends and a typed length and unit; scale is pixels per metre. | M | P1 |
+| FR-CAL-01 | Provide a calibration stick with two draggable ends and a typed length and unit (m, cm, mm, in, ft, or a unit the student names); scale is pixels per unit, and results are in that unit (not converted to metres). | M | P1 |
 | FR-CAL-02 | Provide axes with a draggable origin and angle (drag or typed); snap to 5 degree steps on request. | M | P1 |
 | FR-CAL-03 | Orient +y 90 degrees counterclockwise from +x, as Tracker does. | M | P1 |
 | FR-CAL-04 | Offer an optional grid with adjustable opacity. | S | P1 |
@@ -178,7 +178,7 @@ Each requirement is testable and carries a priority (M must, S should, C could) 
 | FR-TRK-05 | Store marks as sub-pixel floating-point positions. | M | P1 |
 | FR-TRK-06 | Allow skipped steps; do not compute velocity or acceleration across a gap; offer linear interpolation to fill it. | M | P1 |
 | FR-TRK-07 | Draw path trail, velocity vector and acceleration vector overlays, switchable per track. | M | P1 |
-| FR-TRK-08 | Hold a mass per track, default 1.0 kg; compute momentum and kinetic energy when set. | S | P2 |
+| FR-TRK-08 | Hold a mass per track, default 1.0 kg; compute momentum and kinetic energy when set. Off by default: a setting turns mass, momentum and energy on. | S | P2 |
 | FR-TRK-09 | Provide an autotracker: choose a template, search area and auto-mark level; search this step, next step or all; queue uncertain matches for review. | S | P2 |
 | FR-TRK-10 | Provide a center-of-mass track from two or more tracks. | C | P2 |
 
@@ -195,7 +195,7 @@ Each requirement is testable and carries a priority (M must, S should, C could) 
 | FR-ANL-07 | Define custom columns from typed formulas, parsed by a safe expression parser (no script evaluation). | S | P2 |
 | FR-ANL-08 | Overlay a typed kinematic model x(t), y(t), with parameter sliders, on the video and graphs. | S | P2 |
 | FR-ANL-09 | Show two graphs at once on tablet and desktop widths. | S | P2 |
-| FR-ANL-10 | Use SI units; allow length and mass units to change; allow decimal places or significant figures to be set, and whether very large and small values show as 1.5 × 10⁻⁷ or 1.5e-7 (exports always use 1.5e-7). | S | P1 |
+| FR-ANL-10 | Use SI units by default; allow length and mass units to change (lengths stay in the calibration stick's unit); allow decimal places or significant figures to be set, and whether very large and small values show as 1.5 × 10⁻⁷ or 1.5e-7 (exports always use 1.5e-7). | S | P1 |
 
 Default estimators, for step i with times t and positions r (the formulas reduce to the usual central differences when steps are evenly spaced):
 
@@ -234,7 +234,7 @@ A project is a small JSON document plus one media file. Raw marks are stored in 
 | Calibration | two pixel points, real length with unit |
 | Axes | origin (pixels), angle (degrees), grid on or off |
 | Track | id, name, colour, marker shape, mass, marks by frame index, overlay switches |
-| Graph | x column, y column, tracks shown, fit range (shared by every shown track), view window, velocity and acceleration estimator, residuals shown |
+| Graph | x column, y column, tracks shown, fit range (shared by every shown track), view window, the length unit the range and window are in, velocity and acceleration estimator, residuals shown |
 | Fit | graph, track, family or expression, parameters, uncertainties, R squared (one per track on a graph; the range is the graph's) |
 | Custom column | name, formula, unit (P2) |
 | Model | x(t) and y(t) expressions with parameters (P2) |
@@ -361,6 +361,8 @@ One workspace screen with six visible steps carries the whole job; the same cont
 | UX-07 | Keyboard | Left and right arrows step; Space plays; Z undoes; arrow keys move the mark cursor 1 px; Enter places a mark. |
 | UX-08 | Guidance | Each step shows a one-sentence prompt and a done state; a step can be revisited at any time. |
 | UX-09 | Phone first | Design and review the compact layout first, in portrait on a 360 px phone. Frequent controls sit in the lower half of the screen, within thumb reach. Wider layouts reuse the same components. |
+| UX-10 | Menu everywhere | The Kinemat menu (Settings, About, Help, updates) opens from a hamburger in the top bar of every screen: at the left of Home, in the centre of the bar elsewhere. |
+| UX-11 | Drop a file | On a computer, a video or project file dropped on the New project screen opens as if chosen. |
 
 **Component list.** Stepper; video canvas with overlays; loupe; scrubber with frame buttons; calibration stick handles; axes handle; track list item; bottom sheet; virtualised data table; graph with axis chips; fit card; toast with action; empty state; storage meter; offline badge; update banner.
 

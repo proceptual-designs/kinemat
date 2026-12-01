@@ -6,22 +6,40 @@
  *
  * Image pixels have y pointing down. World axes have +y 90 degrees anticlockwise from +x, as seen
  * on screen (FR-CAL-03), with +x at `angleDeg` anticlockwise from the image's rightward direction.
- * Pixels are assumed square. Without a usable calibration, world units are pixels (Analyse warns).
+ * Pixels are assumed square. World units are the stick's own unit (m, cm, mm, in, ft, or a name the
+ * student gives, such as "tiles"), not converted to metres; without a usable calibration they are
+ * pixels (Analyse warns).
  */
 import type { Axes, Calibration, Point } from '../project/schema';
 
-/** Length units the calibration stick accepts, as metres per unit. */
-export const LENGTH_UNITS = { m: 1, cm: 0.01, mm: 0.001 } as const;
-export type LengthUnit = keyof typeof LENGTH_UNITS;
+/** The units offered for the stick, metric first. Any other name is an "Other" unit. */
+export const STANDARD_UNITS = ['m', 'cm', 'mm', 'in', 'ft'] as const;
 
-export function isLengthUnit(u: string): u is LengthUnit {
-  return Object.hasOwn(LENGTH_UNITS, u);
+export function isStandardUnit(u: string): boolean {
+  return (STANDARD_UNITS as readonly string[]).includes(u);
 }
 
-/** The stick's real length in metres, or null if it is not a positive length in a known unit. */
-export function lengthInMetres(length: Calibration['length']): number | null {
-  if (!isLengthUnit(length.unit) || !Number.isFinite(length.value) || length.value <= 0) return null;
-  return length.value * LENGTH_UNITS[length.unit];
+/** Longest unit name a project file may hold (`migrateProject` and the Scale step use it). */
+export const MAX_UNIT_LENGTH = 16;
+
+/**
+ * A unit name the student typed, tidied, or null if it cannot be a length unit: empty, too long,
+ * anything but letters, spaces, full stops, apostrophes and hyphens (so no "m2" or "km/h", which
+ * would print as m2/s or km/h/s), not starting with a letter, "px" (the uncalibrated unit, so the two could not be told apart) or "s" (seconds: m/s would read s/s).
+ */
+export function cleanUnit(text: string): string | null {
+  const u = text.replace(/\s+/g, ' ').trim();
+  // It must start with a letter, so a CSV units cell can never be read as a formula (=, +, -, @).
+  if (!u || u.length > MAX_UNIT_LENGTH || !/^\p{L}[\p{L}\p{M} .'-]*$/u.test(u)) return null;
+  const lower = u.toLowerCase();
+  if (lower === 'px' || lower === 's') return null;
+  // "CM" or "Ft" is the standard unit; "M" is metres, not megametres.
+  return STANDARD_UNITS.find((s) => s === lower) ?? u;
+}
+
+/** True when the stick has a positive length in a usable unit. */
+export function lengthOk(length: Calibration['length']): boolean {
+  return Number.isFinite(length.value) && length.value > 0 && cleanUnit(length.unit) === length.unit;
 }
 
 export function distance(a: Point, b: Point): number {
@@ -31,18 +49,17 @@ export function distance(a: Point, b: Point): number {
 /** Below this the stick's ends are effectively on top of each other and give no scale. */
 export const MIN_STICK_PX = 1;
 
-/** Image pixels per metre, or null when there is no usable calibration. */
-export function pixelsPerMetre(cal: Calibration | undefined): number | null {
-  if (!cal) return null;
-  const metres = lengthInMetres(cal.length);
+/** Image pixels per world unit (the stick's unit), or null when there is no usable calibration. */
+export function pixelsPerUnit(cal: Calibration | undefined): number | null {
+  if (!cal || !lengthOk(cal.length)) return null;
   const px = distance(cal.a, cal.b);
-  if (metres === null || !(px >= MIN_STICK_PX)) return null;
-  return px / metres;
+  if (!(px >= MIN_STICK_PX)) return null;
+  return px / cal.length.value;
 }
 
 export interface WorldFrame {
-  /** 'm' once calibrated; 'px' (image pixels, still on the student's axes) until then. */
-  unit: 'm' | 'px';
+  /** The stick's unit once calibrated; 'px' (image pixels, still on the student's axes) until then. */
+  unit: string;
   /** Image pixels per world unit. */
   pxPerUnit: number;
   toWorld(p: Point): Point;
@@ -50,14 +67,14 @@ export interface WorldFrame {
 }
 
 export function worldFrame(axes: Axes, cal?: Calibration): WorldFrame {
-  const ppm = pixelsPerMetre(cal);
-  const pxPerUnit = ppm ?? 1;
+  const ppu = pixelsPerUnit(cal);
+  const pxPerUnit = ppu ?? 1;
   const th = (axes.angleDeg * Math.PI) / 180;
   const c = Math.cos(th);
   const s = Math.sin(th);
   const [ox, oy] = axes.origin;
   return {
-    unit: ppm === null ? 'px' : 'm',
+    unit: ppu === null || !cal ? 'px' : cal.length.unit,
     pxPerUnit,
     toWorld([u, v]) {
       const dx = u - ox;

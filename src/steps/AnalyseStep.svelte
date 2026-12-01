@@ -237,9 +237,9 @@
 {/snippet}
 
 <div class="top">
-  {#if !cal || source.approximateTiming}
+  {#if unit === 'px' || source.approximateTiming}
     <div class="status" role="group" aria-label={t('analyse.status')}>
-      {#if !cal}
+      {#if unit === 'px'}
         <button type="button" class="warn" onclick={ongoscale}>{t('analyse.pixels')}</button>
       {/if}
       {#if source.approximateTiming}

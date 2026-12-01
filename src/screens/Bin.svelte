@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AppMenu from '../components/AppMenu.svelte';
   import Sheet from '../components/Sheet.svelte';
   import type { Library } from '../lib/app/library.svelte';
   import { formatBytes, relativeTime, t } from '../lib/i18n';
@@ -17,11 +18,15 @@
 </script>
 
 <div class="screen">
-  <header class="bar">
-    <a class="icon-btn" href={routeHref({ name: 'home' })} aria-label={t('app.backToProjects')}>
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-    </a>
-    <h1>{t('bin.title')}</h1>
+  <header class="topbar">
+    <div class="topbar-start">
+      <a class="icon-btn" href={routeHref({ name: 'home' })} aria-label={t('app.backToProjects')}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+      </a>
+      <h1>{t('bin.title')}</h1>
+    </div>
+    <AppMenu />
+    <div class="topbar-end"></div>
   </header>
 
   <main>
@@ -77,11 +82,6 @@
 
 <style>
   .screen { min-height: 100dvh; display: flex; flex-direction: column; }
-  .bar {
-    height: 56px; display: flex; align-items: center; gap: 4px; padding: 0 4px;
-    background: var(--bar); color: var(--on-bar);
-  }
-  h1 { margin: 0; font-size: 1.125rem; font-weight: 600; }
   main { flex: 1; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
   .explain { margin: 0; font-size: 0.875rem; line-height: 1.45; color: var(--ink-2); }
   ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }

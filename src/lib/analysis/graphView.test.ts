@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampWindow, inWindow, isWindow, keepPointInView, panWindow, pinchWindow, toWorld, zoomCentre, zoomWindow, type GraphWindow, type PlotRect } from './graphView';
+import { clampWindow, graphInUnit, inWindow, isWindow, keepPointInView, panWindow, pinchWindow, toWorld, zoomCentre, zoomWindow, type GraphWindow, type PlotRect } from './graphView';
 
 const W: GraphWindow = { x: [0, 2], y: [-1, 3] };
 const R: PlotRect = { l: 40, t: 10, w: 200, h: 100 };
@@ -74,5 +74,27 @@ describe('graph view (FR-ANL-04)', () => {
     expect(isWindow({ x: [0, Number.NaN], y: [0, 1] })).toBe(false);
     expect(isWindow({ x: [0, 1] })).toBe(false);
     expect(isWindow(null)).toBe(false);
+  });
+});
+
+describe('graphInUnit', () => {
+  const saved = { x: 't', y: 'y', tracks: ['a'], range: [0, 1] as [number, number], view: { x: [0, 1] as [number, number], y: [0, 2] as [number, number] } };
+
+  it('keeps the range and view when they are already in the current unit', () => {
+    const g = { ...saved, unit: 'cm' };
+    expect(graphInUnit(g, 'cm')).toBe(g);
+  });
+
+  it('reads a file from 0.2.0 (no unit) as metres once calibrated, pixels before', () => {
+    expect(graphInUnit(saved, 'm')).toEqual({ ...saved, unit: 'm' });
+    expect(graphInUnit(saved, 'px')).toEqual({ ...saved, unit: 'px' });
+    // A 0.2.0 project with a 50 cm stick: its view was in metres, now lengths are in cm.
+    const g = graphInUnit(saved, 'cm');
+    expect(g).toEqual({ x: 't', y: 'y', tracks: ['a'], unit: 'cm' });
+    expect(saved.view).toBeDefined(); // the input is not changed
+  });
+
+  it('drops the range and view after the unit changed', () => {
+    expect(graphInUnit({ ...saved, unit: 'cm' }, 'tiles')).toEqual({ x: 't', y: 'y', tracks: ['a'], unit: 'tiles' });
   });
 });

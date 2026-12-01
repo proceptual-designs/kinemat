@@ -148,7 +148,7 @@ test.describe('Analyse step', () => {
     // The graph choice, model and residuals are saved with the project.
     await page.getByRole('tab', { name: 'Graph' }).click();
     await page.getByLabel('Vertical axis').selectOption('vy');
-    await expect(page.locator('header [role=status]')).toHaveText('All changes saved');
+    await expect(page.locator('header span[role=status]')).toHaveText('All changes saved');
     await page.reload();
     await page.getByRole('button', { name: /^5\. Analyse/ }).click();
     await expect(page.getByLabel('Vertical axis')).toHaveValue('vy');
@@ -241,7 +241,7 @@ test.describe('Analyse step', () => {
     // Saved: the shown tracks, each model and the shared range come back after a reload.
     await page.getByRole('tab', { name: 'Graph' }).click();
     await show.getByRole('checkbox', { name: 'Object 1' }).click();
-    await expect(page.locator('header [role=status]')).toHaveText('All changes saved');
+    await expect(page.locator('header span[role=status]')).toHaveText('All changes saved');
     await page.reload();
     await page.getByRole('button', { name: /^5\. Analyse/ }).click();
     await expect(show.getByRole('checkbox', { name: 'Object 1' })).toHaveAttribute('aria-checked', 'false');
@@ -294,7 +294,7 @@ test.describe('Analyse step', () => {
 
     // The view is saved with the project.
     const zoomedTicks = await ticks();
-    await expect(page.locator('header [role=status]')).toHaveText('All changes saved');
+    await expect(page.locator('header span[role=status]')).toHaveText('All changes saved');
     await page.reload();
     await page.getByRole('button', { name: /^5\. Analyse/ }).click();
     await expect(reset).toBeEnabled();

@@ -227,7 +227,7 @@ test.describe('Kinemat menu and About', () => {
     })) as { icons: { src: string }[] };
     for (const i of manifest.icons) expect(`/${i.src}`.startsWith(prefix) && (beta || !i.src.includes('beta/'))).toBe(true);
     for (const i of manifest.icons) expect((await page.request.get(`${server.url}/${i.src}`)).status()).toBe(200);
-    await expect(page.locator('header svg[data-beta]')).toHaveCount(beta ? 1 : 0);
+    await expect(page.locator('header .logo svg[data-beta]')).toHaveCount(beta ? 1 : 0);
     await page.goto(server.url + '/#/about');
     await expect(page.getByRole('heading', { name: 'Testing version' })).toHaveCount(beta ? 1 : 0);
     if (beta) await expect(page.getByRole('link', { name: 'Kinemat (released version)' })).toHaveAttribute('href', 'https://kinemat.pages.dev/');

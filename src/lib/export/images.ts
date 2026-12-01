@@ -2,7 +2,7 @@
  * Images for export: the graph as PNG (from its SVG, FR-EXP-03) and the current frame with the
  * axes, stick, trails and marks drawn on (FR-EXP-04). Both are drawn at full size, off screen.
  */
-import { pointAt, pixelsPerMetre } from '../analysis/calibration';
+import { pointAt, pixelsPerUnit } from '../analysis/calibration';
 import { t } from '../i18n';
 import type { Project } from '../project/schema';
 import { getMark, imageSeries, trackStyle } from '../project/tracks';
@@ -75,7 +75,7 @@ export async function frameImage(source: FrameSource, index: number, project: Pr
 
   // Calibration stick, with its length.
   const cal = project.calibration;
-  if (cal && pixelsPerMetre(cal) !== null) {
+  if (cal && pixelsPerUnit(cal) !== null) {
     dark(() => {
       ctx.beginPath();
       ctx.moveTo(cal.a[0], cal.a[1]);

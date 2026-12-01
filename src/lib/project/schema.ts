@@ -1,6 +1,8 @@
 /** Project file shape from SRS section 5 (entity table). Marks are stored in image pixels;
  *  world coordinates are derived and never stored (DM-01). */
 
+import { MAX_UNIT_LENGTH } from '../analysis/calibration';
+
 export const SCHEMA_VERSION = 1;
 
 export type Point = [x: number, y: number];
@@ -89,6 +91,9 @@ export interface Graph {
   range?: [number, number];
   /** Visible window in world units (FR-ANL-04); absent means auto-fit to the data. */
   view?: { x: [number, number]; y: [number, number] };
+  /** The length unit `range` and `view` are in (the stick's unit, or 'px'). Absent in files from
+   *  0.2.0 and earlier, whose lengths were in m once calibrated. See `graphInUnit`. */
+  unit?: string;
   /** Velocity and acceleration estimator (FR-ANL-03): 3-point central differences or a 5-point
    *  local quadratic. Absent (older files) or unknown means 'central3'. */
   estimator?: string;
@@ -181,13 +186,14 @@ export function validateProject(p: Project): void {
     const c: unknown = p.calibration;
     if (!isObject(c) || !isPoint(c.a) || !isPoint(c.b) || !isObject(c.length)) fail('calibration');
     const len = (c as { length: Record<string, unknown> }).length;
-    if (typeof len.value !== 'number' || !Number.isFinite(len.value) || typeof len.unit !== 'string' || len.unit.length > 16) fail('calibration length');
+    if (typeof len.value !== 'number' || !Number.isFinite(len.value) || typeof len.unit !== 'string' || len.unit.length > MAX_UNIT_LENGTH) fail('calibration length');
   }
   if (!Array.isArray(p.tracks) || !Array.isArray(p.graphs) || !Array.isArray(p.fits)) fail('lists');
   for (const g of p.graphs) {
     if (!isObject(g) || typeof g.x !== 'string' || typeof g.y !== 'string' || !Array.isArray(g.tracks) || !g.tracks.every((x) => typeof x === 'string')) fail('graph');
     if (g.estimator !== undefined && typeof g.estimator !== 'string') fail('graph');
     if (g.residuals !== undefined && typeof g.residuals !== 'boolean') fail('graph');
+    if (g.unit !== undefined && (typeof g.unit !== 'string' || g.unit.length > MAX_UNIT_LENGTH)) fail('graph');
     if (g.range !== undefined && !isRange(g.range)) fail('graph range');
     if (g.view !== undefined && !(isObject(g.view) && isRange(g.view.x) && isRange(g.view.y))) fail('graph view');
   }

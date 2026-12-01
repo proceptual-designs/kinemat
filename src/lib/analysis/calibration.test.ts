@@ -4,9 +4,9 @@ import {
   angleOf,
   defaultCalibration,
   gridStep,
-  lengthInMetres,
+  cleanUnit,
   normaliseAngle,
-  pixelsPerMetre,
+  pixelsPerUnit,
   pointAt,
   snapAngle,
   stepAngle,
@@ -19,21 +19,53 @@ const level: Axes = { origin: [100, 400], angleDeg: 0, grid: false };
 const stick: Calibration = { a: [50, 500], b: [250, 500], length: { value: 1, unit: 'm' } };
 
 describe('scale', () => {
-  it('is image pixels per metre, in any unit', () => {
-    expect(pixelsPerMetre(stick)).toBeCloseTo(200, 9);
-    expect(pixelsPerMetre({ ...stick, length: { value: 50, unit: 'cm' } })).toBeCloseTo(400, 9);
-    expect(pixelsPerMetre({ ...stick, length: { value: 250, unit: 'mm' } })).toBeCloseTo(800, 9);
+  it('is image pixels per unit of the stick, in whatever unit it is given', () => {
+    expect(pixelsPerUnit(stick)).toBeCloseTo(200, 9);
+    expect(pixelsPerUnit({ ...stick, length: { value: 50, unit: 'cm' } })).toBeCloseTo(4, 9);
+    expect(pixelsPerUnit({ ...stick, length: { value: 250, unit: 'mm' } })).toBeCloseTo(0.8, 9);
+    expect(pixelsPerUnit({ ...stick, length: { value: 40, unit: 'in' } })).toBeCloseTo(5, 9);
+    expect(pixelsPerUnit({ ...stick, length: { value: 4, unit: 'tiles' } })).toBeCloseTo(50, 9);
     // A tilted stick: a 3-4-5 triangle, 500 px long.
-    expect(pixelsPerMetre({ a: [0, 0], b: [300, 400], length: { value: 2, unit: 'm' } })).toBeCloseTo(250, 9);
+    expect(pixelsPerUnit({ a: [0, 0], b: [300, 400], length: { value: 2, unit: 'ft' } })).toBeCloseTo(250, 9);
   });
 
-  it('gives no scale for a missing, zero-length or unknown-unit stick', () => {
-    expect(pixelsPerMetre(undefined)).toBeNull();
-    expect(pixelsPerMetre({ ...stick, b: stick.a })).toBeNull();
-    expect(pixelsPerMetre({ ...stick, length: { value: 0, unit: 'm' } })).toBeNull();
-    expect(pixelsPerMetre({ ...stick, length: { value: -1, unit: 'm' } })).toBeNull();
-    expect(pixelsPerMetre({ ...stick, length: { value: 1, unit: 'furlong' } })).toBeNull();
-    expect(lengthInMetres({ value: Number.NaN, unit: 'm' })).toBeNull();
+  it('gives no scale for a missing, zero-length or unusable stick', () => {
+    expect(pixelsPerUnit(undefined)).toBeNull();
+    expect(pixelsPerUnit({ ...stick, b: stick.a })).toBeNull();
+    expect(pixelsPerUnit({ ...stick, length: { value: 0, unit: 'm' } })).toBeNull();
+    expect(pixelsPerUnit({ ...stick, length: { value: -1, unit: 'm' } })).toBeNull();
+    expect(pixelsPerUnit({ ...stick, length: { value: Number.NaN, unit: 'm' } })).toBeNull();
+    expect(pixelsPerUnit({ ...stick, length: { value: 1, unit: '' } })).toBeNull();
+    expect(pixelsPerUnit({ ...stick, length: { value: 1, unit: 'px' } })).toBeNull();
+  });
+});
+
+describe('cleanUnit', () => {
+  it('tidies a typed unit name', () => {
+    expect(cleanUnit('  body   lengths ')).toBe('body lengths');
+    expect(cleanUnit('tiles')).toBe('tiles');
+  });
+
+  it('refuses names that could not be a length unit', () => {
+    expect(cleanUnit('   ')).toBeNull();
+    expect(cleanUnit('PX')).toBeNull();
+    expect(cleanUnit('s')).toBeNull();
+    expect(cleanUnit('x'.repeat(17))).toBeNull();
+    expect(cleanUnit('a\u0007b')).toBeNull();
+    expect(cleanUnit('=1+1')).toBeNull();
+    expect(cleanUnit('tiles\u202E')).toBeNull(); // a right-to-left override
+    expect(cleanUnit('2 m')).toBeNull();
+    expect(cleanUnit('µm')).toBe('µm');
+    expect(cleanUnit('m2')).toBeNull();
+    expect(cleanUnit('km/h')).toBeNull();
+    expect(cleanUnit('m^2')).toBeNull();
+    expect(cleanUnit("hand's-widths")).toBe("hand's-widths");
+  });
+
+  it('spells a standard unit the standard way, whatever its case', () => {
+    expect(cleanUnit('CM')).toBe('cm');
+    expect(cleanUnit('M')).toBe('m');
+    expect(cleanUnit('Ft')).toBe('ft');
   });
 });
 
@@ -79,6 +111,16 @@ describe('world coordinates', () => {
       expect(back[0]).toBeCloseTo(p[0], 9);
       expect(back[1]).toBeCloseTo(p[1], 9);
     }
+  });
+
+  it("are in the stick's own unit, not converted to metres", () => {
+    const w = worldFrame(level, { ...stick, length: { value: 100, unit: 'cm' } });
+    expect(w.unit).toBe('cm');
+    const right = w.toWorld([300, 400]);
+    expect(right[0]).toBeCloseTo(100, 9);
+    const f = worldFrame(level, { ...stick, length: { value: 3.25, unit: 'ft' } });
+    expect(f.unit).toBe('ft');
+    expect(f.toWorld([300, 400])[0]).toBeCloseTo(3.25, 9);
   });
 
   it('are in pixels on the axes until the stick gives a scale', () => {

@@ -168,14 +168,15 @@ test.describe('Scale and Axes steps', () => {
     await endB.focus();
     await page.keyboard.press('Shift+ArrowRight');
     await page.keyboard.press('Shift+ArrowRight');
-    await expect(page.getByText('Scale: 148.0 px per m')).toBeVisible(); // 128 + 20 px for 1 m
+    await expect(page.getByText('Scale: 148 px per m. Results are in m.')).toBeVisible(); // 128 + 20 px for 1 m
     // The arrow keys moved the stick end, not the frame.
     await expect(page.getByRole('slider', { name: /Video/ })).toHaveAttribute('aria-valuenow', '0');
 
     await page.getByLabel('Length').fill('50');
     await page.getByLabel('Length').press('Enter');
     await page.getByLabel('Unit').selectOption('cm');
-    await expect(page.getByText('Scale: 296.0 px per m')).toBeVisible();
+    // Results stay in the stick's unit: 148 px for 50 cm.
+    await expect(page.getByText('Scale: 2.96 px per cm. Results are in cm.')).toBeVisible();
     await expect(page.getByText('50 cm', { exact: true })).toBeVisible(); // the label on the video
 
     // Dragging an end changes the scale too.
@@ -185,8 +186,23 @@ test.describe('Scale and Axes steps', () => {
     await page.mouse.down();
     await page.mouse.move(a.x + a.width / 2 - 30, a.y + a.height / 2, { steps: 5 });
     await page.mouse.up();
-    await expect(page.getByText('Scale: 296.0 px per m')).toHaveCount(0);
+    await expect(page.getByText('Scale: 2.96 px per cm')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^2\. Scale, done/ })).toBeVisible();
+
+    // Other: a unit the student names. px is refused; until a name is given the old unit stays.
+    await page.getByLabel('Unit', { exact: true }).selectOption({ label: 'Other…' });
+    await expect(page.getByText('Type a unit name. Until then the scale stays in cm.')).toBeVisible();
+    const unitName = page.getByLabel('Unit name');
+    await expect(unitName).not.toBeFocused(); // focus never jumps out of the list
+    await unitName.fill('px');
+    await unitName.press('Enter');
+    await expect(page.getByText('Use letters and spaces (up to 16), starting with a letter, and not px or s.')).toBeVisible();
+    await unitName.fill('tiles');
+    await unitName.press('Enter');
+    await expect(page.getByText(/^Scale: [\d.]+ px per tiles\. Results are in tiles\.$/)).toBeVisible();
+    await expect(page.getByText('50 tiles', { exact: true })).toBeVisible();
+    await page.getByLabel('Unit', { exact: true }).selectOption('cm');
+    await expect(page.getByLabel('Unit name')).toHaveCount(0);
 
     await page.setViewportSize({ width: 360, height: 670 });
     const fits = (sel: string) =>

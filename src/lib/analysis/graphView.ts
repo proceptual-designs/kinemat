@@ -4,6 +4,7 @@
  * No saved view means "fit the data". Screen positions are CSS pixels inside the plot rectangle;
  * screen y grows downwards, world y upwards.
  */
+import type { Graph } from '../project/schema';
 
 export interface GraphWindow {
   x: [number, number];
@@ -96,4 +97,21 @@ export function keepPointInView(w: GraphWindow, x: number, y: number, margin = 0
 /** The point is inside the window (edges included). */
 export function inWindow(w: GraphWindow, x: number, y: number): boolean {
   return x >= w.x[0] && x <= w.x[1] && y >= w.y[0] && y <= w.y[1];
+}
+
+/**
+ * The graph as it stands in the current length unit. A saved fit range or view in another unit
+ * (the stick's unit changed, or a file from 0.2.0 or earlier, which kept lengths in m once
+ * calibrated) would show the wrong part of the data, so it is dropped; the graph is then marked
+ * with the current unit.
+ */
+export function graphInUnit(g: Graph, unit: string): Graph {
+  const was = g.unit ?? (unit === 'px' ? 'px' : 'm');
+  if (was === unit && g.unit === unit) return g;
+  const next: Graph = { ...g, unit };
+  if (was !== unit) {
+    delete next.range;
+    delete next.view;
+  }
+  return next;
 }

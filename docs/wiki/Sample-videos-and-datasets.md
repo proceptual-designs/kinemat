@@ -32,8 +32,8 @@ terms: check them before sharing videos with a class, and keep their credits wit
 
 [**kinemat-videos**](https://github.com/proceptual-designs/kinemat-videos) is a companion collection of filmed
 experiments already converted to MP4 (H.264), so they open in Kinemat with exact frame times: no unzipping or converting.
-Download a clip (open it on GitHub, then *Download raw file*), then in Kinemat tap **New project** and **Choose a
-video**. Each source keeps its own licence and credit in its folder, and more sources will be added over time.
+Select a clip's name in its list to download it, then in Kinemat tap **New project** and **Choose a video** (on a
+computer you can also drop the file on that screen). Each source keeps its own licence and credit in its folder, and more sources will be added over time.
 
 It starts with 32 clips from the Morpheus dataset (below): two of each experiment, from falling and bouncing balls and
 a thrown ball to collisions on a 30 cm ruler, pendulums, rolling and sliding on a ramp, and a spring and mass.
