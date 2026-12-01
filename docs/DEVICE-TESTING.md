@@ -90,3 +90,24 @@ Five students, unaided, on phones, with a thrown-ball video: each should reach a
 minutes. Note where anyone gets stuck.
 
 Report anything odd with the device, browser version, what you did and (if possible) a screenshot.
+
+## Results so far
+
+### Pixel 6, Android 17, Chrome 158, installed beta app 0.3.0 (2026-12-01)
+
+Driven over USB (adb touches, which are real Android touch events; the page read with Chrome DevTools),
+on the samples, whose truth files give the true positions.
+
+| Check | Result |
+|---|---|
+| Decoding (section 4) | Exact frame times on every sample (WebCodecs, software decoder) |
+| Stale frames (section 4) | Colliding carts autotracked: cart 1, 140 marks, mean error 0.29 px; cart 2, 147 marks, mean 0.35 px; none stuck while a cart moved. Only the last mark of each run, where the cart leaves the view, was over 3 px |
+| Stick ends, axes (section 3) | A stick end follows the finger exactly (40 px moved gives 40.0 px). Scale 299.9 px per m against 300. Origin within 0.3 px; the turn handle stays where it is dropped (0, 11.1 and 0 degrees as expected). The page never scrolled |
+| Tracker box corner (FR-TRK-09) | Near the bottom-right corner the handle sits fully on the video and resizes the box by touch; low in the frame it moves to a top corner |
+| Loupe and marking (section 3) | Touch and hold: the 4x loupe shows beside the finger, never under it; marks land within 0.4 px of the truth and the video moves on one frame |
+| Pull to refresh, Hand, rotation (section 3) | A swipe down on the video does not refresh; one-finger pan with Hand moves the zoomed view and leaves no mark; landscape and back keeps the frame and the marks (landscape works but the controls sit below the fold) |
+| Offline (section 1, AT-01) | Airplane mode and Wi-Fi off: the app reloads, a project and a sample open with exact frame times, changes save, Export opens |
+| Performance (section 2) | start 423 to 1455 ms; first frame 155 to 314 ms; step p95 19 ms (59 held steps and 30 single steps); mark p95 29 ms (20 marks). On the 960 x 540 samples, not yet a 1080p phone video |
+
+Not checked on this phone: pinch (adb has one finger), a real HEVC or 1080p phone video, the share
+sheet, TalkBack, and a cold start of the installed app from closed.

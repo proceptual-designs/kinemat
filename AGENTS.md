@@ -157,7 +157,9 @@ errors on a genuinely full device; persistent-storage prompts; WebCodecs on Safa
 B-frame order bug in AT-13); HEVC phone video; real 1080p and 240 fps clips against NFR-PERF-01 and -03; the
 fallback path's frame accuracy on real devices. Checked on a Pixel 6 (Chrome 158, 2026-11-29): its hardware H.264
 decoder returned stale frames, so WebCodecs now prefers the software decoder up to 1080p (DECISIONS); HEVC and
-4K still use the hardware decoder and are not checked for stale frames.
+4K still use the hardware decoder and are not checked for stale frames. On 2026-12-01 the same Pixel 6 passed the
+touch, loupe, autotrack (no stale frames) and offline checks, and met the step and mark targets on the samples (results in
+`docs/DEVICE-TESTING.md`).
 
 ### Known gaps to fix in the step that touches them
 
@@ -165,15 +167,16 @@ decoder returned stale frames, so WebCodecs now prefers the software decoder up 
   give them exact times); edit lists are ignored; wide layouts are not built.
 - **Step 4 leftovers:** grid opacity is fixed (FR-CAL-04 asks for adjustable; needs a schema field, ask first).
 - **Step 5 leftovers:** Space-drag panning (UX-02) is not built. The Table and Graph tabs on the phone Track
-  screen come with Analyse (step 6). Pinch, the loupe and touch dragging are tested only with emulated pointer
-  events; check them on a real phone and iPad. A drag that turns into a pinch keeps moving the dragged handle.
+  screen come with Analyse (step 6). The loupe, touch dragging and Hand panning passed on a Pixel 6 (2026-12-01);
+  pinch is tested only with emulated pointer events, and none of it on an iPhone or iPad yet. A drag that turns into a pinch keeps moving the dragged handle.
 - **Animated sample clips** (`public/sample-clips/`, CC0 1.0, `npm run samples:make`) are the shipped samples (New project
   screen, precached for offline use).
 - **Thumbnails** come from about 0.1 s into the video, not yet from the clip's start frame (needs the clip, step 3).
 - **Safari OPFS writes:** `mediaStore.put` needs `createWritable`. If an older Safari lacks it, add a worker that
   writes with `createSyncAccessHandle`.
 - **Step 8 leftovers:** everything in `docs/DEVICE-TESTING.md` (real-device AT-01, AT-09 with screen readers,
-  AT-10, AT-12 numbers, AT-13 on Safari, touch, sharing, storage).
+  AT-10, AT-12 numbers, AT-13 on Safari, touch, sharing, storage), except what its Results section records for
+  the Pixel 6 (touch except pinch, and offline; its AT-12 numbers are partial: 960 x 540 samples, no 1080p clip, memory or cold start).
 - **Step 7 leftovers:** Allowing a re-encoded copy of the video
   for an analysis-only file (it would need re-timing the marks) is not built. No ZIP64, so project files stay under 4 GB.
 - **Step 6 leftovers:** storing cached fit results in `project.fits` (export should compute them).
