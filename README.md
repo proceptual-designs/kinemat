@@ -6,7 +6,7 @@ phones, tablets, Chromebooks and laptops, works offline after the first visit, a
 
 ![The six steps on the Thrown ball sample: Clip, Scale, Axes, Track, Analyse and Export](docs/images/six-steps.gif)
 
-- **Use it:** https://kinemat.pages.dev
+- **Use it:** https://kinemat.app
 - **Help:** the [wiki](https://github.com/proceptual-designs/kinemat/wiki) (quick start, the six steps, filming tips,
   sample videos and real-world datasets, export, teacher notes, troubleshooting, roadmap). Its source is
   [docs/wiki/](docs/wiki/Home.md); publish changes with `npm run wiki:publish`.
@@ -68,7 +68,7 @@ docs/              requirements, decisions, device testing, user guide (docs/wik
 ## Deploy
 
 Cloudflare Pages, static, no backend. Every push to `main` deploys a preview at https://main.kinemat.pages.dev.
-Production (https://kinemat.pages.dev) is the `release` branch, moved forward with `git push origin main:release`.
+Production (https://kinemat.app) is the `release` branch, moved forward with `git push origin main:release`.
 Build command `npm run build`, output directory `dist`. `public/_headers` holds the security and cache headers.
 
 ## Licence and credits

@@ -251,7 +251,7 @@ and choose between `fake-indexeddb` (a dev dependency; ask first) and a Playwrig
 - No claude.ai links (session links, private artifacts) in commits, PR descriptions or repository files: they are
   private and look like leaks in a public repository. Keep the `Co-Authored-By` trailer.
 - **Deploying.** Every push to `main` is a preview at `main.kinemat.pages.dev` (and a hash address). Production
-  (`kinemat.pages.dev`) is the `release` branch: deploy only when Simon asks. Bump `version` in `package.json`
+  (`kinemat.app`, also served at `kinemat.pages.dev`) is the `release` branch: deploy only when Simon asks. Bump `version` in `package.json`
   (semver) on `main` first, then `git push origin main:release` (fast-forward only; never force) and tag
   `v<version>`. Roll back in the Cloudflare dashboard or by moving `release` back. Builds from any other branch, and
   local builds, are testing builds: BETA icons and a note in About (`KINEMAT_CHANNEL=release` builds one without).

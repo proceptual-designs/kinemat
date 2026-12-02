@@ -9,7 +9,7 @@ follow an object from frame to frame by itself.
 
 | Software | Runs on | Cost (price; licence) | Autotrack | Fits and models | Perspective or lens correction | Latest version |
 |---|---|---|---|---|---|---|
-| [Kinemat](https://kinemat.pages.dev) | Browser (phones, tablets, Chromebooks, computers); works offline, no account | Free; MIT | Yes | Polynomial fits with uncertainties, R² and residuals | No (planned) | Active |
+| [Kinemat](https://kinemat.app) | Browser (phones, tablets, Chromebooks, computers); works offline, no account | Free; MIT | Yes | Polynomial fits with uncertainties, R² and residuals | No (planned) | Active |
 | [Tracker](https://opensourcephysics.github.io/tracker-website/) (Open Source Physics) | Windows, Mac, Linux | Free; GPL-3.0 | Yes | Fits, including your own formula; kinematic and dynamic particle models | Both | 6.3.5, June 2026 |
 | [Tracker Online](https://opensourcephysics.github.io/tracker-online/) | Browser (computers, Chromebooks; limited on phones); offline after the first visit | Free; GPL-3.0 | Yes (as Tracker) | As Tracker | As Tracker | Active; does not save your work automatically |
 | [Tracker Student Mobile](https://iwant2study.org/) (iwant2study) | Phone and tablet browser | Free; open source, licence not stated | Not stated | Tracker models | Not stated | Build of August 2026 |

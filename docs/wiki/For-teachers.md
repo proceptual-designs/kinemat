@@ -2,7 +2,7 @@
 
 ## Set-up
 
-There is nothing to install or sign in to. Share the link https://kinemat.pages.dev. Students open it once while
+There is nothing to install or sign in to. Share the link https://kinemat.app. Students open it once while
 online; after that it works with no network, including in an exam room or on a field trip. There are no accounts,
 no analytics and no ads, and videos never leave the device (the privacy statement is under *About Kinemat* in the
 **Kinemat** menu). Students can also install it as an app (see [Home](Home.md)).

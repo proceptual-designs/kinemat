@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // Run `npx playwright install` once, then `npm run build && npm run test:e2e`.
-// To test a deployment instead of the local build: KINEMAT_URL=https://kinemat.pages.dev npm run test:e2e
+// To test a deployment instead of the local build: KINEMAT_URL=https://kinemat.app npm run test:e2e
 const live = process.env.KINEMAT_URL?.replace(/\/$/, '');
 
 export default defineConfig({
