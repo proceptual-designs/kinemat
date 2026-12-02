@@ -1,8 +1,15 @@
 # The six steps
 
 Every project goes through the same steps, shown along the top. A tick means a
-step is done. You can go back to any step at any time; nothing is lost. Undo and redo (the arrows in the header, or
+step is done: Clip once the frame times are read, Scale once the stick has a length, Axes once you have looked at
+them, Track once an object has 3 marks, Analyse once you choose a model for an object, and Export once you share,
+save or copy anything. You can go back to any step at any time; nothing is lost. Undo and redo (the arrows in the header, or
 Z and Shift+Z) cover the clip, scale, axes and every mark.
+
+To start, tap **New project** on Your projects and choose a video. Its name appears in grey in the **project name**
+box: tap **Create project** to use it, or type a better name first (you can also change it later with *Rename* in
+its options on Your projects). A sample opens straight away, with the name you typed or, if the box is blank, the
+sample's name.
 
 ## 1. Clip
 
@@ -53,7 +60,8 @@ Mark the object on each frame.
 - **Autotrack** follows the object for you, with three buttons: *Autotrack*, *Step* and *All*.
   - *Autotrack* places the tracker: tap the object on any frame where it is clear (the middle of the clip is fine).
     Kinemat stays on that frame and draws a dashed box around the mark: the patch it looks for on other frames. Use
-    *Tracker size* to fit the box to the object (a little bigger than the object is best).
+    *Tracker size* to fit the box to the object (a little bigger than the object is best); the **?** beside it
+    explains how big to make it.
   - *Step* tracks one step forward and moves there, so you can follow it a step at a time and correct any mark.
   - *All* marks forward to the end of the clip and back to its start, in each direction stopping early if the object
     leaves the view or is lost, or at a mark you placed yourself. *Stop* ends it early; one *Undo* takes back the
@@ -63,6 +71,10 @@ Mark the object on each frame.
   loses the object, mark it on that frame and tap *All* again. Check the trail: autotracking works best on a ball or
   cart that stands out from the background, and cannot tell two identical objects apart after they touch. A teacher
   who wants students to mark by hand can hide the autotracker in *Settings* (the ☰ Kinemat menu at the top of the screen).
+
+  For something that rolls or spins (a can, ball or wheel), turn on *Autotrack the centre of a rolling or spinning
+  object* in track options. The template otherwise follows the turning markings, so the marks circle the axle; with
+  it on, each mark is put at the centre of the object's outline, keeping where you tapped relative to that centre.
 - **Add track** marks a second object (up to 8), each with its own colour and shape. In track options you can change
   the colour (to match the object) and the marker, and show a trail and velocity and acceleration arrows on the video.
   To rename a track, double-click or long-press its chip (or press F2).

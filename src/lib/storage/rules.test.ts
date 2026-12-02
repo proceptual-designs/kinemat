@@ -62,4 +62,11 @@ describe('duplicateRecord', () => {
     expect(r.project.tracks[0]!.marks['12']).toEqual([1, 2]);
     expect(markCount(d.project)).toBe(1);
   });
+
+  it('starts the copy with its Export step unticked', () => {
+    const r = rec('a', 'a', { modified: NOW - DAY });
+    r.project.exported = iso(NOW - DAY);
+    expect(duplicateRecord(r, 'b', 'a (copy)', iso(NOW)).project.exported).toBeUndefined();
+    expect(r.project.exported).toBe(iso(NOW - DAY));
+  });
 });

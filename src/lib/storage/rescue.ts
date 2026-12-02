@@ -60,10 +60,12 @@ export function clearRescue(id: string, s: Storage | null = store()): void {
 }
 
 /**
- * The rescued project if it is newer than the stored one's `modified` time and valid; otherwise
- * null. A stale or damaged rescue is removed.
+ * The rescued project if it is newer than the stored one and valid; otherwise null. A stale or
+ * damaged rescue is removed. Newer: a later `modified`, or the same content exported since (the
+ * Export tick leaves `modified` alone, so it is compared on its own).
  */
-export function takeRescue(id: string, storedModified: string, s: Storage | null = store()): Project | null {
+export function takeRescue(id: string, stored: string | Pick<Project, 'modified' | 'exported'>, s: Storage | null = store()): Project | null {
+  const { modified: storedModified, exported: storedExported } = typeof stored === 'string' ? { modified: stored, exported: undefined } : stored;
   if (!s) return null;
   let raw: string | null = null;
   try {
@@ -75,9 +77,10 @@ export function takeRescue(id: string, storedModified: string, s: Storage | null
   try {
     const r = JSON.parse(raw) as Partial<Rescue>;
     const p = migrateProject(r.project); // validates (NFR-SEC-03)
-    const stored = Date.parse(storedModified);
+    const then = Date.parse(storedModified);
     const mine = Date.parse(p.modified);
-    if (p.id === id && (!Number.isFinite(stored) || mine > stored)) return p;
+    const newlyExported = p.exported !== undefined && (storedExported === undefined || Date.parse(p.exported) > Date.parse(storedExported));
+    if (p.id === id && (!Number.isFinite(then) || mine > then || (mine === then && newlyExported))) return p;
   } catch {
     // damaged: fall through and drop it
   }

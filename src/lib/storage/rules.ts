@@ -61,13 +61,15 @@ export function bytesFreedBy(binned: readonly ProjectRecord[], all: readonly Pro
   return [...freed.values()].reduce((sum, b) => sum + b, 0);
 }
 
-/** A copy of a project with a new id and name. It shares the original's media (no extra video space). */
+/** A copy of a project with a new id and name. It shares the original's media (no extra video space).
+ *  The copy has not been exported yet, so its Export step is not ticked. */
 export function duplicateRecord(r: ProjectRecord, newId: string, newName: string, nowIso: string): ProjectRecord {
   const project = structuredClone(r.project);
   project.id = newId;
   project.name = newName;
   project.created = nowIso;
   project.modified = nowIso;
+  delete project.exported;
   return { project, deletedAt: null, thumbnail: r.thumbnail };
 }
 

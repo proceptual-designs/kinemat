@@ -26,6 +26,7 @@
     getMedia,
     thumbnail,
     toast,
+    onexported,
   }: {
     project: Project;
     source: FrameSource | null;
@@ -37,6 +38,9 @@
     getMedia: () => Promise<Blob>;
     thumbnail: Blob | null;
     toast: (text: string) => void;
+    /** A file of project `id` was shared or saved, or its table copied (named, because a share
+     *  sheet can finish after another project has opened). */
+    onexported: (id: string) => void;
   } = $props();
 
   let sep = $state<',' | '\t'>(',');
@@ -47,6 +51,7 @@
   /** A prepared file whose share sheet the browser refused (the tap had expired): one more tap
    *  downloads it (what most students want here) or shares it. */
   let ready = $state<File | null>(null);
+  let readyFrom = '';
 
   const trackIds = $derived(chosen ?? project.tracks.map((tr) => tr.id));
   const exportTracks = $derived(project.tracks.filter((tr) => trackIds.includes(tr.id)));
@@ -59,11 +64,17 @@
   async function run(file: string, make: () => Promise<Blob>, type?: string) {
     if (busy) return;
     busy = file;
+    const id = project.id;
     try {
       const blob = await make();
       const r: ShareResult = await shareOrDownload(blob, file, type);
-      if (r === 'retry') ready = new File([blob], file, { type: type ?? blob.type });
-      else if (r !== 'cancelled') toast(t(r === 'shared' ? 'export.shared' : 'export.saved', { file }));
+      if (r === 'retry') {
+        ready = new File([blob], file, { type: type ?? blob.type });
+        readyFrom = id;
+      } else if (r !== 'cancelled') {
+        toast(t(r === 'shared' ? 'export.shared' : 'export.saved', { file }));
+        onexported(id);
+      }
     } catch (err) {
       toast(err instanceof ZipTooLargeError ? t('export.tooLarge') : t('export.failed', { detail: err instanceof Error ? err.message : String(err) }));
     } finally {
@@ -73,7 +84,10 @@
 
   const csv = () => run(`${base}.${sep === ',' ? 'csv' : 'tsv'}`, async () => new Blob([toCsv(rows(), sep)], { type: sep === ',' ? 'text/csv' : 'text/tab-separated-values' }));
   async function copy() {
-    toast((await copyText(toClipboardText(rows()))) ? t('export.copied') : t('export.copyFailed'));
+    const id = project.id;
+    const ok = await copyText(toClipboardText(rows()));
+    toast(t(ok ? 'export.copied' : 'export.copyFailed'));
+    if (ok) onexported(id);
   }
   const model = () => graphModel({ tracks: project.tracks, clip: project.clip, ptsUs, axes: project.axes, cal: project.calibration, graph: project.graphs[0], fits: project.fits, selected, estimator });
   /** The project's name, and the track's when the graph shows only one. */
@@ -101,7 +115,10 @@
     ready = null;
     if (!f) return;
     const r = await shareFile(f);
-    if (r === 'shared' || r === 'downloaded') toast(t(r === 'shared' ? 'export.shared' : 'export.saved', { file: f.name }));
+    if (r === 'shared' || r === 'downloaded') {
+      toast(t(r === 'shared' ? 'export.shared' : 'export.saved', { file: f.name }));
+      onexported(readyFrom);
+    }
   }
   function downloadReady() {
     const f = ready;
@@ -109,6 +126,7 @@
     if (!f) return;
     download(f, f.name);
     toast(t('export.saved', { file: f.name }));
+    onexported(readyFrom);
   }
 </script>
 

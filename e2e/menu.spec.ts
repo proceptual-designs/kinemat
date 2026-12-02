@@ -94,6 +94,7 @@ test('a video dropped on New project opens as a new project', async ({ page }, i
   await expect(page.getByText('or drop a video or project file here')).toBeVisible();
   const base64 = readFileSync('public/sample-clips/free-fall.mp4').toString('base64');
   await dropFiles(page, [{ name: 'dropped-ball.mp4', type: 'video/mp4', base64 }]);
+  await page.getByRole('button', { name: /^Create project/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: /dropped.ball/i })).toBeVisible();
   await expect(page.getByText(/Exact frame times/)).toBeVisible();
 });
@@ -115,6 +116,7 @@ test('a real drag of a video file from the computer opens it', async ({ page }, 
   await page.goto('/#/new');
   await expect(page.locator('input[type=file][accept^=".kinemat"]')).toBeEnabled();
   await osDrag(page, { files: [resolve('public/sample-clips/free-fall.mp4')] });
+  await page.getByRole('button', { name: /^Create project/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: /free.fall/i })).toBeVisible();
 });
 

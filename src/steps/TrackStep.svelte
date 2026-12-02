@@ -85,6 +85,8 @@
   const nextGap = $derived(gaps.find((f) => f > frame) ?? gaps[0]);
   const hasMark = $derived(!!sel && getMark(sel, frame) !== undefined);
   let open = $state(false);
+  /** The tracker size help sheet. */
+  let sizeHelp = $state(false);
   let name = $state('');
   $effect(() => {
     name = sel?.name ?? '';
@@ -237,6 +239,9 @@
         <label for="trk-size">{t('auto.size')}</label>
         <input id="trk-size" type="range" min="3" max="80" step="1" value={trackerSize} aria-valuetext={trackerSide ? t(trackerClamped ? 'auto.sizeEdge' : 'auto.sizeValue', { n: trackerSide }) : undefined} oninput={(e) => onsize(Number(e.currentTarget.value))} />
         <span class="sv">{trackerSide ? t(trackerClamped ? 'auto.sizeEdge' : 'auto.sizeValue', { n: trackerSide }) : ''}</span>
+        <button type="button" class="help" aria-label={t('auto.sizeHelpLabel')} onclick={() => (sizeHelp = true)}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14" /><path d="M12 17h.01" /></svg>
+        </button>
       </div>
     {/if}
   {/if}
@@ -248,6 +253,17 @@
   <!-- Announced once at the start (not every frame); the end comes as a notice. -->
   <p class="vh" role="status">{autoRunning ? t('auto.running') : ''}</p>
 </section>
+
+<Sheet open={sizeHelp} onclose={() => (sizeHelp = false)} label={t('auto.sizeHelpTitle')}>
+  <h2>{t('auto.sizeHelpTitle')}</h2>
+  <ul class="tips">
+    <li>{t('auto.sizeHelpFit')}</li>
+    <li>{t('auto.sizeHelpPoint')}</li>
+    <li>{t('auto.sizeHelpTurning')}</li>
+    <li>{t('auto.sizeHelpCheck')}</li>
+  </ul>
+  <button type="button" class="btn" onclick={() => (sizeHelp = false)}>{t('clip.done')}</button>
+</Sheet>
 
 <Sheet {open} onclose={() => (open = false)} label={t('track.optionsTitle')} focusHeading>
   {#if sel}
@@ -360,9 +376,13 @@
   .act.stop { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
   .act.check { border-style: dashed; border-width: 2px; }
   .act[aria-pressed='true'] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
-  .size { display: flex; align-items: center; gap: 10px; min-height: var(--tap); font-size: 0.875rem; color: var(--ink-2); }
+  /* Wraps on the narrowest phones or with large text, so the slider drops to a line of its own
+     rather than pushing the page sideways. */
+  .size { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: var(--tap); font-size: 0.875rem; color: var(--ink-2); }
   .size label { font-weight: 600; white-space: nowrap; }
-  .size input { flex: 1; min-width: 0; height: var(--tap); margin: 0; accent-color: var(--brand); }
+  .size input { flex: 1 1 8rem; min-width: 0; height: var(--tap); margin: 0; accent-color: var(--brand); }
+  .help { flex: none; width: var(--tap); height: var(--tap); padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--brand); display: grid; place-items: center; cursor: pointer; }
+  .tips { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 8px; font-size: 0.9375rem; line-height: 1.45; }
   .sv { font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 4.5em; text-align: right; }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   h2 { margin: 0; font-size: 1.125rem; }

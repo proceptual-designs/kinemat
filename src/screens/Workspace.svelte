@@ -11,7 +11,7 @@
   import Stepper, { type StepId } from '../components/Stepper.svelte';
   import TrackOverlay from '../components/TrackOverlay.svelte';
   import VideoCanvas, { type LoupeRequest } from '../components/VideoCanvas.svelte';
-  import { defaultCalibration, pixelsPerUnit, worldFrame } from '../lib/analysis/calibration';
+  import { defaultCalibration, worldFrame } from '../lib/analysis/calibration';
   import { graphInUnit } from '../lib/analysis/graphView';
   import { asEstimator, type Estimator } from '../lib/analysis/columns';
   import { graphXs } from '../lib/analysis/graphModel';
@@ -20,6 +20,7 @@
   import { frameTime, normaliseClip } from '../lib/project/clip';
   import { History } from '../lib/project/history';
   import type { Axes, Calibration, Fit, Graph, Point, Project, Track } from '../lib/project/schema';
+  import { stepsDone } from '../lib/project/progress';
   import { fillGaps, gapFrames, getMark, lastStep, markedSteps, nearestStep, newTrack, removeMark, setMark, trackStyle } from '../lib/project/tracks';
   import { clipFrames } from '../lib/project/clip';
   import { autotrack, type RunResult } from '../lib/tracking/run';
@@ -116,7 +117,7 @@
     if (started || library.status !== 'ready' || !record) return;
     started = true;
     // A rescue copy the library could not save yet (storage full) is newer: work from it.
-    const rescued = takeRescue(id, record.project.modified);
+    const rescued = takeRescue(id, record.project);
     const p = rescued ?? ($state.snapshot(record.project) as Project);
     // A saved zoom or fit range in an older length unit (a 0.2.0 file kept metres) is dropped.
     const unit = worldFrame(p.axes, p.calibration).unit;
@@ -201,10 +202,11 @@
     }
   }
 
-  function changed() {
+  /** `content` false: only bookkeeping changed (the Export tick), so `modified` stays as it was. */
+  function changed(content = true) {
     if (!project) return;
     saveState = 'saving';
-    project.modified = new Date().toISOString(); // when this content was made (see rescue.ts)
+    if (content) project.modified = new Date().toISOString(); // when this content was made (see rescue.ts)
     saver.change($state.snapshot(project) as Project);
   }
 
@@ -715,6 +717,18 @@
     project!.graphs = [{ ...g, unit }, ...project!.graphs.slice(1)];
     changed();
   }
+  /** Something left the app: the Export step is ticked, and stays ticked (not an undo step). */
+  // A share sheet can stay open after the student has left the project: its export is not saved
+  // into a closed project. (Leaving only the Export step still counts.)
+  let closed = false;
+  $effect(() => () => {
+    closed = true;
+  });
+  function exported(id: string) {
+    if (!project || closed || project.id !== id) return;
+    project.exported = new Date().toISOString();
+    changed(false);
+  }
   /** One model per track on graph 0. */
   function setFit(f: Fit) {
     project!.fits = [...project!.fits.filter((x) => !(x.graph === 0 && x.track === f.track)), f];
@@ -766,10 +780,7 @@
   });
   // Axes are done once looked at (the centred, level default is a fine choice) or changed.
   const axesMoved = $derived(!!source && !!project && (project.axes.angleDeg !== 0 || Math.abs(project.axes.origin[0] - up.width / 2) > 0.5 || Math.abs(project.axes.origin[1] - up.height / 2) > 0.5));
-  const done = $derived({
-    clip: !!project && project.media.ptsUs.length > 0, scale: pixelsPerUnit(project?.calibration) !== null, axes: !!source && (axesVisited || axesMoved),
-    track: !!project && project.tracks.some((tr) => markedSteps(tr, project!.clip).length >= 3),
-  });
+  const done = $derived(stepsDone(project, !!source && (axesVisited || axesMoved)));
   /** Which hint this is (Scale, Axes, Track, or placing the tracker), so it can be put away. */
   const hintKey = $derived(step === 'scale' || step === 'axes' ? step : step === 'track' && !hand ? (trackerOn ? 'autotrack' : 'track') : null);
   let hintsHidden = $state(hiddenHints());
@@ -824,6 +835,7 @@
       getMedia={() => library.mediaFile(project!.media.sha256)}
       thumbnail={record?.thumbnail ?? null}
       {toast}
+      onexported={exported}
     />
   {:else if project && missingVideo}
     <section class="attach" aria-labelledby="attach-title">

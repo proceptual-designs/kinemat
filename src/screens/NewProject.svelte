@@ -1,12 +1,15 @@
 <script lang="ts">
-  /** New project (S2): choose a video, open a project file, or start from a sample (FR-PRJ-06).
-   *  On a computer a video or project file can also be dropped anywhere on the screen. */
+  /** New project (S2): choose a video, name the project and create it; or open a project file, or
+   *  start from a sample (FR-PRJ-06), which open at once. On a computer a video or project file can
+   *  also be dropped anywhere on the screen. */
+  import { tick } from 'svelte';
   import AppMenu from '../components/AppMenu.svelte';
   import Sheet from '../components/Sheet.svelte';
   import { classifyDrop } from '../lib/app/dropped';
   import type { Library } from '../lib/app/library.svelte';
   import { SampleError, SAMPLES, type Sample } from '../lib/app/samples';
   import { t } from '../lib/i18n';
+  import { cleanProjectName, MAX_PROJECT_NAME, nameFromFile } from '../lib/project/schema';
   import { routeHref } from '../lib/ui/route';
   import { VideoUnplayableError } from '../lib/video/probe';
 
@@ -16,6 +19,13 @@
   }: { library: Library; toast: (text: string, undo?: () => void | Promise<void>) => void } = $props();
 
   let busy = $state<{ name: string; fraction: number } | null>(null);
+  /** The name the student typed for the new project; blank: named after the video or sample. */
+  let projectName = $state('');
+  /** The video chosen (or dropped) but not yet made into a project: its name shows in the name
+   *  box as the placeholder until Create project. */
+  let chosen = $state<File | null>(null);
+  let createButton = $state<HTMLButtonElement>();
+  let videoInput = $state<HTMLInputElement>();
   let problem = $state('');
   const ready = $derived(library.status === 'ready' && busy === null);
   const canStore = $derived(ready && library.mediaProblem === '');
@@ -37,11 +47,33 @@
     const input = e.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (file) openVideo(file);
+    if (file) pickVideo(file);
   }
 
-  function openVideo(file: File) {
-    void run(file.name, (p) => library.createFromFile(file, p));
+  /** A video is held until Create project, so the student sees the name it will get. Focus goes to
+   *  Create (no phone keyboard pops up), whose label names the file for screen readers. */
+  function pickVideo(file: File) {
+    problem = '';
+    chosen = file;
+    void tick().then(() => createButton?.focus());
+  }
+
+  function create() {
+    const file = chosen;
+    if (!file || !canStore) return;
+    void run(cleanProjectName(projectName) || nameFromFile(file.name), (p) => library.createFromFile(file, p, projectName)).then(async () => {
+      // Made (the screen has moved on) or failed (the message says why): choose again, with focus
+      // on Choose a video rather than lost with the Create button.
+      chosen = null;
+      await tick();
+      videoInput?.focus();
+    });
+  }
+
+  function nameKey(e: KeyboardEvent & { currentTarget: HTMLInputElement }) {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    if (chosen) create();
+    else e.currentTarget.blur();
   }
 
   function chooseProjectFile(e: Event) {
@@ -77,7 +109,14 @@
   // Enter and leave fire for every element crossed, so count them: the highlight holds steady
   // until the drag really leaves the window (some browsers give no relatedTarget on leave).
   let depth = 0;
+  /** Text dragged onto the name box is the browser's to drop there, not a file for Kinemat. Only
+   *  plain text counts: a drag from Chrome's downloads carries a link, and is taken as a file. */
+  function textIntoField(e: DragEvent): boolean {
+    const types = e.dataTransfer?.types ?? [];
+    return e.target instanceof HTMLInputElement && e.target.id === 'new-name' && types.includes('text/plain') && !types.includes('Files') && !types.includes('text/uri-list');
+  }
   function dragEnter(e: DragEvent) {
+    if (textIntoField(e)) return;
     // A drag carrying files came from outside, whatever an earlier drag left behind (dragend
     // is not fired if the dragged element was removed mid-drag).
     if (e.dataTransfer?.types.includes('Files')) fromPage = false;
@@ -87,12 +126,16 @@
   }
   function dragOver(e: DragEvent) {
     if (fromPage) return;
+    if (textIntoField(e)) {
+      dragging = false;
+      return;
+    }
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = ready ? 'copy' : 'none';
     dragging = ready;
   }
-  function dragLeave() {
-    if (fromPage) return;
+  function dragLeave(e: DragEvent) {
+    if (fromPage || textIntoField(e)) return;
     depth = Math.max(0, depth - 1);
     if (depth === 0) dragging = false;
   }
@@ -100,6 +143,11 @@
     const own = fromPage;
     fromPage = false; // no drag outlives its drop
     if (own) return;
+    if (textIntoField(e)) {
+      depth = 0;
+      dragging = false;
+      return;
+    }
     e.preventDefault();
     depth = 0;
     dragging = false;
@@ -115,7 +163,7 @@
     const d = classifyDrop(files);
     if (d.kind === 'project') openProjectFile(d.file);
     else if (d.kind === 'video') {
-      if (canStore) openVideo(d.file);
+      if (canStore) pickVideo(d.file);
       else problem = t('new.dropNoStorage');
     }
     else if (d.kind === 'none') problem = t('new.dropNotVideo');
@@ -123,9 +171,12 @@
 
   function openSample(s: Sample) {
     const name = t(s.title);
-    void run(name, async (p) => {
+    // A name typed for a chosen video belongs to that video: the sample keeps its own.
+    const typed = chosen ? '' : projectName;
+    chosen = null;
+    void run(cleanProjectName(typed) || name, async (p) => {
       try {
-        return await library.createFromSample(s.id, name, p);
+        return await library.createFromSample(s.id, name, p, typed);
       } catch (err) {
         if (err instanceof SampleError) throw new Error(t(`sample.${err.reason}`));
         throw err;
@@ -152,15 +203,28 @@
     {#if library.mediaProblem}<p class="problem" role="alert">{library.mediaProblem}</p>{/if}
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
+    <div class="field">
+      <label class="lab" for="new-name">{t('new.name')}</label>
+      <input id="new-name" class="text" type="text" maxlength={MAX_PROJECT_NAME} autocomplete="off" placeholder={chosen ? nameFromFile(chosen.name) : t('new.namePlaceholder')} enterkeyhint={chosen ? 'go' : 'done'} bind:value={projectName} onkeydown={nameKey} />
+    </div>
+
     <label class="choose" class:disabled={!canStore} class:dragging>
       <span class="big" aria-hidden="true">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4" /></svg>
       </span>
-      <span class="ct">{t('new.choose')}</span>
-      {#if finePointer}<span class="cs">{t('new.dropHere')}</span>{/if}
-      <span class="cs">{t('new.chooseHelp')}</span>
-      <input class="visually-hidden" type="file" accept="video/*,.mov,.mp4,.webm" disabled={!canStore} onchange={chooseVideo} />
+      {#if chosen}
+        <span class="ct chosen">{chosen.name}</span>
+        <span class="cs">{t('new.change')}</span>
+      {:else}
+        <span class="ct">{t('new.choose')}</span>
+        {#if finePointer}<span class="cs">{t('new.dropHere')}</span>{/if}
+        <span class="cs">{t('new.chooseHelp')}</span>
+      {/if}
+      <input class="visually-hidden" type="file" accept="video/*,.mov,.mp4,.webm" bind:this={videoInput} disabled={!canStore} onchange={chooseVideo} />
     </label>
+    {#if chosen}
+      <button type="button" class="create" bind:this={createButton} disabled={!canStore} aria-label={t('new.createLabel', { file: chosen.name })} onclick={create}>{t('new.create')}</button>
+    {/if}
     <p class="tip">{t('new.tip')}</p>
 
     <label class="row" class:disabled={!ready}>
@@ -205,6 +269,15 @@
   .big { width: 56px; height: 56px; border-radius: 16px; background: var(--brand); color: var(--on-brand); display: grid; place-items: center; }
   .ct { font-size: 1.125rem; font-weight: 600; }
   .cs { font-size: 0.875rem; color: var(--muted); line-height: 1.4; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .lab { font-weight: 600; font-size: 0.9375rem; }
+  .text { min-height: var(--tap); padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 1rem; }
+  .chosen { overflow-wrap: anywhere; }
+  .create {
+    min-height: 56px; padding: 0 20px; border: none; border-radius: 12px; background: var(--brand); color: var(--on-brand);
+    font: inherit; font-size: 1.0625rem; font-weight: 600; cursor: pointer;
+  }
+  .create:disabled { opacity: 0.55; cursor: default; }
   .tip { margin: 0; font-size: 0.875rem; line-height: 1.45; color: var(--muted); }
   .row {
     display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 10px; border-radius: 12px;

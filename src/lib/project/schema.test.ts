@@ -1,8 +1,37 @@
 import { describe, expect, it } from 'vitest';
-import { migrateProject, nameFromFile, newProject, ProjectFormatError, SCHEMA_VERSION } from './schema';
+import { cleanProjectName, suffixedName, MAX_PROJECT_NAME, migrateProject, nameFromFile, newProject, ProjectFormatError, SCHEMA_VERSION } from './schema';
 
 const HASH = 'a'.repeat(64);
 const media = { name: 'Ball toss.MP4', bytes: 1000, mimeType: 'video/mp4', durationS: 3.2, sha256: HASH, width: 1920, height: 1080 };
+
+describe('cleanProjectName', () => {
+  it('trims a typed name and cuts it to length; blank stays blank', () => {
+    expect(cleanProjectName('  Lab 3: ball drop  ')).toBe('Lab 3: ball drop');
+    expect(cleanProjectName('   ')).toBe('');
+    expect(cleanProjectName('x'.repeat(250))).toHaveLength(MAX_PROJECT_NAME);
+    expect(cleanProjectName('a'.repeat(199) + ' b')).toBe('a'.repeat(199));
+    expect(cleanProjectName('a'.repeat(198) + '🚀🚀')).toBe('a'.repeat(198) + '🚀'); // 200 code units
+    expect(cleanProjectName('a'.repeat(199) + '🚀')).toBe('a'.repeat(199)); // never half an emoji
+    // Whatever it keeps passes the loader's check, so the project still opens after a reload.
+    const long = newProject('p1', media, '2026-11-28T00:00:00.000Z');
+    long.name = cleanProjectName('🚀'.repeat(150));
+    expect(long.name).toHaveLength(200);
+    expect(() => migrateProject(long)).not.toThrow();
+  });
+
+  it('keeps the suffix of a copy of a long name, and the name whole when it fits', () => {
+    const wrap = (n: string) => `${n} (copy)`;
+    expect(suffixedName('ball', wrap)).toBe('ball (copy)');
+    const copy = suffixedName('x'.repeat(200), wrap);
+    expect(copy).toHaveLength(MAX_PROJECT_NAME);
+    expect(copy.endsWith(' (copy)')).toBe(true);
+    expect(suffixedName('a'.repeat(192) + '🚀', wrap)).toBe('a'.repeat(192) + ' (copy)'); // no half emoji
+  });
+
+  it('keeps a name from a very long file name within the limit', () => {
+    expect(nameFromFile('x'.repeat(300) + '.mp4')).toHaveLength(MAX_PROJECT_NAME);
+  });
+});
 
 describe('nameFromFile', () => {
   it('drops the extension and any path', () => {
@@ -58,6 +87,11 @@ describe('migrateProject', () => {
     const bad = good();
     bad.tracks.push(track('yes'));
     expect(() => migrateProject(bad)).toThrow(/track/);
+  });
+
+  it('keeps when the project was last exported; rejects a damaged time', () => {
+    expect(migrateProject({ ...good(), exported: '2026-12-03T01:00:00.000Z' }).exported).toBe('2026-12-03T01:00:00.000Z');
+    expect(() => migrateProject({ ...good(), exported: 'soon' })).toThrow(/dates/);
   });
 
   it('rejects a damaged graph (Analyse would fail on it), and keeps a saved estimator', () => {

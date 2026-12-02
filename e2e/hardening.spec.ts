@@ -92,6 +92,9 @@ test.describe('hardening (step 8)', () => {
     const fc = await chooser;
     if (fc) await fc.setFiles({ name: 'counter.mp4', mimeType: 'video/mp4', buffer: mp4! });
     else await fileInput.setInputFiles({ name: 'counter.mp4', mimeType: 'video/mp4', buffer: mp4! });
+    // Focus moves to Create project; Enter makes the project.
+    await expect(page.getByRole('button', { name: 'Create project from counter.mp4' })).toBeFocused();
+    await page.keyboard.press('Enter');
     const video = page.getByRole('slider', { name: /Video/ });
     await expect(video).toBeVisible();
     await check('Clip');

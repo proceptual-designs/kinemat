@@ -1,7 +1,7 @@
 /** The project library: what the Home and Recently deleted screens show and change.
  *  Thin glue over the stores; the rules live in storage/rules.ts and are unit tested there. */
 import { t } from '../i18n';
-import { newProject, type Project } from '../project/schema';
+import { cleanProjectName, newProject, suffixedName, type Project } from '../project/schema';
 import { isQuotaError, openMediaStore, type MediaStore } from '../storage/mediaStore';
 import { requestPersistence, storageInfo, type StorageInfo } from '../storage/persist';
 import { clearRescue, rescueIds, takeRescue } from '../storage/rescue';
@@ -69,7 +69,7 @@ export class Library {
     for (const id of rescueIds()) if (!known.has(id)) clearRescue(id);
     let any = false;
     for (const r of this.records) {
-      const p = takeRescue(r.project.id, r.project.modified);
+      const p = takeRescue(r.project.id, r.project);
       if (!p) continue;
       try {
         await this.write({ ...r, project: p });
@@ -127,7 +127,9 @@ export class Library {
       throw err;
     }
     let project = b.project;
-    if (this.find(project.id)) project = { ...project, id: crypto.randomUUID(), name: t('import.copyName', { name: project.name }) };
+    if (this.find(project.id)) project = { ...project, id: crypto.randomUUID(), name: suffixedName(project.name, (name) => t('import.copyName', { name })) };
+    // Exported from where it came from, not yet from here: the Export step starts unticked.
+    delete project.exported;
     const media = this.media;
     if (b.media && media) {
       const video = new File([b.media], project.media.name, { type: project.media.mimeType || 'video/mp4' });
@@ -171,17 +173,18 @@ export class Library {
    * clip is not served, or is not a video (a static host may answer a missing file with the app's
    * own page), or the download breaks off.
    */
-  async createFromSample(id: SampleId, name: string, onProgress?: (fraction: number) => void): Promise<string> {
+  async createFromSample(id: SampleId, name: string, onProgress?: (fraction: number) => void, projectName?: string): Promise<string> {
     const r = await fetch(sampleUrl(id)).catch(() => null);
     if (!r || !r.ok || !(r.headers.get('content-type') ?? '').includes('video/')) throw new SampleError('missing');
     const video = await r.blob().catch(() => {
       throw new SampleError('missing');
     });
-    return this.createFromFile(new File([video], `${name}.mp4`, { type: 'video/mp4' }), onProgress);
+    return this.createFromFile(new File([video], `${name}.mp4`, { type: 'video/mp4' }), onProgress, projectName);
   }
 
-  /** Make a project from a chosen video: check it plays, store it once by hash, then save the project. */
-  async createFromFile(file: File, onProgress?: (fraction: number) => void): Promise<string> {
+  /** Make a project from a chosen video: check it plays, store it once by hash, then save the project.
+   *  `projectName`: the name the student typed; blank or absent, the project is named after the video. */
+  async createFromFile(file: File, onProgress?: (fraction: number) => void, projectName?: string): Promise<string> {
     const media = this.media;
     if (!media) throw new Error(this.mediaProblem);
     const probe = await probeVideo(file);
@@ -192,6 +195,8 @@ export class Library {
     const project = newProject(crypto.randomUUID(), {
       name, bytes: file.size, mimeType: file.type || 'video/mp4', durationS: probe.durationS, sha256, width: probe.width, height: probe.height,
     }, now);
+    const typed = cleanProjectName(projectName ?? '');
+    if (typed) project.name = typed;
     await this.write({ project, deletedAt: null, thumbnail: probe.thumbnail });
     await this.refresh();
     return project.id;
@@ -209,7 +214,7 @@ export class Library {
 
   async rename(id: string, name: string): Promise<void> {
     const rec = this.find(id);
-    const clean = name.trim().slice(0, 200);
+    const clean = cleanProjectName(name);
     if (!rec || !clean) return;
     await this.write({ ...rec, project: { ...rec.project, name: clean, modified: new Date().toISOString() } });
     await this.refresh();
@@ -220,7 +225,7 @@ export class Library {
     if (!rec) return null;
     // Snapshot first: the record is a reactive proxy, which structuredClone cannot copy.
     const plain = $state.snapshot(rec) as ProjectRecord;
-    const copy = duplicateRecord(plain, crypto.randomUUID(), t('copy.suffix', { name: rec.project.name }), new Date().toISOString());
+    const copy = duplicateRecord(plain, crypto.randomUUID(), suffixedName(rec.project.name, (name) => t('copy.suffix', { name })), new Date().toISOString());
     await this.write(copy);
     await this.refresh();
     return copy.project.name;

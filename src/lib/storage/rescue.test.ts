@@ -58,6 +58,18 @@ describe('rescue copy', () => {
     expect(takeRescue('p1', stored, s)).not.toBeNull();
   });
 
+  it('keeps an export made just before the page closed (same content, so the same modified time)', () => {
+    const s = new MemoryStorage();
+    const saved = newProject('p1', media, stored);
+    const p = newProject('p1', media, stored);
+    p.exported = new Date(at + 1000).toISOString();
+    writeRescue(p, at + 1000, s);
+    expect(takeRescue('p1', saved, s)?.exported).toBe(p.exported);
+    // Already saved with that export: nothing to bring back.
+    writeRescue(p, at + 1000, s);
+    expect(takeRescue('p1', { modified: stored, exported: p.exported }, s)).toBeNull();
+  });
+
   it('lists rescue ids', () => {
     const s = new MemoryStorage();
     s.setItem('other', 'x');

@@ -49,9 +49,13 @@
     el.style.top = `${p.top}px`;
   }
 
+  /** What had focus before the sheet opened: focus goes back there when it closes (not every
+   *  browser does this for a dialog). Not state: the effect below must not rerun for it. */
+  let opener: HTMLElement | null = null;
   $effect(() => {
     if (!el) return;
     if (open && !el.open) {
+      opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       // Mark the heading before opening, so the dialog's own focusing picks it and the text box is
       // never focused, not even for a moment (that alone can start the phone's keyboard).
       const h = focusHeading ? el.querySelector<HTMLElement>('h1, h2, h3') : null;
@@ -62,7 +66,12 @@
       el.showModal();
       if (h && document.activeElement !== h) h.focus({ preventScroll: true });
     }
-    else if (!open && el.open) el.close();
+    else if (!open) {
+      if (el.open) el.close();
+      const o = opener;
+      opener = null;
+      if (o?.isConnected && (!document.activeElement || document.activeElement === document.body)) o.focus({ preventScroll: true });
+    }
     if (open && dropdown) position();
     else el.style.left = el.style.top = '';
   });
