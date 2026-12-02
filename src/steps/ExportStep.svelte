@@ -9,7 +9,7 @@
   import { tableRows, toClipboardText, toCsv } from '../lib/export/csv';
   import { graphSvg } from '../lib/export/graphSvg';
   import { frameImage, svgToPng } from '../lib/export/images';
-  import { copyText, safeBase, shareFile, shareOrDownload, type ShareResult } from '../lib/export/share';
+  import { copyText, download, safeBase, shareFile, shareOrDownload, type ShareResult } from '../lib/export/share';
   import { ZipTooLargeError } from '../lib/export/zip';
   import { formatBytes, t } from '../lib/i18n';
   import type { Project } from '../lib/project/schema';
@@ -44,7 +44,8 @@
   let chosen = $state<string[] | null>(null); // null: every track
   let sheet = $state(false);
   let busy = $state('');
-  /** A prepared file whose share sheet the browser refused (the tap had expired): one more tap shares it. */
+  /** A prepared file whose share sheet the browser refused (the tap had expired): one more tap
+   *  downloads it (what most students want here) or shares it. */
   let ready = $state<File | null>(null);
 
   const trackIds = $derived(chosen ?? project.tracks.map((tr) => tr.id));
@@ -102,14 +103,24 @@
     const r = await shareFile(f);
     if (r === 'shared' || r === 'downloaded') toast(t(r === 'shared' ? 'export.shared' : 'export.saved', { file: f.name }));
   }
+  function downloadReady() {
+    const f = ready;
+    ready = null;
+    if (!f) return;
+    download(f, f.name);
+    toast(t('export.saved', { file: f.name }));
+  }
 </script>
 
 <section class="list" aria-label={t('export.panel')} aria-busy={!!busy}>
   {#if busy}<p class="busy" role="status">{t('export.working', { file: busy })}</p>{/if}
   {#if ready}
-    <div class="ready" role="status">
-      <span>{t('export.ready', { file: ready.name })}</span>
-      <button type="button" class="go" onclick={shareReady}>{t('export.shareNow', { file: ready.name })}</button>
+    <div class="ready">
+      <span role="status">{t('export.ready', { file: ready.name })}</span>
+      <div class="row">
+        <button type="button" class="go grow" aria-label={t('export.downloadNow', { file: ready.name })} disabled={!!busy} onclick={downloadReady}>{t('export.download')}</button>
+        <button type="button" class="alt" aria-label={t('export.shareNow', { file: ready.name })} disabled={!!busy} onclick={shareReady}>{t('export.share')}</button>
+      </div>
     </div>
   {/if}
 
@@ -198,6 +209,8 @@
   .seg button[aria-pressed='true'] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); font-weight: 600; }
   .go { min-height: var(--tap); padding: 0 16px; border-radius: 10px; border: 0; background: var(--brand); color: var(--on-brand); font-size: 0.875rem; font-weight: 600; }
   .go.small { padding: 0 12px; min-width: 56px; }
+  .grow { flex: 1; }
+  .alt { min-height: var(--tap); padding: 0 16px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: 0.875rem; font-weight: 600; }
   .pair { display: flex; gap: 6px; }
   .link { align-self: flex-start; min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--brand); font-size: 0.875rem; font-weight: 600; text-decoration: underline; }
   h2 { margin: 0; font-size: 1.125rem; }

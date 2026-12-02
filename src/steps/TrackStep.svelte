@@ -249,7 +249,7 @@
   <p class="vh" role="status">{autoRunning ? t('auto.running') : ''}</p>
 </section>
 
-<Sheet {open} onclose={() => (open = false)} label={t('track.optionsTitle')}>
+<Sheet {open} onclose={() => (open = false)} label={t('track.optionsTitle')} focusHeading>
   {#if sel}
     <h2>{t('track.optionsTitle')}</h2>
     <div class="field">

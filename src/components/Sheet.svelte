@@ -13,6 +13,7 @@
     variant = 'sheet',
     role = 'dialog',
     anchor = null,
+    focusHeading = false,
     children,
   }: {
     open: boolean;
@@ -22,6 +23,10 @@
     role?: 'dialog' | 'alertdialog';
     /** The button that opened this menu: on tablets and computers the menu drops down from it. */
     anchor?: HTMLElement | null;
+    /** Start with focus on the sheet's heading rather than its first control, so a sheet whose
+     *  first control is a text box does not open the phone's keyboard over the sheet. Tab then
+     *  reaches that text box first. */
+    focusHeading?: boolean;
     children: Snippet;
   } = $props();
 
@@ -46,7 +51,17 @@
 
   $effect(() => {
     if (!el) return;
-    if (open && !el.open) el.showModal();
+    if (open && !el.open) {
+      // Mark the heading before opening, so the dialog's own focusing picks it and the text box is
+      // never focused, not even for a moment (that alone can start the phone's keyboard).
+      const h = focusHeading ? el.querySelector<HTMLElement>('h1, h2, h3') : null;
+      if (h) {
+        h.tabIndex = -1;
+        h.autofocus = true;
+      }
+      el.showModal();
+      if (h && document.activeElement !== h) h.focus({ preventScroll: true });
+    }
     else if (!open && el.open) el.close();
     if (open && dropdown) position();
     else el.style.left = el.style.top = '';

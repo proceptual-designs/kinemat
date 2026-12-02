@@ -202,8 +202,12 @@ test.describe('Track step', () => {
     await expect(page.getByRole('textbox', { name: 'Rename track' })).toBeVisible();
     await page.getByRole('button', { name: 'Cancel' }).click();
 
-    // Colour and marker in the track options; each is one undo step.
+    // Colour and marker in the track options; each is one undo step. The sheet opens with focus on
+    // its heading, not the name field, so a phone's keyboard does not cover it; Tab reaches the name.
     await page.getByRole('button', { name: 'Track options' }).click();
+    await expect(page.getByRole('heading', { name: 'Track options' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
     await page.getByRole('radio', { name: 'Red' }).click();
     await expect(page.getByRole('radio', { name: 'Red' })).toHaveAttribute('aria-checked', 'true');
     await page.getByRole('radio', { name: 'Square' }).click();
