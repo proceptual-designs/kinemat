@@ -130,7 +130,7 @@ Workers live next to their module as `*.worker.ts` and are loaded with
 
 **Build steps 1 to 8 are done** (storage and project list, video layer, Clip, Scale and Axes, Track, Analyse,
 Export, hardening), including the sample projects (FR-PRJ-06: five animated samples on the New project screen),
-except the real-device checks in `docs/DEVICE-TESTING.md`. Released as 0.2.0, 0.3.0 and 0.3.1 (`release` branch, tags
+except the real-device checks in `docs/DEVICE-TESTING.md`. Released as 0.2.0, 0.3.0, 0.3.1 and 0.3.2 (`release` branch, tags
 `v<version>`). On 2026-12-01 `check` (0 errors, 0 warnings), `test` (all passed), `build` and `test:e2e` (the
 rest skipped by design) were green; the e2e suite runs about 120 tests in about 3 minutes.
 
