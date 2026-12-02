@@ -11,7 +11,9 @@ test.describe('project library (IndexedDB and OPFS)', () => {
     await page.goto('/#/new');
     const name = page.getByRole('textbox', { name: 'Project name (optional)' });
     await expect(name).not.toBeFocused(); // no phone keyboard over the screen on arrival
-    await expect(name).toHaveAccessibleDescription(/takes the video's name/);
+    await expect(name).toHaveAttribute('placeholder', "Blank: the video's name");
+    // The box adds no scrolling: Choose a video is still on screen.
+    await expect(page.locator('label.choose')).toBeInViewport({ ratio: 1 });
     await name.fill('  Lab 3: ball drop  ');
     const video = await makeWebm(page);
     await chooseVideo(page, { name: 'clip0001.webm', mimeType: 'video/webm', buffer: video });

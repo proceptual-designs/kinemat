@@ -103,8 +103,8 @@
     if (e.dataTransfer) e.dataTransfer.dropEffect = ready ? 'copy' : 'none';
     dragging = ready;
   }
-  function dragLeave() {
-    if (fromPage) return;
+  function dragLeave(e: DragEvent) {
+    if (fromPage || textIntoField(e)) return;
     depth = Math.max(0, depth - 1);
     if (depth === 0) dragging = false;
   }
@@ -171,8 +171,7 @@
 
     <div class="field">
       <label class="lab" for="new-name">{t('new.name')}</label>
-      <input id="new-name" class="text" type="text" maxlength={MAX_PROJECT_NAME} autocomplete="off" enterkeyhint="done" placeholder={t('new.namePlaceholder')} aria-describedby="new-name-note" bind:value={projectName} onkeydown={(e) => e.key === 'Enter' && !e.isComposing && e.currentTarget.blur()} />
-      <span class="cs" id="new-name-note">{t('new.nameNote')}</span>
+      <input id="new-name" class="text" type="text" maxlength={MAX_PROJECT_NAME} autocomplete="off" enterkeyhint="done" placeholder={t('new.namePlaceholder')} bind:value={projectName} onkeydown={(e) => e.key === 'Enter' && !e.isComposing && e.currentTarget.blur()} />
     </div>
 
     <label class="choose" class:disabled={!canStore} class:dragging>
