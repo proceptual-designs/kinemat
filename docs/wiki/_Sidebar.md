@@ -9,6 +9,7 @@
 - [For teachers](For-teachers.md)
 - [Troubleshooting](Troubleshooting.md)
 - [Roadmap](Roadmap.md)
+- [Video tracking software](Video-tracking-software.md)
 - [Open-source software](Open-source-software.md)
 
 [Open Kinemat](https://kinemat.pages.dev)

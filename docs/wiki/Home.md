@@ -24,14 +24,15 @@ visit. Your videos never leave your device.
 | [For teachers](For-teachers.md) | Classroom set-up, privacy, and activity ideas |
 | [Troubleshooting](Troubleshooting.md) | Videos that will not open, the timing badge, storage, updates |
 | [Roadmap](Roadmap.md) | What is done, what comes next, and what is planned later |
+| [Video tracking software](Video-tracking-software.md) | Other video analysis software (Tracker, Vernier, Coach and more): platforms, price, licence and features |
 | [Open-source software](Open-source-software.md) | The libraries Kinemat is built on, with versions and licences |
 
 ## What Kinemat is not
 
-- **Not Tracker.** Kinemat is not a port of [Tracker](https://opensourcephysics.github.io/tracker-website/) (Open
-  Source Physics) and shares no code with it. It re-does the core of video analysis (clip, scale, axes, marking,
-  graphs, fits and export) as a web app for phones, tablets and Chromebooks that works offline and keeps video on the
-  device.
+- **Not a port** of [Tracker (OSP)](https://opensourcephysics.github.io/tracker-website/) or any other
+  [video tracking software](Video-tracking-software.md), and shares no code with them. It re-does the core of video
+  analysis (clip, scale, axes, marking, graphs, fits and export) as a web app for phones, tablets and Chromebooks that
+  works offline and keeps video on the device.
 - **Not everything Tracker does.** Kinemat covers a typical school motion lab. Tracker is still the right tool for:
   - **models:** kinematic and dynamic particle models drawn over the video and compared with the data;
   - **Data Tool:** fits to your own formula, more fit families (sinusoidal, exponential and others), formula columns
