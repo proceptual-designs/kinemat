@@ -58,6 +58,10 @@ export interface Match {
 /** Scores: below FOUND is a gap; below SURE the search widens before deciding. */
 export const FOUND = 0.6;
 export const SURE = 0.8;
+/** Marks can follow the outline's centre when the object stands this far apart from its background
+ *  (`Outline.separation`): 44 to 181 for the objects in the filmed test clips, under 20 for a
+ *  mark on plain background in the synthetic scenes. */
+const OUTLINE_SEPARATION = 35;
 /** Below this, search wider before deciding. */
 const WIDE = 0.75;
 /** The coarse template is about this many pixels across. */
@@ -440,11 +444,228 @@ function findByColour(f: Frame, col: Colour, px: number, py: number, rad: number
   return best;
 }
 
+// ---------------------------------------------------------------- centre from the outline
+
+/** Rays cast from the centre to find the outline. */
+const RAYS = 48;
+/** Samples along each ray, from 0.5r to 1.5r. */
+const SAMPLES = 41;
+
+/** Bilinear sample of plane `c` of `p` at image point (x, y); the caller keeps (x, y) inside `p`. */
+function bilinear(p: Planes, c: number, x: number, y: number): number {
+  const fx = x - 0.5 - p.x;
+  const fy = y - 0.5 - p.y;
+  const ix = Math.floor(fx);
+  const iy = Math.floor(fy);
+  const ax = fx - ix;
+  const ay = fy - iy;
+  const pl = p.c[c]!;
+  const i = iy * p.w + ix;
+  return (1 - ay) * ((1 - ax) * pl[i]! + ax * pl[i + 1]!) + ay * ((1 - ax) * pl[i + p.w]! + ax * pl[i + p.w + 1]!);
+}
+
+export interface Outline {
+  /** The centre: the centroid of the area inside the outline. */
+  x: number;
+  y: number;
+  /** Distance from the point the rays were cast from to the outline, ray k at angle 2πk / RAYS. */
+  radii: Float32Array;
+  /** Mean colour step across the outline (0 to about 440). */
+  edge: number;
+  /** How the outline's edges compare with all the edges on the rays (1: no stronger than the rest). */
+  contrast: number;
+  /** How much less like the background the rays are inside the outline than outside it, on
+   *  average (colour distance): high for an object against its background, near 0 for a patch of
+   *  the background itself. */
+  separation: number;
+}
+
+/**
+ * The object's outline around `c`, for an object of radius about `r`: on each ray, the edge where
+ * the colour changes most between 0.5r and 1.5r from `c`, chosen together by dynamic programming so
+ * the outline is a smooth closed curve, and near `prior` (the radii found on the last frame) when
+ * given. Its centre is the centroid of the area inside. The outline does not turn when the object
+ * rolls or spins, and shading across it does not move it, so its centre stays on the object's
+ * centre where a template wanders with the markings. Where the frame cuts the rays (an object near
+ * its edge) the outline bridges the gap. Null if there is nothing to go by.
+ */
+export function outline(f: Frame, c: Point, r: number, prior?: Float32Array): Outline | null {
+  const step = r / (SAMPLES - 1);
+  const h = Math.max(1, r / 20);
+  const reach = 1.75 * r + h + 2;
+  const p = readPlanes(f, Math.floor(c[0] - reach), Math.floor(c[1] - reach), Math.ceil(c[0] + reach) + 1, Math.ceil(c[1] + reach) + 1);
+  if (!p) return null;
+  const inside = (x: number, y: number) => x >= p.x + 0.5 && y >= p.y + 0.5 && x < p.x + p.w - 1.5 && y < p.y + p.h - 1.5;
+  const colour = (x: number, y: number): [number, number, number] => [bilinear(p, 0, x, y), bilinear(p, 1, x, y), bilinear(p, 2, x, y)];
+  const dist = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
+  // The background on each ray: its colour beyond the object, 1.55r to 1.75r out, averaged with
+  // the neighbouring rays.
+  const ray = (k: number) => [Math.cos((2 * Math.PI * k) / RAYS), Math.sin((2 * Math.PI * k) / RAYS)] as const;
+  const far: ([number, number, number] | null)[] = [];
+  for (let k = 0; k < RAYS; k++) {
+    const [ux, uy] = ray(k);
+    const sum = [0, 0, 0];
+    let n = 0;
+    for (const t of [1.55, 1.6, 1.65, 1.7, 1.75]) {
+      const x = c[0] + ux * t * r;
+      const y = c[1] + uy * t * r;
+      if (!inside(x, y)) continue;
+      const q = colour(x, y);
+      for (let i = 0; i < 3; i++) sum[i]! += q[i]!;
+      n++;
+    }
+    far.push(n ? [sum[0]! / n, sum[1]! / n, sum[2]! / n] : null);
+  }
+  const bg = far.map((_, k) => {
+    const sum = [0, 0, 0];
+    let n = 0;
+    for (let d = -2; d <= 2; d++) {
+      const q = far[(k + d + RAYS) % RAYS];
+      if (!q) continue;
+      for (let i = 0; i < 3; i++) sum[i]! += q[i]!;
+      n++;
+    }
+    return n ? [sum[0]! / n, sum[1]! / n, sum[2]! / n] : null;
+  });
+  // Edge strength e[k][j] at 0.5r + j step along ray k, where the object should give way to the
+  // background: how much less like the background the ray is inside that point than outside it
+  // (the mean distance of its colours from the background, from 0.5r to the point and from the
+  // point to 1.5r), plus the sharp step there, outside more like the background than inside. A
+  // marking inside the object (a can's dark drinking hole) has more of the object beyond it, so it
+  // scores low however strong its edge. None where the ray leaves the frame.
+  const e = new Float32Array(RAYS * SAMPLES);
+  const split = new Float32Array(RAYS * SAMPLES);
+  /** Rays that stay inside the frame (the others have no edges and no separation). */
+  const measured = new Uint8Array(RAYS);
+  const d = new Float32Array(SAMPLES);
+  let all = 0;
+  for (let k = 0; k < RAYS; k++) {
+    const [ux, uy] = ray(k);
+    const B = bg[k];
+    if (!B) continue;
+    let ok = true;
+    for (let j = 0; j < SAMPLES && ok; j++) {
+      const rho = 0.5 * r + j * step;
+      const x = c[0] + ux * rho;
+      const y = c[1] + uy * rho;
+      if (!inside(x - h, y - h) || !inside(x + h, y + h)) ok = false;
+      else d[j] = dist(colour(x, y), B);
+    }
+    if (!ok) continue;
+    measured[k] = 1;
+    let total = 0;
+    for (let j = 0; j < SAMPLES; j++) total += d[j]!;
+    let before = 0;
+    for (let j = 0; j < SAMPLES; j++) {
+      const rho = 0.5 * r + j * step;
+      const inner = j ? before / j : d[0]!;
+      const outer = (total - before) / (SAMPLES - j);
+      before += d[j]!;
+      const a = dist(colour(c[0] + ux * (rho - h), c[1] + uy * (rho - h)), B);
+      const o = dist(colour(c[0] + ux * (rho + h), c[1] + uy * (rho + h)), B);
+      split[k * SAMPLES + j] = inner - outer;
+      all += e[k * SAMPLES + j] = Math.max(0, inner - outer) + Math.max(0, a - o);
+    }
+  }
+  const mean = all / e.length;
+  if (mean < 1) return null;
+  // Dynamic programming round the rays twice (the outline is closed); the middle turn is kept.
+  // Neighbouring rays may differ by up to D samples; each sample of difference, and each step away
+  // from the prior, costs a little.
+  const D = 3;
+  const turn = 0.15 * mean;
+  const pull = 0.1 * mean;
+  const N = 2 * RAYS;
+  const score = new Float32Array(N * SAMPLES);
+  const from = new Int8Array(N * SAMPLES);
+  const gain = (k: number, j: number) => e[(k % RAYS) * SAMPLES + j]! - (prior ? (pull * Math.abs(0.5 * r + j * step - prior[k % RAYS]!)) / step : 0);
+  for (let j = 0; j < SAMPLES; j++) score[j] = gain(0, j);
+  for (let k = 1; k < N; k++)
+    for (let j = 0; j < SAMPLES; j++) {
+      let best = -Infinity;
+      let bd = 0;
+      for (let d = -D; d <= D; d++) {
+        const i = j + d;
+        if (i < 0 || i >= SAMPLES) continue;
+        const s = score[(k - 1) * SAMPLES + i]! - turn * Math.abs(d);
+        if (s > best) {
+          best = s;
+          bd = d;
+        }
+      }
+      score[k * SAMPLES + j] = best + gain(k, j);
+      from[k * SAMPLES + j] = bd;
+    }
+  let j = 0;
+  for (let i = 1; i < SAMPLES; i++) if (score[(N - 1) * SAMPLES + i]! > score[(N - 1) * SAMPLES + j]!) j = i;
+  const pick = new Int32Array(N);
+  for (let k = N - 1; k >= 0; k--) {
+    pick[k] = j;
+    j += from[k * SAMPLES + j]!;
+  }
+  // The middle turn, refined to sub-sample by a parabola through each edge's neighbours.
+  const radii = new Float32Array(RAYS);
+  let edge = 0;
+  let sep = 0;
+  let seen = 0;
+  const lo = RAYS >> 1;
+  for (let q = 0; q < RAYS; q++) {
+    const k = (lo + q) % RAYS;
+    const jj = pick[lo + q]!;
+    const at = (i: number) => e[k * SAMPLES + Math.max(0, Math.min(SAMPLES - 1, i))]!;
+    const a = at(jj - 1);
+    const b = at(jj);
+    const cc = at(jj + 1);
+    const den = a - 2 * b + cc;
+    const sub = den < 0 ? Math.max(-0.5, Math.min(0.5, (a - cc) / (2 * den))) : 0;
+    radii[k] = 0.5 * r + (jj + sub) * step;
+    edge += b;
+    if (measured[k]) {
+      sep += split[k * SAMPLES + jj]!;
+      seen++;
+    }
+  }
+  edge /= RAYS;
+  const ctr = polygonCentroid(radii);
+  return ctr && { x: c[0] + ctr[0], y: c[1] + ctr[1], radii, edge, contrast: edge / mean, separation: seen ? sep / seen : 0 };
+}
+
+/** Centroid of the area inside a star-shaped outline (ray k at angle 2πk / n, distance radii[k]), by the shoelace formula. */
+export function polygonCentroid(radii: ArrayLike<number>): Point | null {
+  const n = radii.length;
+  let A = 0;
+  let cx = 0;
+  let cy = 0;
+  for (let k = 0; k < n; k++) {
+    const t0 = (2 * Math.PI * k) / n;
+    const t1 = (2 * Math.PI * (k + 1)) / n;
+    const x0 = radii[k]! * Math.cos(t0);
+    const y0 = radii[k]! * Math.sin(t0);
+    const x1 = radii[(k + 1) % n]! * Math.cos(t1);
+    const y1 = radii[(k + 1) % n]! * Math.sin(t1);
+    const cr = x0 * y1 - x1 * y0;
+    A += cr;
+    cx += (x0 + x1) * cr;
+    cy += (y0 + y1) * cr;
+  }
+  return A > 0 ? [cx / (3 * A), cy / (3 * A)] : null;
+}
+
+/** The outline found from `c`, then again from its centre (the rays are then about square to it). */
+export function outlineAt(f: Frame, c: Point, r: number, prior?: Float32Array): Outline | null {
+  const o = outline(f, c, r, prior);
+  // The first pass's radii, though measured from `c`, still steady the second pass: without them the
+  // filmed cans wobbled more (2026-12-02: 4.7 to 9.2 px on one), and an off-centre tap still finds the centre (tested).
+  return o && outline(f, [o.x, o.y], r, prior ?? o.radii);
+}
+
 // ---------------------------------------------------------------- the tracker
 
 export interface Tracker {
   /** Object radius used, in pixels. */
   readonly radius: number;
+  /** Marks follow the centre of the object's outline (it has a clear one), not only the template. */
+  readonly centred: boolean;
   /** Find the object near a predicted position (`rad`: how far it may be from it). */
   step(f: Frame, pred: Point, rad: number): Match;
 }
@@ -462,7 +683,13 @@ export function fittedRadius(width: number, height: number, at: Point, r: number
  * A tracker for the object at `at` on frame `f` (the student's mark). `radius` overrides the
  * estimated object size. Returns null if the mark is too near the edge of the frame for a template.
  */
-export function createTracker(f: Frame, at: Point, radius?: number): Tracker | null {
+export interface TrackOptions {
+  /** Put the marks at the centre of the object's outline (keeping the student's offset from it)
+   *  rather than where the template matches. Off by default. */
+  centre?: boolean;
+}
+
+export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackOptions = {}): Tracker | null {
   // Near the edge of the frame, a smaller template that fits (an object entering the view).
   const r = fittedRadius(f.width, f.height, at, radius ?? estimateRadius(f, at));
   const half = templateHalf(r);
@@ -502,6 +729,31 @@ export function createTracker(f: Frame, at: Point, radius?: number): Tracker | n
   // Where the student's point sits relative to the colour blob, for finding it again by colour.
   const blob = distinct ? findByColour(f, col!, at[0], at[1], 1.5 * r, area) : null;
   const fromBlob: Point | null = blob ? [at[0] - blob[0], at[1] - blob[1]] : null;
+  // The object's outline, when it has a clear one: marks then follow its centre, and the student's
+  // point keeps its offset from that centre.
+  const o0 = opts.centre ? outlineAt(f, at, r) : null;
+  const centred = !!opts.centre && !!o0 && o0.separation >= OUTLINE_SEPARATION && Math.hypot(o0.x - at[0], o0.y - at[1]) <= 0.5 * r;
+  const off: Point = centred ? [at[0] - o0!.x, at[1] - o0!.y] : [0, 0];
+  let shape = o0?.radii;
+  /** The student's point from the outline's centre near p (the student's point as matched); null if unclear. */
+  const centre = (fr: Frame, p: Point): Point | null => {
+    if (!centred) return null;
+    const o = outlineAt(fr, [p[0] - off[0], p[1] - off[1]], r, shape);
+    if (!o || o.separation < 0.5 * o0!.separation) return null;
+    // The same shape as on the last frame, and not far from the first frame's (a ball touching
+    // another makes an outline round both).
+    let diff = 0;
+    let drift = 0;
+    for (let k = 0; k < o.radii.length; k++) {
+      diff += Math.abs(o.radii[k]! - shape![k]!);
+      drift += Math.abs(o.radii[k]! - o0!.radii[k]!);
+    }
+    if (diff / o.radii.length > 0.15 * r || drift / o.radii.length > 0.25 * r) return null;
+    const q: Point = [o.x + off[0], o.y + off[1]];
+    if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.5 * r) return null;
+    shape = o.radii; // only an outline that was used: a rejected one would reject the next frames too
+    return q;
+  };
 
   /** Best match of a look within `rad` of the student's point p: coarse, then full resolution. Returns the point. */
   const search = (fr: Frame, L: Look, p: Point, rad: number) => {
@@ -554,6 +806,7 @@ export function createTracker(f: Frame, at: Point, radius?: number): Tracker | n
 
   return {
     radius: r,
+    centred,
     step(fr, pred, rad) {
       // The predicted radius first; at least 3 radii unless that match is sure (a still object may leap).
       let m = best(fr, pred, rad);
@@ -574,15 +827,28 @@ export function createTracker(f: Frame, at: Point, radius?: number): Tracker | n
         // The look has changed (new background, blur): find the object by its colour, start a new template there.
         const b = findByColour(fr, col!, pred[0] - fromBlob[0], pred[1] - fromBlob[1], Math.max(rad, 3 * r), area);
         if (b) {
-          const p: Point = [b[0] + fromBlob[0], b[1] + fromBlob[1]];
+          const q: Point = [b[0] + fromBlob[0], b[1] + fromBlob[1]];
+          const p = centre(fr, q) ?? q;
           const L = look(fr, p);
           if (L) current = L;
           return { x: p[0], y: p[1], score: m.score, found: true, uncertain: true };
         }
       }
       const found = m.score >= FOUND && right;
-      if (found) current = m.L;
-      return { x: m.x, y: m.y, score: m.score, found, uncertain: found && again };
+      if (!found) return { x: m.x, y: m.y, score: m.score, found, uncertain: false };
+      current = m.L;
+      const c = centre(fr, [m.x, m.y]);
+      if (c && m.score < SURE && !again && Math.hypot(m.x - pred[0], m.y - pred[1]) <= 0.5 * r) {
+        // The template matches less well (a turning object): take it again at the outline's
+        // centre, which the outline pins, so the template follows the object without drifting.
+        // Only where the motion said the object would be: a match that jumped may be something
+        // else, and a new template there would follow that thing confidently.
+        const L = look(fr, c);
+        if (L) current = L;
+      }
+      // A frame where a centred track's outline was not clear falls back to the template, which on a
+      // turning object may sit on the markings: ask the student to check it.
+      return { x: c?.[0] ?? m.x, y: c?.[1] ?? m.y, score: m.score, found, uncertain: again || (centred && !c) };
     },
   };
 }

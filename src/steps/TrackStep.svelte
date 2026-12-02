@@ -25,6 +25,7 @@
     onrenametrack,
     onlook,
     onoverlay,
+    oncentre,
     onfill,
     ondeletetrack,
     autoRunning = false,
@@ -55,6 +56,7 @@
     /** The selected track's colour or marker shape. */
     onlook: (look: { colour?: string; shape?: string }) => void;
     onoverlay: (key: keyof Track['overlays'], on: boolean) => void;
+    oncentre: (on: boolean) => void;
     onfill: () => void;
     ondeletetrack: () => void;
     /** Autotrack (FR-TRK-09): a run is going. */
@@ -299,6 +301,10 @@
         {/each}
       </div>
     </div>
+    {#if showAuto}
+      <label class="chk"><input type="checkbox" checked={sel.centre === true} aria-describedby="trk-centre-note" onchange={(e) => oncentre(e.currentTarget.checked)} />{t('track.centre')}</label>
+      <p class="note" id="trk-centre-note">{t('track.centreNote')}</p>
+    {/if}
     <label class="chk"><input type="checkbox" bind:checked={autoAdvance} />{t('track.autoAdvance')}</label>
     {#if gaps.length}
       <button type="button" class="act" onclick={onfill}>{gaps.length === 1 ? t('track.fillOne') : t('track.fill', { n: gaps.length })}</button>
@@ -367,5 +373,6 @@
   .tog { min-height: var(--tap); padding: 0 14px; border-radius: 22px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: 0.875rem; }
   .tog[aria-pressed='true'] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); font-weight: 600; }
   .chk { display: flex; align-items: center; gap: 10px; min-height: var(--tap); font-size: 0.9375rem; }
-  .chk input { width: 24px; height: 24px; margin: 0; accent-color: var(--brand); }
+  .chk input { width: 24px; height: 24px; margin: 0; accent-color: var(--brand); flex: none; }
+  .note { margin: -6px 0 0 34px; font-size: 0.8125rem; color: var(--muted); }
 </style>

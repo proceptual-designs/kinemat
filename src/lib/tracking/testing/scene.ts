@@ -1,6 +1,7 @@
 /**
  * Synthetic video frames for the autotracker's tests: shaded, anti-aliased balls over a textured
  * background with a little noise. Pixels are computed only for the rectangles the tracker reads.
+ * A ball may carry markings that turn with it (a can's lid rolling), for testing turning objects.
  */
 import type { Frame, Pixels, Rect } from '../autotrack';
 
@@ -9,6 +10,19 @@ export interface Ball {
   y: number;
   r: number;
   rgb: [number, number, number];
+  /** Markings turned by this angle (radians): a dark hole off the centre, a bright bar and a red
+   *  rim, like the end of a can. The lighting does not turn. No markings when undefined. */
+  spin?: number;
+}
+
+/** Colour of a ball's markings at (u, v) from its centre in the ball's own turned frame, or null. */
+function marking(u: number, v: number, r: number): [number, number, number] | null {
+  if (u * u + v * v > 0.85 * 0.85 * r * r) return [200, 35, 40];
+  const hu = (u - 0.45 * r) / (0.22 * r);
+  const hv = v / (0.3 * r);
+  if (hu * hu + hv * hv <= 1) return [25, 25, 30];
+  if (Math.abs(v) < 0.08 * r && u > -0.65 * r && u < -0.05 * r) return [245, 245, 235];
+  return null;
 }
 
 export interface SceneOptions {
@@ -47,20 +61,24 @@ export function scene(balls: readonly Ball[], o: SceneOptions = {}): Frame {
       // Cheap reject, then 4 x 4 supersampling for coverage, shading by the distance from a highlight.
       if (Math.abs(px + 0.5 - b.x) > b.r + 1 || Math.abs(py + 0.5 - b.y) > b.r + 1) continue;
       let cover = 0;
-      let shade = 0;
+      const sum = [0, 0, 0];
+      const cos = Math.cos(b.spin ?? 0);
+      const sin = Math.sin(b.spin ?? 0);
       for (let j = 0; j < 4; j++)
         for (let i = 0; i < 4; i++) {
           const dx = px + (i + 0.5) / 4 - b.x;
           const dy = py + (j + 0.5) / 4 - b.y;
           if (dx * dx + dy * dy <= b.r * b.r) {
             cover++;
-            shade += 1.15 - 0.35 * Math.hypot(dx + 0.3 * b.r, dy + 0.3 * b.r) / b.r;
+            const k = 1.15 - (0.35 * Math.hypot(dx + 0.3 * b.r, dy + 0.3 * b.r)) / b.r;
+            const m = b.spin === undefined ? null : marking(cos * dx + sin * dy, -sin * dx + cos * dy, b.r);
+            const rgb = m ?? b.rgb;
+            for (let q = 0; q < 3; q++) sum[q]! += rgb[q]! * k;
           }
         }
       if (!cover) continue;
       const u = cover / 16;
-      const k = shade / cover;
-      c = [0, 1, 2].map((i) => (1 - u) * c[i]! + u * b.rgb[i]! * k) as [number, number, number];
+      c = [0, 1, 2].map((i) => (1 - u) * c[i]! + (u * sum[i]!) / cover) as [number, number, number];
     }
     const n = noise * hash(px, py, seed);
     return c.map((v) => Math.max(0, Math.min(255, Math.round(v + n)))) as [number, number, number];

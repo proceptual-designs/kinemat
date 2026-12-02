@@ -463,6 +463,10 @@
     const tr = project?.tracks.find((x) => x.id === id);
     if (tr && name !== tr.name) edit(t('edit.rename'), () => updateTrack(id, (x) => ({ ...x, name })));
   }
+  function setCentre(on: boolean) {
+    const tr = selTrack;
+    if (tr) edit(t('edit.centre'), () => updateTrack(tr.id, (x) => ({ ...x, centre: on })));
+  }
   function setOverlay(key: keyof Track['overlays'], on: boolean) {
     const tr = selTrack;
     if (tr) edit(t('edit.overlay'), () => updateTrack(tr.id, (x) => ({ ...x, overlays: { ...x.overlays, [key]: on } })));
@@ -622,6 +626,7 @@
             backward: pass.backward,
             stepSize: project.clip.step,
             radius,
+            track: { centre: tr.centre === true },
             history: pass.history(),
             frame: reader,
             existing: (f) => {
@@ -929,6 +934,7 @@
           onrenametrack={renameTrack}
           onlook={setLook}
           onoverlay={setOverlay}
+          oncentre={setCentre}
           onfill={fill}
           ondeletetrack={deleteTrack}
           autoRunning={!!auto}

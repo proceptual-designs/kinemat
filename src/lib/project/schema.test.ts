@@ -50,6 +50,16 @@ describe('migrateProject', () => {
     expect(() => migrateProject({ ...good(), media: { ...good().media, sha256: '../../etc' } })).toThrow(/hash/);
   });
 
+  it("keeps a track's choice to autotrack the centre; rejects a damaged one", () => {
+    const track = (centre: unknown) => ({ id: 't1', name: 'can', colour: '#000', marks: {}, overlays: { trail: true, velocity: false, acceleration: false }, centre }) as never;
+    const p = good();
+    p.tracks.push(track(true));
+    expect(migrateProject(p).tracks[0]!.centre).toBe(true);
+    const bad = good();
+    bad.tracks.push(track('yes'));
+    expect(() => migrateProject(bad)).toThrow(/track/);
+  });
+
   it('rejects a damaged graph (Analyse would fail on it), and keeps a saved estimator', () => {
     expect(() => migrateProject({ ...good(), graphs: [{ x: 't', y: 'y' }] })).toThrow(/graph/);
     expect(() => migrateProject({ ...good(), graphs: [{ x: 't', y: 'y', tracks: [1] }] })).toThrow(/graph/);
