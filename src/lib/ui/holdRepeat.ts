@@ -3,12 +3,15 @@
  *
  * Pointer: runs at once, repeats after 400 ms, then every 80 ms, until released. Keyboard: Enter
  * or Space runs once per keydown, so holding the key repeats at the keyboard's own rate.
+ * `fn` is told whether the call is a repeat, so it can skip a repeat it cannot keep up with (the
+ * frame buttons wait for the frame on screen to be decoded, so a slow device never piles up
+ * steps; NFR-PERF-01). The first press always counts.
  * The button is treated as unavailable when `aria-disabled="true"` (used instead of `disabled`,
  * which would drop keyboard focus at the first or last frame) or `disabled`; repeating stops
  * as soon as it becomes unavailable. Releases are also watched on the window, because a button
  * that becomes unavailable mid-hold may not receive its pointerup.
  */
-export function holdRepeat(node: HTMLElement, fn: () => void) {
+export function holdRepeat(node: HTMLElement, fn: (repeat: boolean) => void) {
   let current = fn;
   let delay: ReturnType<typeof setTimeout> | null = null;
   let interval: ReturnType<typeof setInterval> | null = null;
@@ -24,13 +27,13 @@ export function holdRepeat(node: HTMLElement, fn: () => void) {
   };
   const repeat = () => {
     if (unavailable()) stop();
-    else current();
+    else current(true);
   };
   const down = (e: PointerEvent) => {
     if (e.button !== 0 || unavailable()) return;
     e.preventDefault();
     node.setPointerCapture?.(e.pointerId);
-    current();
+    current(false);
     stop();
     addEventListener('pointerup', stop);
     addEventListener('pointercancel', stop);
@@ -39,7 +42,7 @@ export function holdRepeat(node: HTMLElement, fn: () => void) {
   const key = (e: KeyboardEvent) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     e.preventDefault(); // no separate click; each keydown (including auto-repeat) steps once
-    if (!unavailable()) current();
+    if (!unavailable()) current(e.repeat);
   };
   const keyUp = (e: KeyboardEvent) => {
     if (e.key === ' ') e.preventDefault(); // Space would otherwise click on release
@@ -55,7 +58,7 @@ export function holdRepeat(node: HTMLElement, fn: () => void) {
   node.addEventListener('contextmenu', noMenu);
 
   return {
-    update(next: () => void) {
+    update(next: (repeat: boolean) => void) {
       current = next;
     },
     destroy() {
@@ -68,5 +71,22 @@ export function holdRepeat(node: HTMLElement, fn: () => void) {
       node.removeEventListener('keyup', keyUp);
       node.removeEventListener('contextmenu', noMenu);
     },
+  };
+}
+
+/**
+ * Gate for a held button that should not run ahead of the screen: the first press always passes,
+ * and a repeat passes once `ready()` is true, or after `maxWaits` repeats have been skipped in a
+ * row (about 2 s at 80 ms), so a frame that will never be ready (dropped from the cache, or failed
+ * to decode) cannot stop a hold for good. Returns whether this call should act.
+ */
+export function readyGate(ready: () => boolean, maxWaits = 25): (repeat: boolean) => boolean {
+  let waits = 0;
+  return (repeat) => {
+    if (!repeat || ready() || ++waits >= maxWaits) {
+      waits = 0;
+      return true;
+    }
+    return false;
   };
 }

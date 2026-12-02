@@ -113,3 +113,28 @@ on the samples, whose truth files give the true positions.
 
 Not checked on this phone: pinch (adb has one finger), a real HEVC or 1080p phone video, the share
 sheet, TalkBack, and a cold start of the installed app from closed.
+
+### ZTE P501, Android 11 Go, Chrome 131, 0.3.1 and the fixes after it (2026-12-02)
+
+A low-end phone: Unisoc SC9832E, 1 GB (Chrome reports 1), 480 x 960 screen (320 x 544 CSS px in Chrome).
+Its Chrome cannot update without a Google account, and has **no software H.264 decoder**, so every video
+uses the hardware one. Driven over wireless adb (real touches) with Chrome DevTools, on the samples and on a
+generated 1080p30 H.264 High clip with B-frames (15 s; a 60 s one too).
+
+| Check | 0.3.1 | After the 2026-12-02 fixes |
+|---|---|---|
+| Stale frames (section 4) | About one frame in ten showed an earlier picture with the right frame number (Colliding carts 41 to 47, 90 to 95, ...); autotracked marks froze there (cart 2 up to 32 px off) | None while stepping 0 to 150; autotrack cart 1, 139 marks, constant 1.4 px (the first tap's offset); cart 2, 147 marks, mean 0.08 px; only the last mark of each run, as the cart leaves the view, over 3 px |
+| start | 6.1 s on the first visit (download); 0.47 to 0.96 s after | not re-measured |
+| first frame | sample 0.8 s; 1080p 15 s clip 9.5 s from choosing the file (1.8 s by the readout) | 1080p 9.2 s (2.0 s) |
+| step p95, samples | single 43 ms; held 183 ms | single 39 ms; held 82 ms |
+| step p95, 1080p | single 50 ms; an 8 s hold made 18 steps, one of 11.6 s | single 37 ms; an 8 s hold makes 38 steps, p95 0.9 s, none over 1.1 s |
+| mark p95 | 67 ms (20 taps; every mark landed and moved on one frame) | not re-measured |
+| Memory while holding at 1080p | free memory down to 126 MB | about 250 MB (cache 96 MB at 1 GB) |
+| Autotrack speed | about 5 frames a second (Colliding carts, 24 and 29 s) | the same |
+
+Also seen: a 60 s 1080p clip (90 MB) loaded through the page's memory stalled at about 45 % of Reading your
+video, with Chrome's "To save memory, Chrome removed some content" (a picked file is not held in memory, so this
+is not yet a verdict on a real 60 s clip; the phone's file picker stopped responding before one could be
+picked). Chrome asks for media permission the first time, and its picker is titled "Select an image" and lists
+no videos until Browse. At 320 px the project name truncates and "All changes saved" wraps. Not checked: offline,
+install, Analyse, export, HEVC, and stale frames on the 1080p clip.

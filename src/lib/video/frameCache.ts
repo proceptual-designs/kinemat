@@ -101,6 +101,22 @@ export function frameBytes(width: number, height: number): number {
   return width * height * 4;
 }
 
+/**
+ * The decoded-frame cache cap for a device, from the memory the browser reports
+ * (navigator.deviceMemory, in GB, rounded down and capped at 8; absent in Firefox and Safari).
+ * 192 MB is a fifth of a 1 GB Android Go phone, where Chrome itself already takes about 150 MB
+ * and the system kills tabs to stay alive; a smaller cache there keeps room for the rest
+ * (NFR-PERF-03). It stays large enough for a 1080p window of 6 frames, so stepping does not decode
+ * from the keyframe for every frame.
+ */
+export function cacheBytesFor(deviceMemoryGB: number | undefined): number {
+  const MB = 1024 * 1024;
+  if (deviceMemoryGB === undefined || !Number.isFinite(deviceMemoryGB) || deviceMemoryGB <= 0) return 192 * MB;
+  if (deviceMemoryGB <= 1) return 96 * MB;
+  if (deviceMemoryGB <= 2) return 128 * MB;
+  return 192 * MB;
+}
+
 /** How many frames to decode around a request so the window fits the cap with room to spare. */
 export function windowFrames(capBytes: number, width: number, height: number, max = 60): number {
   return Math.max(2, Math.min(max, Math.floor((capBytes * 0.5) / Math.max(1, frameBytes(width, height)))));

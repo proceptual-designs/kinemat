@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FrameCache, frameBytes, missRange, prefetchRange, trimRange, windowFrames } from './frameCache';
+import { FrameCache, cacheBytesFor, frameBytes, missRange, prefetchRange, trimRange, windowFrames } from './frameCache';
 
 class Fake {
   closed = false;
@@ -91,6 +91,21 @@ describe('sizing', () => {
     expect(windowFrames(192e6, 1920, 1080)).toBe(11);
     expect(windowFrames(192e6, 640, 360)).toBe(60);
     expect(windowFrames(1e6, 3840, 2160)).toBe(2);
+  });
+
+  it('caps the cache by the memory the browser reports (NFR-PERF-03)', () => {
+    const MB = 1024 * 1024;
+    expect(cacheBytesFor(undefined)).toBe(192 * MB); // Firefox, Safari
+    expect(cacheBytesFor(Number.NaN)).toBe(192 * MB);
+    expect(cacheBytesFor(0)).toBe(192 * MB);
+    expect(cacheBytesFor(0.5)).toBe(96 * MB);
+    expect(cacheBytesFor(1)).toBe(96 * MB); // the ZTE P501, an Android Go phone
+    expect(cacheBytesFor(2)).toBe(128 * MB);
+    expect(cacheBytesFor(4)).toBe(192 * MB);
+    expect(cacheBytesFor(8)).toBe(192 * MB);
+    // A 1 GB phone still decodes 1080p in windows of several frames, not one at a time.
+    expect(windowFrames(cacheBytesFor(1), 1920, 1080)).toBe(6);
+    expect(windowFrames(cacheBytesFor(1), 960, 540)).toBe(24);
   });
 });
 
