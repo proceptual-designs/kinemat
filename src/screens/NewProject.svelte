@@ -7,6 +7,7 @@
   import type { Library } from '../lib/app/library.svelte';
   import { SampleError, SAMPLES, type Sample } from '../lib/app/samples';
   import { t } from '../lib/i18n';
+  import { cleanProjectName, MAX_PROJECT_NAME } from '../lib/project/schema';
   import { routeHref } from '../lib/ui/route';
   import { VideoUnplayableError } from '../lib/video/probe';
 
@@ -16,6 +17,8 @@
   }: { library: Library; toast: (text: string, undo?: () => void | Promise<void>) => void } = $props();
 
   let busy = $state<{ name: string; fraction: number } | null>(null);
+  /** The name the student typed for the new project; blank: named after the video or sample. */
+  let projectName = $state('');
   let problem = $state('');
   const ready = $derived(library.status === 'ready' && busy === null);
   const canStore = $derived(ready && library.mediaProblem === '');
@@ -41,7 +44,7 @@
   }
 
   function openVideo(file: File) {
-    void run(file.name, (p) => library.createFromFile(file, p));
+    void run(cleanProjectName(projectName) || file.name, (p) => library.createFromFile(file, p, projectName));
   }
 
   function chooseProjectFile(e: Event) {
@@ -77,7 +80,12 @@
   // Enter and leave fire for every element crossed, so count them: the highlight holds steady
   // until the drag really leaves the window (some browsers give no relatedTarget on leave).
   let depth = 0;
+  /** Text dragged onto the name box is the browser's to drop there, not a file for Kinemat. */
+  function textIntoField(e: DragEvent): boolean {
+    return e.target instanceof HTMLInputElement && !e.dataTransfer?.types.includes('Files');
+  }
   function dragEnter(e: DragEvent) {
+    if (textIntoField(e)) return;
     // A drag carrying files came from outside, whatever an earlier drag left behind (dragend
     // is not fired if the dragged element was removed mid-drag).
     if (e.dataTransfer?.types.includes('Files')) fromPage = false;
@@ -87,6 +95,10 @@
   }
   function dragOver(e: DragEvent) {
     if (fromPage) return;
+    if (textIntoField(e)) {
+      dragging = false;
+      return;
+    }
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = ready ? 'copy' : 'none';
     dragging = ready;
@@ -100,6 +112,11 @@
     const own = fromPage;
     fromPage = false; // no drag outlives its drop
     if (own) return;
+    if (textIntoField(e)) {
+      depth = 0;
+      dragging = false;
+      return;
+    }
     e.preventDefault();
     depth = 0;
     dragging = false;
@@ -123,9 +140,9 @@
 
   function openSample(s: Sample) {
     const name = t(s.title);
-    void run(name, async (p) => {
+    void run(cleanProjectName(projectName) || name, async (p) => {
       try {
-        return await library.createFromSample(s.id, name, p);
+        return await library.createFromSample(s.id, name, p, projectName);
       } catch (err) {
         if (err instanceof SampleError) throw new Error(t(`sample.${err.reason}`));
         throw err;
@@ -151,6 +168,12 @@
   <main>
     {#if library.mediaProblem}<p class="problem" role="alert">{library.mediaProblem}</p>{/if}
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+
+    <div class="field">
+      <label class="lab" for="new-name">{t('new.name')}</label>
+      <input id="new-name" class="text" type="text" maxlength={MAX_PROJECT_NAME} autocomplete="off" enterkeyhint="done" placeholder={t('new.namePlaceholder')} aria-describedby="new-name-note" bind:value={projectName} onkeydown={(e) => e.key === 'Enter' && !e.isComposing && e.currentTarget.blur()} />
+      <span class="cs" id="new-name-note">{t('new.nameNote')}</span>
+    </div>
 
     <label class="choose" class:disabled={!canStore} class:dragging>
       <span class="big" aria-hidden="true">
@@ -205,6 +228,9 @@
   .big { width: 56px; height: 56px; border-radius: 16px; background: var(--brand); color: var(--on-brand); display: grid; place-items: center; }
   .ct { font-size: 1.125rem; font-weight: 600; }
   .cs { font-size: 0.875rem; color: var(--muted); line-height: 1.4; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .lab { font-weight: 600; font-size: 0.9375rem; }
+  .text { min-height: var(--tap); padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 1rem; }
   .tip { margin: 0; font-size: 0.875rem; line-height: 1.45; color: var(--muted); }
   .row {
     display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 10px; border-radius: 12px;

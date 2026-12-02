@@ -119,6 +119,15 @@ export interface Fit {
 
 export type MediaInfo = Omit<Media, 'kind' | 'file' | 'rotation' | 'ptsUs'> & Partial<Pick<Media, 'rotation' | 'ptsUs'>>;
 
+/** Longest project name kept, in characters. */
+export const MAX_PROJECT_NAME = 200;
+
+/** A typed project name, trimmed and cut to length (by character, so an emoji is never split);
+ *  '' when nothing was typed. */
+export function cleanProjectName(name: string): string {
+  return Array.from(name.trim()).slice(0, MAX_PROJECT_NAME).join('').trim();
+}
+
 /** File name without its extension, as the default project name. */
 export function nameFromFile(fileName: string): string {
   const base = fileName.replace(/^.*[\\/]/, '');

@@ -212,6 +212,23 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     expect(Number(await size.inputValue())).toBeGreaterThanOrEqual(5);
     expect(Number(await size.inputValue())).toBeLessThanOrEqual(30);
     await expect(page.getByText(/^Fit the box to the object by dragging its corner or with Tracker size, then Step or All/)).toBeVisible();
+    // The ? beside Tracker size explains how big to make the box, and Done returns to the slider's row.
+    const help = page.getByRole('button', { name: 'How big to make the tracker box' });
+    expect((await help.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await help.click();
+    const sheet = page.getByRole('dialog', { name: 'How big to make the box' });
+    await expect(sheet.getByText(/a little bigger than the whole object/)).toBeVisible();
+    await expect(sheet.getByText(/Autotrack the centre of a rolling or spinning object/)).toBeVisible();
+    await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(sheet).toBeHidden();
+    await expect(help).toBeFocused();
+    // The size row (now with the ?) still fits the narrowest phone, at the largest text size.
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.evaluate(() => (document.documentElement.style.fontSize = '125%'));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    const hb = (await help.boundingBox())!;
+    expect(hb.x + hb.width).toBeLessThanOrEqual(320);
+    await page.evaluate(() => (document.documentElement.style.fontSize = ''));
     // The box's corner handle resizes it too, by keyboard or by dragging; the slider follows.
     const r0 = Number(await size.inputValue());
     const corner = page.getByRole('button', { name: /^Tracker box \d+ px/ });

@@ -6,6 +6,24 @@ test.describe('project library (IndexedDB and OPFS)', () => {
   // are checked by hand on real devices (see AGENTS.md: emulation does not reproduce storage quirks).
   test.skip(({ browserName }) => browserName !== 'chromium', 'Chromium only');
 
+  test("a project can be named when it is made; left blank, it takes the video's name", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto('/#/new');
+    const name = page.getByRole('textbox', { name: 'Project name (optional)' });
+    await expect(name).not.toBeFocused(); // no phone keyboard over the screen on arrival
+    await expect(name).toHaveAccessibleDescription(/takes the video's name/);
+    await name.fill('  Lab 3: ball drop  ');
+    const video = await makeWebm(page);
+    await chooseVideo(page, { name: 'clip0001.webm', mimeType: 'video/webm', buffer: video });
+    await expect(page).toHaveURL(/#\/project\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole('heading', { name: 'Lab 3: ball drop' })).toBeVisible();
+    await page.getByRole('link', { name: 'Back to projects' }).click();
+    await expect(page.getByRole('link', { name: /Lab 3: ball drop/ })).toBeVisible();
+    // The field starts empty again, so the next video takes its own name.
+    await page.getByRole('link', { name: /New project/ }).first().click();
+    await expect(name).toHaveValue('');
+  });
+
   test('create, reload, duplicate, delete with undo, bin and restore', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();

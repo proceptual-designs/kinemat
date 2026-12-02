@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { migrateProject, nameFromFile, newProject, ProjectFormatError, SCHEMA_VERSION } from './schema';
+import { cleanProjectName, MAX_PROJECT_NAME, migrateProject, nameFromFile, newProject, ProjectFormatError, SCHEMA_VERSION } from './schema';
 
 const HASH = 'a'.repeat(64);
 const media = { name: 'Ball toss.MP4', bytes: 1000, mimeType: 'video/mp4', durationS: 3.2, sha256: HASH, width: 1920, height: 1080 };
+
+describe('cleanProjectName', () => {
+  it('trims a typed name and cuts it to length; blank stays blank', () => {
+    expect(cleanProjectName('  Lab 3: ball drop  ')).toBe('Lab 3: ball drop');
+    expect(cleanProjectName('   ')).toBe('');
+    expect(cleanProjectName('x'.repeat(250))).toHaveLength(MAX_PROJECT_NAME);
+    expect(cleanProjectName('a'.repeat(199) + ' b')).toBe('a'.repeat(199));
+    expect(cleanProjectName('a'.repeat(199) + '🚀🚀')).toBe('a'.repeat(199) + '🚀'); // never half an emoji
+  });
+});
 
 describe('nameFromFile', () => {
   it('drops the extension and any path', () => {
