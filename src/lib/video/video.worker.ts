@@ -3,7 +3,9 @@
  * Video worker: demuxes MP4/MOV with mp4box.js and decodes with WebCodecs, off the main thread.
  * Each request decodes from the keyframe before a window of frames up to its last needed sample,
  * flushes, and sends back only the frames in the window as ImageBitmaps (transferred, not copied).
- * Every VideoFrame is closed as soon as it has been turned into a bitmap (hard rule 6).
+ * Each VideoFrame is copied to a bitmap and closed inside the output callback (hard rule 6), so
+ * only one frame is open at a time (see copyFrame; browsers that cannot do that copy fall back to
+ * createImageBitmap, closing each frame once its bitmap is made).
  */
 import { chooseDecoder, type DecoderChoice } from './codecs';
 import { demuxMp4, DemuxError } from './demux';
@@ -124,6 +126,45 @@ async function open(id: number, f: File, choice: DecoderChoice = 'default'): Pro
   }
 }
 
+/** Reused for every frame; transferToImageBitmap() hands its picture over and leaves it blank. */
+let copyCanvas: OffscreenCanvas | null = null;
+let copyCtx: OffscreenCanvasRenderingContext2D | null = null;
+/**
+ * Whether copyFrame works here: false where there is no OffscreenCanvas, or once the first copy
+ * of the session has failed (the browser cannot draw a VideoFrame on one in a worker). A failure
+ * after a copy has worked (say, memory pressure making a new canvas) only sends that frame the
+ * other way, so the fix is not lost for the rest of the session.
+ */
+let canCopy = typeof OffscreenCanvas !== 'undefined';
+let copied = false;
+
+/**
+ * Copy a decoded frame into an ImageBitmap now, inside the decoder's output callback, and make
+ * sure the copy has really been made before the frame is closed (FR-CLP-07, AT-02).
+ *
+ * On a ZTE P501 (Unisoc SC9832E, Chrome 131, which has no software H.264 decoder) the old
+ * asynchronous createImageBitmap(frame) gave about one wrong picture in ten: runs of 2 to 7 frames
+ * near the end of each decode window showed an earlier picture, with the right frame number, so
+ * the video and the autotracker used the wrong frame. A synchronous drawImage alone did not help;
+ * the decoder still reused the hardware buffer before the GPU had read it. Reading back one pixel
+ * makes the copy finish first. With it, every frame of the Colliding carts sample was right and the
+ * autotracker's marks matched the truth file (2026-12-02). The cost is one small GPU wait per frame,
+ * so it is used only when the decoder may be a hardware one (not with prefer-software, which
+ * never showed the problem).
+ */
+function copyFrame(frame: VideoFrame): ImageBitmap {
+  const w = frame.displayWidth;
+  const h = frame.displayHeight;
+  if (!copyCanvas || !copyCtx || copyCanvas.width !== w || copyCanvas.height !== h) {
+    copyCanvas = new OffscreenCanvas(w, h);
+    copyCtx = copyCanvas.getContext('2d', { alpha: false });
+    if (!copyCtx) throw new Error('This browser cannot copy video frames.');
+  }
+  copyCtx.drawImage(frame, 0, 0, w, h);
+  copyCtx.getImageData(0, 0, 1, 1);
+  return copyCanvas.transferToImageBitmap();
+}
+
 async function decode(id: number, from: number, to: number): Promise<void> {
   if (!file || !table || !config) {
     post({ type: 'decode-failed', id, message: 'No video is open.' });
@@ -135,6 +176,7 @@ async function decode(id: number, from: number, to: number): Promise<void> {
   const hi = Math.min(t.ptsUs.length - 1, Math.max(from, to));
   const pending: Promise<void>[] = [];
   let failure = '';
+  const useCopy = config.hardwareAcceleration !== 'prefer-software';
 
   const decoder = new VideoDecoder({
     output: (frame) => {
@@ -142,6 +184,21 @@ async function decode(id: number, from: number, to: number): Promise<void> {
       if (index === undefined || index < lo || index > hi) {
         frame.close();
         return;
+      }
+      if (canCopy && useCopy) {
+        let bitmap: ImageBitmap | null = null;
+        try {
+          bitmap = copyFrame(frame);
+          copied = true;
+        } catch {
+          copyCanvas = copyCtx = null;
+          if (!copied) canCopy = false;
+        }
+        if (bitmap) {
+          frame.close();
+          post({ type: 'frame', id, index, bitmap }, [bitmap]);
+          return;
+        }
       }
       pending.push(
         createImageBitmap(frame)

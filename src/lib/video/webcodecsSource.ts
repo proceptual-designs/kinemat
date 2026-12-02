@@ -1,11 +1,14 @@
 /** FrameSource over WebCodecs in a worker, with a byte-capped frame cache on this side. */
 import { codecName, type DecoderChoice } from './codecs';
-import { FrameCache, frameBytes, missRange, prefetchRange, trimRange, windowFrames } from './frameCache';
+import { FrameCache, cacheBytesFor, frameBytes, missRange, prefetchRange, trimRange, windowFrames } from './frameCache';
 import type { FromWorker, OpenedInfo, ToWorker } from './protocol';
 import { VideoOpenError, type FrameSource } from './types';
 
-/** Default cache cap. 192 MB holds about 23 frames at 1080p (NFR-PERF-03 allows 400 MB in total). */
-export const DEFAULT_CACHE_BYTES = 192 * 1024 * 1024;
+/**
+ * Default cache cap for this device: 192 MB (about 23 frames at 1080p; NFR-PERF-03 allows 400 MB
+ * in total), less on phones that report 2 GB of memory or less (`cacheBytesFor`).
+ */
+export const DEFAULT_CACHE_BYTES = cacheBytesFor((globalThis.navigator as { deviceMemory?: number } | undefined)?.deviceMemory);
 
 interface Waiter {
   resolve: (b: ImageBitmap) => void;

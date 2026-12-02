@@ -159,7 +159,11 @@ fallback path's frame accuracy on real devices. Checked on a Pixel 6 (Chrome 158
 decoder returned stale frames, so WebCodecs now prefers the software decoder up to 1080p (DECISIONS); HEVC and
 4K still use the hardware decoder and are not checked for stale frames. On 2026-12-01 the same Pixel 6 passed the
 touch, loupe, autotrack (no stale frames) and offline checks, and met the step and mark targets on the samples (results in
-`docs/DEVICE-TESTING.md`).
+`docs/DEVICE-TESTING.md`). On 2026-12-02 a ZTE P501 (Android 11 Go, 1 GB, Chrome 131 with no software H.264
+decoder) showed stale frames from the hardware decoder; the worker now copies each frame synchronously and
+waits for the copy (one-pixel read) before closing it, which fixed them there (DECISIONS). Held frame steps
+wait for the shown frame, and the frame cache follows `navigator.deviceMemory`. Whether the copy fix also
+cures the Pixel 6's hardware decoder is not checked.
 
 ### Known gaps to fix in the step that touches them
 
