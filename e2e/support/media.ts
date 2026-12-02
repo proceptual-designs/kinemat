@@ -117,4 +117,6 @@ export async function chooseVideo(page: Page, file: { name: string; mimeType: st
   // It is disabled until storage is ready (slower in some browsers); a student could not pick a file sooner.
   await expect(input).toBeEnabled();
   await input.setInputFiles(file);
+  // The chosen video waits for Create project, so its name can be seen and changed first.
+  await page.getByRole('button', { name: /^Create project/ }).click();
 }

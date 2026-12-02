@@ -15,6 +15,9 @@ export interface Project {
   created: string;
   modified: string;
   notes?: string;
+  /** ISO 8601 time of the last export (a file shared or saved, or the table copied), so the
+   *  Export step stays ticked. */
+  exported?: string;
   media: Media;
   clip: Clip;
   calibration?: Calibration;
@@ -119,21 +122,38 @@ export interface Fit {
 
 export type MediaInfo = Omit<Media, 'kind' | 'file' | 'rotation' | 'ptsUs'> & Partial<Pick<Media, 'rotation' | 'ptsUs'>>;
 
-/** Longest project name kept, in characters. */
+/** Longest project name kept, in UTF-16 code units (as `String.length` and an input's maxlength
+ *  count them, and as `validateProject` checks). */
 export const MAX_PROJECT_NAME = 200;
 
-/** A typed project name, trimmed and cut to length (by character, so an emoji is never split);
- *  '' when nothing was typed. */
+/** A project name, trimmed and cut to length without splitting a character made of two code
+ *  units (most emoji); '' when there is nothing in it. */
 export function cleanProjectName(name: string): string {
-  return Array.from(name.trim()).slice(0, MAX_PROJECT_NAME).join('').trim();
+  let out = '';
+  for (const ch of name.trim()) {
+    if (out.length + ch.length > MAX_PROJECT_NAME) break;
+    out += ch;
+  }
+  return out.trim();
+}
+
+/** A name with a suffix such as " (copy)" (`wrap` puts the name in), the name shortened first so
+ *  the suffix always fits within MAX_PROJECT_NAME. */
+export function suffixedName(name: string, wrap: (name: string) => string): string {
+  const room = MAX_PROJECT_NAME - wrap('').length;
+  let base = '';
+  for (const ch of name.trim()) {
+    if (base.length + ch.length > room) break;
+    base += ch;
+  }
+  return cleanProjectName(wrap(base.trim()));
 }
 
 /** File name without its extension, as the default project name. */
 export function nameFromFile(fileName: string): string {
   const base = fileName.replace(/^.*[\\/]/, '');
   const dot = base.lastIndexOf('.');
-  const stem = (dot > 0 ? base.slice(0, dot) : base).trim();
-  return stem || 'Untitled project';
+  return cleanProjectName(dot > 0 ? base.slice(0, dot) : base) || 'Untitled project';
 }
 
 /** A new, empty project for a video that has just been stored. */
@@ -185,7 +205,7 @@ export function validateProject(p: Project): void {
   };
   if (typeof p.id !== 'string' || p.id.length === 0 || p.id.length > 64) fail('id');
   if (typeof p.name !== 'string' || p.name.length > 200) fail('name');
-  if (!isIsoDate(p.created) || !isIsoDate(p.modified)) fail('dates');
+  if (!isIsoDate(p.created) || !isIsoDate(p.modified) || (p.exported !== undefined && !isIsoDate(p.exported))) fail('dates');
   if (!isObject(p.media)) fail('media');
   const m = p.media;
   if (m.kind !== 'video' && m.kind !== 'images') fail('media kind');

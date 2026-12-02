@@ -1,7 +1,7 @@
 /** The project library: what the Home and Recently deleted screens show and change.
  *  Thin glue over the stores; the rules live in storage/rules.ts and are unit tested there. */
 import { t } from '../i18n';
-import { cleanProjectName, newProject, type Project } from '../project/schema';
+import { cleanProjectName, newProject, suffixedName, type Project } from '../project/schema';
 import { isQuotaError, openMediaStore, type MediaStore } from '../storage/mediaStore';
 import { requestPersistence, storageInfo, type StorageInfo } from '../storage/persist';
 import { clearRescue, rescueIds, takeRescue } from '../storage/rescue';
@@ -69,7 +69,7 @@ export class Library {
     for (const id of rescueIds()) if (!known.has(id)) clearRescue(id);
     let any = false;
     for (const r of this.records) {
-      const p = takeRescue(r.project.id, r.project.modified);
+      const p = takeRescue(r.project.id, r.project);
       if (!p) continue;
       try {
         await this.write({ ...r, project: p });
@@ -127,7 +127,9 @@ export class Library {
       throw err;
     }
     let project = b.project;
-    if (this.find(project.id)) project = { ...project, id: crypto.randomUUID(), name: t('import.copyName', { name: project.name }) };
+    if (this.find(project.id)) project = { ...project, id: crypto.randomUUID(), name: suffixedName(project.name, (name) => t('import.copyName', { name })) };
+    // Exported from where it came from, not yet from here: the Export step starts unticked.
+    delete project.exported;
     const media = this.media;
     if (b.media && media) {
       const video = new File([b.media], project.media.name, { type: project.media.mimeType || 'video/mp4' });
@@ -223,7 +225,7 @@ export class Library {
     if (!rec) return null;
     // Snapshot first: the record is a reactive proxy, which structuredClone cannot copy.
     const plain = $state.snapshot(rec) as ProjectRecord;
-    const copy = duplicateRecord(plain, crypto.randomUUID(), t('copy.suffix', { name: rec.project.name }), new Date().toISOString());
+    const copy = duplicateRecord(plain, crypto.randomUUID(), suffixedName(rec.project.name, (name) => t('copy.suffix', { name })), new Date().toISOString());
     await this.write(copy);
     await this.refresh();
     return copy.project.name;

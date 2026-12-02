@@ -1,11 +1,15 @@
 # The six steps
 
 Every project goes through the same steps, shown along the top. A tick means a
-step is done. You can go back to any step at any time; nothing is lost. Undo and redo (the arrows in the header, or
+step is done: Clip once the frame times are read, Scale once the stick has a length, Axes once you have looked at
+them, Track once an object has 3 marks, Analyse once you choose a model for an object, and Export once you share,
+save or copy anything. You can go back to any step at any time; nothing is lost. Undo and redo (the arrows in the header, or
 Z and Shift+Z) cover the clip, scale, axes and every mark.
 
-To start, tap **New project** on Your projects. Type a **project name** first if you like (left blank, the project
-takes the video's name; you can change it later with *Rename* in its options on Your projects), then choose a video or a sample.
+To start, tap **New project** on Your projects and choose a video. Its name appears in grey in the **project name**
+box: tap **Create project** to use it, or type a better name first (you can also change it later with *Rename* in
+its options on Your projects). A sample opens straight away, with the name you typed or, if the box is blank, the
+sample's name.
 
 ## 1. Clip
 

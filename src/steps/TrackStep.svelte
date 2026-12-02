@@ -378,7 +378,7 @@
   .act[aria-pressed='true'] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
   /* Wraps on the narrowest phones or with large text, so the slider drops to a line of its own
      rather than pushing the page sideways. */
-  .size { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-height: var(--tap); font-size: 0.875rem; color: var(--ink-2); }
+  .size { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: var(--tap); font-size: 0.875rem; color: var(--ink-2); }
   .size label { font-weight: 600; white-space: nowrap; }
   .size input { flex: 1 1 8rem; min-width: 0; height: var(--tap); margin: 0; accent-color: var(--brand); }
   .help { flex: none; width: var(--tap); height: var(--tap); padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--brand); display: grid; place-items: center; cursor: pointer; }

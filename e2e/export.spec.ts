@@ -32,8 +32,11 @@ test.describe('Export step', () => {
       await page.mouse.click(box.x + box.width * (0.15 + 0.7 * u), box.y + box.height * (0.8 - 1.8 * u + 1.8 * u * u));
     }
     await page.getByRole('button', { name: /^5\. Analyse/ }).click();
+    await expect(page.getByRole('button', { name: '5. Analyse' })).toBeVisible(); // not done before a model
     await page.getByLabel('Model to fit').selectOption('quadratic');
+    await expect(page.getByRole('button', { name: '5. Analyse, done' })).toBeVisible();
     await page.getByRole('button', { name: /^6\. Export/ }).click();
+    await expect(page.getByRole('button', { name: '6. Export' })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Undo/ })).toHaveCount(0); // no undo or redo on Export
 
     // CSV with a header and a units row (FR-EXP-01).
@@ -44,6 +47,7 @@ test.describe('Export step', () => {
     expect(lines[1]).toBe(',s,px,px,px/s,px/s,px/s²,px/s²');
     expect(lines[2]!.split(',')[0]).toBe('0');
     await expect(page.getByText('counter.csv saved to Downloads')).toBeVisible();
+    await expect(page.getByRole('button', { name: '6. Export, done' })).toBeVisible(); // saved with the project
 
     // Tab-separated text on the clipboard (FR-EXP-02).
     await page.getByRole('button', { name: /Copy table/ }).click();

@@ -228,7 +228,7 @@ A project is a small JSON document plus one media file. Raw marks are stored in 
 
 | Entity | Key fields |
 | --- | --- |
-| Project | id, name, created, modified, notes, schemaVersion |
+| Project | id, name, created, modified, exported (optional: time of the last export, for the Export tick), notes, schemaVersion |
 | Media | kind (video or images), file, width, height, rotation, frame timestamps in integer microseconds |
 | Clip | start frame, end frame, step size, optional true frame rate, t = 0 step |
 | Calibration | two pixel points, real length with unit |
@@ -341,7 +341,7 @@ One workspace screen with six visible steps carries the whole job; the same cont
 | ID | Screen | Key content | States to design |
 | --- | --- | --- | --- |
 | S1 | Home | Project grid, New project, sample projects, offline-ready badge, storage meter, install prompt | Empty, many projects, offline, storage nearly full, iOS "add to Home Screen" hint |
-| S2 | New project | Choose video, choose images, record (P2), sample clips | Decoding, unsupported codec with advice, fallback timing badge |
+| S2 | New project | Optional project name, choose video (held until Create project, its name shown in the name box), choose images, record (P2), sample clips | Decoding, unsupported codec with advice, fallback timing badge |
 | S3 | Workspace | Stepper, video canvas with overlays, scrubber, undo and redo, track list, bottom sheet or side panels | Each of the six steps; no marks yet; marks with gaps; locked starter project (P2) |
 | S4 | Autotrack setup (P2) | Template and search-area handles, auto-mark level, Search buttons, review queue | Searching, uncertain match, lost object |
 | S5 | Fit panel | Family picker, range handles, parameters with uncertainties, R squared, residual plot | No fit, fit failed, several fits |
