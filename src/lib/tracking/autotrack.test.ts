@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { polyfit } from '../analysis/fit';
 import type { Point } from '../project/schema';
-import { createTracker, estimateRadius, predict, searchRadius } from './autotrack';
+import { createTracker, estimateRadius, outlineAt, polygonCentroid, predict, searchRadius, type TrackOptions } from './autotrack';
 import { autotrack, MAX_MISSES, type RunOptions } from './run';
 import { scene, type Ball } from './testing/scene';
 
@@ -263,3 +263,118 @@ describe('autotrack on synthetic video', { timeout: 30_000 }, () => {
     expect(createTracker(scene([{ x: 3, y: 3, r: 15, rgb: RED }]), [3, 3])).toBeNull();
   });
 });
+
+/**
+ * A disc rolling to the right along y = 200 with markings that turn with it (a can's lid seen end
+ * on: a dark hole off the centre and a bright bar). spin = distance / r, so one turn every 2πr.
+ */
+const LID: Ball['rgb'] = [175, 175, 180];
+function rolling(r: number, speed: number, x0 = 60) {
+  const pos = (f: number): Point => [x0 + speed * f, 200];
+  const ball = (f: number): Ball => ({ x: pos(f)[0], y: pos(f)[1], r, rgb: LID, spin: (pos(f)[0] - x0) / r });
+  return { pos, ball, frame: async (f: number) => scene([ball(f)], { seed: f + 1 }) };
+}
+
+/** Run over frames 1 to n - 1 from a mark at `at` on frame 0; marks less the true centre. */
+async function rollRun(rc: ReturnType<typeof rolling>, n: number, at: Point, track: TrackOptions = { centre: true }) {
+  const marks = new Map<number, Point>();
+  const res = await autotrack({
+    from: 0,
+    at,
+    steps: Array.from({ length: n - 1 }, (_, i) => i + 1),
+    stepSize: 1,
+    track,
+    frame: rc.frame,
+    existing: () => 'none',
+    onmark: (f, m) => marks.set(f, [m.x - rc.pos(f)[0], m.y - rc.pos(f)[1]]),
+    stopped: () => false,
+  });
+  return { res, marks };
+}
+
+/** Amplitude of the part of the errors that goes once round with the object's turn. */
+function oncePerTurn(marks: Map<number, Point>, spin: (f: number) => number, axis: 0 | 1): number {
+  let c = 0;
+  let s = 0;
+  for (const [f, e] of marks) {
+    c += e[axis] * Math.cos(spin(f));
+    s += e[axis] * Math.sin(spin(f));
+  }
+  return (2 * Math.hypot(c, s)) / marks.size;
+}
+
+describe('outline', () => {
+  it('finds the centre and size of a ball from a point off its centre', () => {
+    const f = scene([{ x: 300.4, y: 180.7, r: 20, rgb: RED }]);
+    const o = outlineAt(f, [305, 177], 20)!;
+    expect(Math.hypot(o.x - 300.4, o.y - 180.7)).toBeLessThan(0.3);
+    const mean = o.radii.reduce((a, b) => a + b, 0) / o.radii.length;
+    expect(Math.abs(mean - 20)).toBeLessThan(1);
+    expect(o.contrast).toBeGreaterThan(2);
+  });
+  it('is not pulled by markings inside the object, whichever way they have turned', () => {
+    for (const spin of [0, 1, 2, 3, 4, 5]) {
+      const f = scene([{ x: 300, y: 180, r: 30, rgb: LID, spin }]);
+      const o = outlineAt(f, [300, 180], 30)!;
+      expect(Math.hypot(o.x - 300, o.y - 180)).toBeLessThan(0.4);
+    }
+  });
+  it('bridges the part of the outline outside the frame', () => {
+    const f = scene([{ x: 30, y: 180, r: 25, rgb: RED }]);
+    const o = outlineAt(f, [30, 180], 25)!;
+    expect(Math.hypot(o.x - 30, o.y - 180)).toBeLessThan(1);
+  });
+  it('the centroid of a circle drawn round a point off its centre is the circle’s centre', () => {
+    // A circle of radius 10 centred at (3, -2), as distances along 48 rays from the origin.
+    const radii = Array.from({ length: 48 }, (_, k) => {
+      const t = (2 * Math.PI * k) / 48;
+      const b = 3 * Math.cos(t) - 2 * Math.sin(t);
+      return b + Math.sqrt(b * b - (9 + 4 - 100));
+    });
+    const c = polygonCentroid(radii)!;
+    expect(c[0]).toBeCloseTo(3, 1);
+    expect(c[1]).toBeCloseTo(-2, 1);
+  });
+});
+
+describe('autotrack on turning objects, following the centre of the outline', { timeout: 60_000 }, () => {
+  it('follows the centre of a rolling disc, with no wobble as its markings turn', async () => {
+    const rc = rolling(25, 5);
+    const spin = (f: number) => (rc.pos(f)[0] - 60) / 25;
+    expect(createTracker(await rc.frame(0), rc.pos(0), undefined, { centre: true })?.centred).toBe(true);
+    const { res, marks } = await rollRun(rc, 80, rc.pos(0)); // 400 px: over two and a half turns
+    expect(res.end).toBe('end');
+    expect(marks.size).toBe(79);
+    const err = [...marks.values()].map((e) => Math.hypot(e[0], e[1]));
+    expect(Math.sqrt(err.reduce((s, e) => s + e * e, 0) / err.length)).toBeLessThan(0.5);
+    expect(Math.max(...err)).toBeLessThan(1.2);
+    expect(oncePerTurn(marks, spin, 0)).toBeLessThan(0.25);
+    expect(oncePerTurn(marks, spin, 1)).toBeLessThan(0.25);
+  });
+
+  it('keeps the offset of a mark placed off the centre of a rolling disc', async () => {
+    const rc = rolling(25, 5);
+    const off: Point = [3.5, -2.5];
+    const { marks } = await rollRun(rc, 60, [rc.pos(0)[0] + off[0], rc.pos(0)[1] + off[1]]);
+    expect(marks.size).toBe(59);
+    for (const e of marks.values()) expect(Math.hypot(e[0] - off[0], e[1] - off[1])).toBeLessThan(1.2);
+  });
+
+  it('stays on the axle of a wheel spinning in place', async () => {
+    const frame = async (f: number) => scene([{ x: 320, y: 180, r: 30, rgb: LID, spin: 0.35 * f }], { seed: f + 1 });
+    const marks: Point[] = [];
+    await autotrack({ from: 0, at: [320, 180], steps: Array.from({ length: 40 }, (_, i) => i + 1), stepSize: 1, track: { centre: true }, frame, existing: () => 'none', onmark: (_, m) => marks.push([m.x, m.y]), stopped: () => false });
+    expect(marks).toHaveLength(40);
+    for (const m of marks) expect(Math.hypot(m[0] - 320, m[1] - 180)).toBeLessThan(0.8);
+  });
+
+  it('does not follow the outline when the object has none (a mark on the background)', () => {
+    for (const at of [[300, 180], [100, 100], [500, 250], [200, 300]] as Point[]) expect(createTracker(scene([]), at, 20, { centre: true })?.centred).toBe(false);
+  });
+
+  it('is off unless asked for', async () => {
+    const rc = rolling(25, 5);
+    expect(createTracker(await rc.frame(0), rc.pos(0))?.centred).toBe(false);
+  });
+});
+

@@ -76,6 +76,10 @@ export interface Track {
   /** Marker shape chosen by the student; absent (older files): the colour's own shape. */
   shape?: string;
   massKg?: number;
+  /** The autotracker marks the centre of the object's outline, keeping the student's offset from
+   *  it, rather than where the template matches: for a rolling or spinning object, whose turning
+   *  markings pull a template round with them. Absent: off. */
+  centre?: boolean;
   /** Marks keyed by frame index, sub-pixel floats (FR-TRK-05). */
   marks: Record<string, Point>;
   overlays: { trail: boolean; velocity: boolean; acceleration: boolean };
@@ -203,6 +207,7 @@ export function validateProject(p: Project): void {
   }
   for (const tr of p.tracks) {
     if (!isObject(tr) || typeof tr.id !== 'string' || !isObject(tr.marks)) fail('track');
+    if (tr.centre !== undefined && typeof tr.centre !== 'boolean') fail('track');
     for (const [frame, pt] of Object.entries(tr.marks)) {
       if (!/^\d+$/.test(frame) || !isPoint(pt)) fail('mark');
     }

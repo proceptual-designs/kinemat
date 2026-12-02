@@ -220,5 +220,24 @@ test.describe('Track step', () => {
     await expect(page.getByRole('radio', { name: 'Red' })).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByRole('radio', { name: 'Square' })).toHaveAttribute('aria-checked', 'false');
   });
+
+  test('a track can autotrack the centre of a rolling object: saved with the track, one undo step', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await openCounter(page);
+    await clickVideo(page, 0.3, 0.5);
+    const options = page.getByRole('button', { name: 'Track options' });
+    const centre = page.getByRole('checkbox', { name: 'Autotrack the centre of a rolling or spinning object' });
+    await options.click();
+    await expect(centre).not.toBeChecked();
+    await expect(centre).toHaveAccessibleDescription(/stay at its middle/);
+    await centre.check();
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await options.click();
+    await expect(centre).toBeChecked();
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.getByRole('button', { name: /^Undo/ }).click();
+    await options.click();
+    await expect(centre).not.toBeChecked();
+  });
 });
 

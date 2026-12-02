@@ -7,7 +7,7 @@
  * and on the synthetic scenes in the tests.
  */
 import type { Point } from '../project/schema';
-import { createTracker, predict, searchRadius, type Frame, type Match } from './autotrack';
+import { createTracker, predict, searchRadius, type Frame, type Match, type TrackOptions } from './autotrack';
 
 /** Consecutive steps without a match before the run gives up. */
 export const MAX_MISSES = 5;
@@ -40,6 +40,8 @@ export interface RunOptions {
   stopped(): boolean;
   /** Object radius, if known. */
   radius?: number;
+  /** How to follow the object (turning, centring). */
+  track?: TrackOptions;
 }
 
 export interface RunResult {
@@ -53,7 +55,7 @@ export interface RunResult {
 
 export async function autotrack(o: RunOptions): Promise<RunResult> {
   const first = await o.frame(o.from);
-  const tracker = createTracker(first, o.at, o.radius);
+  const tracker = createTracker(first, o.at, o.radius, o.track);
   if (!tracker) return { end: 'edge', frame: o.from, marked: 0, uncertain: 0, radius: 0 };
   const r = tracker.radius;
   // Time in steps, reversed going backward, so the prediction always looks at "earlier" marks.
