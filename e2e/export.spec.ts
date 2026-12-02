@@ -121,3 +121,36 @@ test.describe('Export step', () => {
     await expect(page.getByText(/This is not a Kinemat project file/)).toBeVisible();
   });
 });
+
+test.describe('Export step, file ready after a refused share', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'Chromium only');
+
+  test('a project file whose share sheet was refused offers Download first, and Share (FR-PRJ-05)', async ({ page }) => {
+    // A phone that can share files, but refuses because preparing the file outlasted the tap.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+      Object.defineProperty(navigator, 'share', {
+        value: async () => {
+          throw new DOMException('The tap has expired', 'NotAllowedError');
+        },
+        configurable: true,
+      });
+    });
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto('/');
+    const mp4 = await makeCounterMp4(page);
+    test.skip(mp4 === null, 'This browser cannot encode H.264');
+    await chooseVideo(page, { name: 'counter.mp4', mimeType: 'video/mp4', buffer: mp4! });
+    await expect(page.getByRole('slider', { name: /Video/ })).toBeVisible();
+    await page.getByRole('button', { name: /^6\. Export/ }).click();
+    await page.getByRole('button', { name: /Whole project/ }).click();
+
+    await expect(page.getByText('counter.kinemat is ready')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Share counter.kinemat' })).toBeVisible();
+    const dl = await save(page, () => page.getByRole('button', { name: 'Download counter.kinemat' }).click());
+    expect(dl.name).toBe('counter.kinemat');
+    expect(dl.bytes.subarray(0, 2).toString()).toBe('PK');
+    await expect(page.getByText('counter.kinemat is ready')).toHaveCount(0);
+    await expect(page.getByText('counter.kinemat saved to Downloads')).toBeVisible();
+  });
+});
