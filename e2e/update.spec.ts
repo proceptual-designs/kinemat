@@ -230,7 +230,7 @@ test.describe('Kinemat menu and About', () => {
     await expect(page.locator('header .logo svg[data-beta]')).toHaveCount(beta ? 1 : 0);
     await page.goto(server.url + '/#/about');
     await expect(page.getByRole('heading', { name: 'Testing version' })).toHaveCount(beta ? 1 : 0);
-    if (beta) await expect(page.getByRole('link', { name: 'Kinemat (released version)' })).toHaveAttribute('href', 'https://kinemat.pages.dev/');
+    if (beta) await expect(page.getByRole('link', { name: 'Kinemat (released version)' })).toHaveAttribute('href', 'https://kinemat.app/');
   });
 
   test('Install appears where the browser offers it, and opens its dialog', async ({ page }) => {

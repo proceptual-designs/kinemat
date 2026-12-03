@@ -5,7 +5,7 @@ moving, mark where it is frame by frame, and get position, velocity and accelera
 equations. It runs in the browser on phones, tablets, Chromebooks and laptops, and works offline after the first
 visit. Your videos never leave your device.
 
-- **Open it:** https://kinemat.pages.dev
+- **Open it:** https://kinemat.app
 - **The Kinemat menu:** the ☰ button at the top of every screen (with the word *Kinemat* on Home). It holds
   Settings, About, this guide and *Check for updates*.
 - **Install it (optional):** choose *Install Kinemat as an app* in the **Kinemat** menu, or use your browser's *Add to
