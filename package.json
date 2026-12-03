@@ -1,6 +1,6 @@
 {
   "name": "kinemat",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "private": true,
   "description": "Free, open, offline-first video motion analysis for the classroom. Web and mobile first.",
   "license": "MIT",
