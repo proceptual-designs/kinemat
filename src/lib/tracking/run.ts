@@ -7,14 +7,16 @@
  * and on the synthetic scenes in the tests.
  */
 import type { Point } from '../project/schema';
-import { createTracker, predict, searchRadius, type Frame, type Match, type TrackOptions } from './autotrack';
+import { createTracker, predict, searchRadius, SURE, type Frame, type Match, type TrackOptions } from './autotrack';
 
 /** Consecutive steps without a match before the run gives up. */
 export const MAX_MISSES = 5;
 /** A match this far below the run's recent scores is flagged for checking. */
 export const DROP = 0.15;
 
-export type RunEnd = 'end' | 'lost' | 'left' | 'mark' | 'stopped' | 'edge';
+/** How a run ended. 'ambiguous': two look-alikes the motion could not tell apart (the object is
+ *  in view, but which one it is is not clear). */
+export type RunEnd = 'end' | 'lost' | 'ambiguous' | 'left' | 'mark' | 'stopped' | 'edge';
 
 export interface RunOptions {
   /** The frame of the student's mark, and the mark. */
@@ -75,6 +77,12 @@ export async function autotrack(o: RunOptions): Promise<RunResult> {
   /** The object was predicted at the edge of the view when it was first missed: it is leaving, not lost. */
   let atEdge = false;
   let last = o.from;
+  /** After a jump (found again more than 3 radii from the prediction): the run may now be on
+   *  something else, so its marks stay flagged until a sure match (FR-TRK-06). Not until one as
+   *  good as before the jump: a wrong jump (a can to a patch of floor, a still cart to a spot 71 px
+   *  away) matched just as well as the run had, so a run that never matches surely stays flagged
+   *  after a jump. A sure match on an identical object also clears it: only the jump is flagged. */
+  let doubt = false;
   for (const f of o.steps) {
     if (o.stopped()) return { end: 'stopped', frame: last, marked, uncertain, radius: r };
     if (o.existing(f) === 'hand') return { end: 'mark', frame: f, marked, uncertain, radius: r };
@@ -83,9 +91,13 @@ export async function autotrack(o: RunOptions): Promise<RunResult> {
     const fr = await o.frame(f);
     if (o.stopped()) return { end: 'stopped', frame: last, marked, uncertain, radius: r };
     if (p.x < -r || p.y < -r || p.x > fr.width + r || p.y > fr.height + r) return { end: 'left', frame: last, marked, uncertain, radius: r };
-    const m = tracker.step(fr, [p.x, p.y], searchRadius(r, p.speed, misses));
+    const m = tracker.step(fr, [p.x, p.y], searchRadius(r, p.speed, misses), misses, searchRadius(r, p.speed, 0));
     last = f;
     o.onstep?.(f);
+    // Two look-alikes the motion cannot tell apart: whichever the run took next could be the other
+    // one, so it stops here, leaving the rest for the student (FR-TRK-06). After misses, the object
+    // was lost first.
+    if (m.ambiguous) return { end: misses ? (atEdge ? 'left' : 'lost') : 'ambiguous', frame: misses ? (atEdge ? last : firstMiss) : f, marked, uncertain, radius: r };
     if (m.found) {
       // Found again (wider or by colour): already flagged, and its score says nothing about the run.
       const refound = m.uncertain;
@@ -93,7 +105,11 @@ export async function autotrack(o: RunOptions): Promise<RunResult> {
         const typical = [...recent].sort((a, b) => a - b)[recent.length >> 1]!;
         if (m.score < typical - DROP) m.uncertain = true;
       }
-      if (!refound) {
+      if (m.jumped && Math.hypot(m.x - p.x, m.y - p.y) > 3 * r) doubt = true;
+      else if (doubt && m.score >= SURE) doubt = false;
+      else if (doubt) m.uncertain = true;
+      // Scores from marks in doubt may be on something else: they do not set the run's typical score.
+      if (!refound && !doubt) {
         recent.push(m.score);
         if (recent.length > 15) recent.shift();
       }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { polyfit } from '../analysis/fit';
 import type { Point } from '../project/schema';
-import { createTracker, estimateRadius, outlineAt, polygonCentroid, predict, searchRadius, type TrackOptions } from './autotrack';
+import { createTracker, estimateRadius, outlineAt, polygonCentroid, predict, runnerUp, searchRadius, type TrackOptions } from './autotrack';
 import { autotrack, MAX_MISSES, type RunOptions } from './run';
 import { scene, type Ball } from './testing/scene';
 
@@ -70,6 +70,24 @@ describe('predict', () => {
   });
 });
 
+describe('runnerUp', () => {
+  const map = (W: number, H: number, v: (x: number, y: number) => number) => {
+    const out = new Float32Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) out[y * W + x] = v(x, y);
+    return { out, W, H };
+  };
+  const cone = (x: number, y: number) => 1 - 0.1 * Math.hypot(x - 5, y - 5);
+  it('finds a second peak inside the map', () => {
+    const m = map(11, 11, (x, y) => Math.max(cone(x, y), 0.8 - 0.2 * Math.hypot(x - 8, y - 2)));
+    expect(runnerUp(m, 100, 200, 105, 205, 2)).toEqual({ x: 108, y: 202, score: expect.closeTo(0.8, 6) });
+  });
+  it('does not take a slope running out of the map for a peak', () => {
+    // Rising towards the left edge (something outside the map), and the best peak's own slope.
+    const m = map(11, 11, (x, y) => Math.max(cone(x, y), 0.75 - 0.05 * x));
+    expect(runnerUp(m, 0, 0, 5, 5, 2)).toBeNull();
+  });
+});
+
 // These decode-free runs take 1 to 8 s each; on a busy machine (the build or the e2e suite running
 // alongside) they passed the default 5 s limit and failed for no fault of the tracker.
 describe('autotrack on synthetic video', { timeout: 30_000 }, () => {
@@ -126,6 +144,209 @@ describe('autotrack on synthetic video', { timeout: 30_000 }, () => {
     expect(marks.has(8) || marks.has(9)).toBe(false);
     expect(marks.has(10)).toBe(true);
     expect(max).toBeLessThan(0.5);
+  });
+
+  it('leaves a gap, not the look-alike, when the object goes behind something and an identical one is in view', async () => {
+    // The ball rolls behind a post (x 300 to 360) and comes out; an identical ball sits still on a
+    // shelf further on. The run must not jump to the shelf ball while the ball is hidden (FR-TRK-06).
+    const post = (x: number, y: number): [number, number, number] => (x > 300 && x < 360 ? [70, 60, 50] : [200 + 10 * Math.sin(y / 7), 205, 190]);
+    const shelf: Point = [520, 120];
+    const pos = (f: number): Point => [180 + 9 * f, 250];
+    const hidden = (f: number) => pos(f)[0] > 290 && pos(f)[0] < 370;
+    const frame = async (f: number) => {
+      const balls: Ball[] = [{ x: shelf[0], y: shelf[1], r: 12, rgb: RED }];
+      if (!hidden(f)) balls.push({ x: pos(f)[0], y: pos(f)[1], r: 12, rgb: RED });
+      return scene(balls, { background: post, seed: f + 1 });
+    };
+    const marks = new Map<number, Point>();
+    const res = await autotrack({ from: 0, at: pos(0), steps: Array.from({ length: 39 }, (_, i) => i + 1), stepSize: 1, frame, existing: () => 'none', onmark: (f, m) => marks.set(f, [m.x, m.y]), stopped: () => false });
+    for (const [f, m] of marks) expect(Math.hypot(m[0] - pos(f)[0], m[1] - pos(f)[1])).toBeLessThan(2);
+    // Every step up to the post is marked, none after it: the run stops at the first hidden step.
+    const firstHidden = 13;
+    expect(hidden(firstHidden) && !hidden(firstHidden - 1)).toBe(true);
+    expect([...marks.keys()].sort((a, b) => a - b)).toEqual(Array.from({ length: firstHidden - 1 }, (_, i) => i + 1));
+    expect(res.end).toBe('lost');
+    expect(res.frame).toBe(firstHidden);
+  });
+
+  it('after a miss, does not take a look-alike beyond 8 radii of the prediction', async () => {
+    // A fast ball (30 px a step) is hidden for 4 steps, and an identical ball comes into view 110 px
+    // from where it is expected. The search grows with each miss, past 8 radii (96 px), but the
+    // other ball is not taken for it.
+    const pos = (f: number): Point => [100 + 30 * f, 200];
+    const hidden = (f: number) => f >= 6 && f < 10;
+    const frame = async (f: number) => scene([...(f >= 8 ? [{ x: 370, y: 310, r: 12, rgb: RED }] : []), ...(hidden(f) ? [] : [{ x: pos(f)[0], y: pos(f)[1], r: 12, rgb: RED }])], { seed: f + 1 });
+    const marks = new Map<number, { p: Point; uncertain: boolean }>();
+    await autotrack({ from: 0, at: pos(0), steps: Array.from({ length: 13 }, (_, i) => i + 1), stepSize: 1, frame, existing: () => 'none', onmark: (f, m) => marks.set(f, { p: [m.x, m.y], uncertain: m.uncertain }), stopped: () => false });
+    for (const [f, m] of marks) {
+      expect(hidden(f)).toBe(false);
+      expect(Math.hypot(m.p[0] - pos(f)[0], m.p[1] - pos(f)[1])).toBeLessThan(2);
+    }
+    expect(marks.has(10)).toBe(true);
+  });
+
+  it('takes a clearly better far match over clutter at the prediction, and flags it', async () => {
+    // The ball jumps 90 px; a smaller, marked ball of the same colour appears where it was,
+    // matching well enough to pass, but much worse than the ball itself.
+    const pos = (f: number): Point => (f < 5 ? [150, 200] : [150 + 90, 200 + 30]);
+    const clutter = (f: number): Ball[] => (f < 5 ? [] : [{ x: 150, y: 200, r: 12, rgb: RED, spin: 1 }]);
+    const { marks, max } = await follow(pos, 10, 15, {}, clutter);
+    expect(marks.size).toBe(9);
+    expect(max).toBeLessThan(0.5);
+    expect(marks.get(5)!.uncertain).toBe(true);
+  });
+
+  it('finds a jump to an object whose colour has changed slowly since the first mark', async () => {
+    // The light changes: a still ball turns from red to grey-green over 20 steps (far more than the
+    // jump colour limit from its first colour), then jumps 90 px. Red lines on the background keep
+    // its colour from standing out, so only the jump's colour check looks at it.
+    const rgb = (f: number): Ball['rgb'] => {
+      const k = Math.min(1, f / 20);
+      return [220 - 100 * k, 60 + 110 * k, 50 + 100 * k];
+    };
+    const pos = (f: number): Point => (f < 24 ? [150, 200] : [150 + 90, 200 + 30]);
+    const bg = (x: number): [number, number, number] => (x % 12 < 2 ? [220, 60, 50] : [20, 20, 20]);
+    const frame = async (f: number) => scene([{ x: pos(f)[0], y: pos(f)[1], r: 12, rgb: rgb(f) }], { seed: f + 1, background: bg });
+    const marks = new Map<number, { p: Point; uncertain: boolean }>();
+    const res = await autotrack({ from: 0, at: pos(0), steps: Array.from({ length: 27 }, (_, i) => i + 1), stepSize: 1, frame, existing: () => 'none', onmark: (f, m) => marks.set(f, { p: [m.x, m.y], uncertain: m.uncertain }), stopped: () => false });
+    expect(res.end).toBe('end');
+    expect(marks.get(24)!.uncertain).toBe(true);
+    for (const [f, m] of marks) expect(Math.hypot(m.p[0] - pos(f)[0], m.p[1] - pos(f)[1])).toBeLessThan(2);
+  });
+
+  it('keeps to its own ball when an identical one rolls up and touches it', async () => {
+    // Ball A rolls right and stops against B, which then rolls on (a head-on collision of equal
+    // balls). The run on A must not carry on with B: A stays where it stopped.
+    const r = 12;
+    const hit = 12;
+    const ax = (f: number) => 100 + 10 * Math.min(f, hit);
+    const bx = (f: number) => 100 + 10 * hit + 2 * r + 10 * Math.max(0, f - hit);
+    const frame = async (f: number) => scene([{ x: ax(f), y: 200, r, rgb: RED }, { x: bx(f), y: 200, r, rgb: RED }], { seed: f + 1 });
+    const marks = new Map<number, { p: Point; uncertain: boolean }>();
+    await autotrack({ from: 0, at: [ax(0), 200], steps: Array.from({ length: 29 }, (_, i) => i + 1), stepSize: 1, frame, existing: () => 'none', onmark: (f, m) => marks.set(f, { p: [m.x, m.y], uncertain: m.uncertain }), stopped: () => false });
+    // Every mark is on A, or flagged for checking: never on B unflagged.
+    for (const [f, m] of marks) if (!m.uncertain) expect(Math.abs(m.p[0] - ax(f))).toBeLessThan(2);
+    expect(marks.size).toBeGreaterThanOrEqual(hit);
+  });
+
+  it('follows a ball struck from rest away from an identical ball resting beside it', async () => {
+    // A rests against B for 5 frames, then leaps 2.2 radii away from B in one frame: A's new place
+    // and B are about as far from the prediction (A's old place). B has not moved, so it is not A.
+    const r = 12;
+    const ax = (f: number) => (f < 5 ? 200 : 200 - 2.2 * r - 12 * (f - 5));
+    const frame = async (f: number) => scene([{ x: ax(f), y: 200, r, rgb: RED }, { x: 200 + 2 * r + 2, y: 200, r, rgb: RED }], { seed: f + 1 });
+    const marks = new Map<number, { p: Point; uncertain: boolean }>();
+    await autotrack({ from: 0, at: [200, 200], steps: Array.from({ length: 11 }, (_, i) => i + 1), stepSize: 1, frame, existing: () => 'none', onmark: (f, m) => marks.set(f, { p: [m.x, m.y], uncertain: m.uncertain }), stopped: () => false });
+    expect(marks.size).toBe(11);
+    for (const [f, m] of marks) expect(Math.abs(m.p[0] - ax(f))).toBeLessThan(1);
+  });
+
+  it('knows a ball resting against it when it is struck, even after sure matches', async () => {
+    // As above, but A leaps 2.4 radii and its markings show once it moves, so B, still where it
+    // was, matches better and is about as near the prediction. B was beside A on every step (2
+    // radii away, outside the small search of a sure match), so it is known not to be A.
+    const r = 12;
+    const ax = (f: number) => (f < 5 ? 200 : 200 - 2.4 * r - 12 * (f - 5));
+    const frame = async (f: number) => scene([{ x: ax(f), y: 200, r, rgb: RED, spin: f < 5 ? undefined : 1 }, { x: 200 + 2 * r + 2, y: 200, r, rgb: RED }], { seed: f + 1 });
+    const marks = new Map<number, Point>();
+    await autotrack({ from: 0, at: [200, 200], steps: Array.from({ length: 11 }, (_, i) => i + 1), stepSize: 1, frame, existing: () => 'none', onmark: (f, m) => marks.set(f, [m.x, m.y]), stopped: () => false });
+    expect(marks.size).toBe(11);
+    for (const [f, m] of marks) expect(Math.abs(m[0] - ax(f))).toBeLessThan(1);
+  });
+
+  it('never keeps a ball resting against it unflagged, even when that ball is nearer the prediction', async () => {
+    // As above, but A leaps 3 radii, so B (still, 2 radii from A's old place) is nearer the
+    // prediction than A and matches better. B stood there on the last step, so it is not A: the
+    // run either follows A or flags the mark, never B unflagged.
+    const r = 12;
+    const ax = (f: number) => (f < 5 ? 200 : 200 - 3 * r - 12 * (f - 5));
+    const bx = 200 + 2 * r + 2;
+    const frame = async (f: number) => scene([{ x: ax(f), y: 200, r, rgb: RED, spin: f < 5 ? undefined : 1 }, { x: bx, y: 200, r, rgb: RED }], { seed: f + 1 });
+    const marks = new Map<number, { p: Point; uncertain: boolean }>();
+    await autotrack({ from: 0, at: [200, 200], steps: Array.from({ length: 11 }, (_, i) => i + 1), stepSize: 1, frame, existing: () => 'none', onmark: (f, m) => marks.set(f, { p: [m.x, m.y], uncertain: m.uncertain }), stopped: () => false });
+    expect(marks.size).toBeGreaterThanOrEqual(5);
+    for (const [, m] of marks) if (Math.abs(m.p[0] - bx) < r) expect(m.uncertain).toBe(true);
+  });
+
+  it('does not jump to a ball of another colour when its own is hidden', async () => {
+    // A magenta ball vanishes; a cyan one sits 90 px away. A template matches the shading of either
+    // (ZNCC ignores each channel's level), so a far jump must also match the colour.
+    const pos = (f: number): Point => [150 + 4 * f, 200];
+    const frame = async (f: number) => scene([...(f < 6 ? [{ x: pos(f)[0], y: pos(f)[1], r: 12, rgb: [200, 40, 140] as Ball['rgb'] }] : []), { x: 260, y: 260, r: 12, rgb: [40, 170, 190] }], { seed: f + 1 });
+    const marks = new Map<number, Point>();
+    const res = await autotrack({ from: 0, at: pos(0), steps: Array.from({ length: 14 }, (_, i) => i + 1), stepSize: 1, frame, existing: () => 'none', onmark: (f, m) => marks.set(f, [m.x, m.y]), stopped: () => false });
+    expect([...marks.keys()].every((f) => f < 6)).toBe(true);
+    expect(res.end).toBe('lost');
+  });
+
+  it('does not let a weak match of another colour open a jump to a ball of that colour', async () => {
+    // A magenta ball; on frame 6 only a smaller blue-grey blob is where the motion expects it (a weak
+    // match on something else, like a pendulum's arm), then nothing. A cyan ball sits 70 px away:
+    // its colour is near the blob's but far from the ball's, so it must not be taken for the ball.
+    // Magenta lines on the background keep the ball's colour from standing out, as a small dot's does.
+    const pos = (f: number): Point => [150 + 4 * f, 200];
+    const frame = async (f: number) => {
+      const balls: Ball[] = [{ x: 225, y: 250, r: 12, rgb: [40, 170, 190] }];
+      if (f < 6) balls.push({ x: pos(f)[0], y: pos(f)[1], r: 12, rgb: [200, 40, 140] });
+      else if (f === 6) balls.push({ x: pos(f)[0], y: pos(f)[1], r: 9, rgb: [60, 140, 170] });
+      return scene(balls, { seed: f + 1, background: (_x, y) => (y % 12 < 2 ? [200, 40, 140] : [20, 20, 20]) });
+    };
+    const marks = new Map<number, Point>();
+    const res = await autotrack({ from: 0, at: pos(0), steps: Array.from({ length: 14 }, (_, i) => i + 1), stepSize: 1, frame, existing: () => 'none', onmark: (f, m) => marks.set(f, [m.x, m.y]), stopped: () => false });
+    expect(marks.size).toBeGreaterThanOrEqual(5);
+    for (const [, m] of marks) expect(Math.hypot(m[0] - 225, m[1] - 250)).toBeGreaterThan(24);
+    expect(res.end).toBe('lost');
+  });
+
+  it('flags a weak match more than 3 radii from the prediction, even within the search', async () => {
+    // A fast object is searched for well beyond 3 radii, and the search can reach something else
+    // beside it (the background beside a whipping pendulum). A match that far off and not sure is
+    // a jump: flagged, like one found by a wider search.
+    const bg = (_x: number, y: number): [number, number, number] => (y % 12 < 2 ? [200, 40, 140] : [20, 20, 20]);
+    const tr = createTracker(scene([{ x: 200, y: 200, r: 9, rgb: [200, 40, 140], spin: 0 }], { seed: 1, background: bg }), [200, 200], 9)!;
+    const m = tr.step(scene([{ x: 220, y: 165, r: 9, rgb: [200, 40, 140], spin: 0.9 }], { seed: 2, background: bg }), [220, 200], 40, 0);
+    expect(m.found).toBe(true);
+    expect(m.score).toBeLessThan(0.8);
+    expect(m.uncertain).toBe(true);
+  });
+
+  it('finds a small fast ball again after a missed frame and a bounce', async () => {
+    // A ball of radius 5 at 40 px a step is hidden on frame 6 and has bounced by frame 7, 50 px from
+    // the prediction: beyond 8 radii, but within twice the search at its speed.
+    const pos = (f: number): Point | null => (f < 6 ? [60 + 40 * f, 300] : f === 6 ? null : [60 + 40 * f, 250 - 20 * (f - 7)]);
+    const marks = new Map<number, { p: Point; uncertain: boolean }>();
+    const res = await autotrack({ from: 0, at: pos(0)!, steps: Array.from({ length: 10 }, (_, i) => i + 1), stepSize: 1, frame: async (f) => scene(pos(f) ? [{ x: pos(f)![0], y: pos(f)![1], r: 5, rgb: RED }] : [], { seed: f + 1 }), existing: () => 'none', onmark: (f, m) => marks.set(f, { p: [m.x, m.y], uncertain: m.uncertain }), stopped: () => false });
+    expect(res.end).toBe('end');
+    expect(marks.get(7)!.uncertain).toBe(true);
+    for (const [f, m] of marks) expect(Math.hypot(m.p[0] - pos(f)![0], m.p[1] - pos(f)![1])).toBeLessThan(2);
+  });
+
+  it('flags every mark after a jump until a sure match', async () => {
+    // A ball vanishes after frame 5; a smaller ball of the same colour, 60 px away, rolls on. The
+    // run may jump to it (flagged), but it matches only weakly, so none of its marks is trusted.
+    const pos = (f: number): Point => [150 + 4 * f, 200];
+    const other = (f: number): Point => [200 + 3 * f, 250];
+    const frame = async (f: number) => scene(f < 6 ? [{ x: pos(f)[0], y: pos(f)[1], r: 12, rgb: RED }] : [{ x: other(f)[0], y: other(f)[1], r: 8, rgb: RED }], { seed: f + 1, background: (_x, y) => (y % 12 < 2 ? RED : [20, 20, 20]) });
+    const marks = new Map<number, { p: Point; uncertain: boolean; score: number }>();
+    await autotrack({ from: 0, at: pos(0), steps: Array.from({ length: 16 }, (_, i) => i + 1), stepSize: 1, frame, existing: () => 'none', onmark: (f, m) => marks.set(f, { p: [m.x, m.y], uncertain: m.uncertain, score: m.score }), stopped: () => false });
+    const onOther = [...marks].filter(([f]) => f >= 6);
+    expect(onOther.length).toBeGreaterThan(0); // it did jump: the case this test is about
+    for (const [, m] of onOther) expect(m.uncertain).toBe(true);
+  });
+
+  it('stops rather than guess when two identical balls are equally likely', async () => {
+    // One ball, still; then two identical balls, one each side of it and equally far from the
+    // prediction: neither is nearer, and they match equally well.
+    const r = 12;
+    const frame = async (f: number) => {
+      const balls: Ball[] = f < 6 ? [{ x: 200, y: 200, r, rgb: RED }] : [{ x: 200 - 20, y: 200, r, rgb: RED }, { x: 200 + 20, y: 200, r, rgb: RED }];
+      return scene(balls, { seed: f + 1 });
+    };
+    const marks = new Map<number, Point>();
+    const res = await autotrack({ from: 0, at: [200, 200], steps: Array.from({ length: 11 }, (_, i) => i + 1), stepSize: 1, frame, existing: () => 'none', onmark: (f, m) => marks.set(f, [m.x, m.y]), stopped: () => false });
+    expect(res.end).toBe('ambiguous');
+    expect(res.frame).toBe(6);
+    expect([...marks.keys()].every((f) => f < 6)).toBe(true);
   });
 
   it('stops when the object leaves the view', async () => {

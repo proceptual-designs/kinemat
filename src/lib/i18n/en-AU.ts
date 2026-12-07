@@ -367,6 +367,7 @@ export const enAU = {
   'auto.stepLost': 'Could not find the object on frame {f}. Mark it there, or change the tracker size.',
   'auto.stepEnd': 'This is the last step of the clip.',
   'auto.stepLeft': 'The object leaves the view on the next step.',
+  'auto.stepAmbiguous': 'Two objects that look the same are too close to tell apart on frame {f}. Mark it there by hand.',
   'auto.stop': 'Stop',
   'auto.stopLabel': 'Stop autotracking',
   'auto.running': 'Autotracking…',
@@ -380,6 +381,7 @@ export const enAU = {
   'auto.failed': 'Autotrack stopped after {n} frames: {message}',
   'auto.atMark': 'It stopped at your mark on frame {f}.',
   'auto.lost': 'It lost the object at frame {f}: mark it there and autotrack again.',
+  'auto.ambiguous': 'At frame {f}, two objects that look the same were too close to tell apart: mark it there by hand and autotrack again.',
   'auto.checkOne': '1 mark to check.',
   'auto.checkMany': '{c} marks to check.',
 

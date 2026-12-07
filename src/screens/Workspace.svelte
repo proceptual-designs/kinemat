@@ -682,6 +682,7 @@
         index = r.frame;
         if (flagged.has(r.frame)) toast(t('auto.checkOne'));
       } else if (r.end === 'left') toast(t('auto.stepLeft'));
+      else if (r.end === 'ambiguous') toast(t('auto.stepAmbiguous', { f: r.frame }));
       else toast(t('auto.stepLost', { f: ahead[0]! }));
       if (!(r && (r.end === 'end' || r.end === 'mark'))) index = from;
       return;
@@ -695,12 +696,12 @@
     const parts = [
       failed ? t('auto.failed', { n, message: failed }) : stopped ? t('auto.stopped', { n }) : n ? t('auto.done', { n, a: span[0]!, b: span[1]! }) : t('auto.none'),
     ];
-    const lostAll = results.filter((r) => r.end === 'lost');
+    const lostAll = results.filter((r) => r.end === 'lost' || r.end === 'ambiguous');
     const lost = lostAll[0];
     const atMark = results.filter((r) => r.end === 'mark').map((r) => r.frame);
     if (!stopped && !failed) {
       for (const f of atMark) parts.push(t('auto.atMark', { f }));
-      for (const r of lostAll) parts.push(t('auto.lost', { f: r.frame }));
+      for (const r of lostAll) parts.push(t(r.end === 'ambiguous' ? 'auto.ambiguous' : 'auto.lost', { f: r.frame }));
     }
     if (flagged.size) parts.push(flagged.size === 1 ? t('auto.checkOne') : t('auto.checkMany', { c: flagged.size }));
     // Undo from the notice only while the run is still the latest change (an undo or an edit may have stopped it).
