@@ -25,6 +25,7 @@
   import { clipFrames } from '../lib/project/clip';
   import { autotrack, type RunResult } from '../lib/tracking/run';
   import { frameReader } from '../lib/tracking/frames';
+  import { runSummary } from '../lib/tracking/summary';
   import { hiddenHints, hideHint } from '../lib/app/settings';
   import { estimateRadius, fittedRadius, templateHalf } from '../lib/tracking/autotrack';
   import { diag } from '../lib/app/diag.svelte';
@@ -691,21 +692,14 @@
       toast(t('auto.edge'));
       return;
     }
-    const n = run.marked;
     const stopped = !failed && (run.stop || results.some((r) => r.end === 'stopped') || editSeq !== seq);
-    const parts = [
-      failed ? t('auto.failed', { n, message: failed }) : stopped ? t('auto.stopped', { n }) : n ? t('auto.done', { n, a: span[0]!, b: span[1]! }) : t('auto.none'),
-    ];
-    const lostAll = results.filter((r) => r.end === 'lost' || r.end === 'ambiguous');
-    const lost = lostAll[0];
-    const atMark = results.filter((r) => r.end === 'mark').map((r) => r.frame);
-    if (!stopped && !failed) {
-      for (const f of atMark) parts.push(t('auto.atMark', { f }));
-      for (const r of lostAll) parts.push(t(r.end === 'ambiguous' ? 'auto.ambiguous' : 'auto.lost', { f: r.frame }));
-    }
-    if (flagged.size) parts.push(flagged.size === 1 ? t('auto.checkOne') : t('auto.checkMany', { c: flagged.size }));
+    const lost = results.find((r) => r.end === 'lost' || r.end === 'ambiguous');
+    // Frames in the run's range still without a mark: the gaps it left (FR-TRK-06).
+    const now = project.tracks.find((x) => x.id === id);
+    const gaps = run.marked && now ? frames.filter((f) => f >= span[0]! && f <= span[1]! && getMark(now, f) === undefined).length : 0;
+    const summary = runSummary({ marked: run.marked, span: [span[0]!, span[1]!], ends: results, gaps, toCheck: toCheck[id]!.length, stopped, failed: failed || undefined });
     // Undo from the notice only while the run is still the latest change (an undo or an edit may have stopped it).
-    toast(parts.join(' '), recorded && editSeq === seq ? undoIfLatest() : undefined);
+    toast(summary, recorded && editSeq === seq ? undoIfLatest() : undefined);
     // Back to the student's mark, or to where the object was lost.
     if (!stopped) index = lost && !failed ? lost.frame : from;
   }
