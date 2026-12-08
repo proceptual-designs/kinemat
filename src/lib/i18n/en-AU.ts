@@ -392,7 +392,7 @@ export const enAU = {
   'col.ax': 'x acceleration',
   'col.ay': 'y acceleration',
   'col.a': 'size of acceleration',
-  'col.s': 'path length',
+  'col.d': 'distance travelled',
   'fit.none': 'No fit',
   'fit.linear': 'Linear',
   'fit.quadratic': 'Quadratic',

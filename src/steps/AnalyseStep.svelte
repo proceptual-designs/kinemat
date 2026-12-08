@@ -23,7 +23,7 @@
 
   const LETTERS = ['A', 'B', 'C', 'D', 'E'];
   const SUP = ['', '', '²', '³', '⁴'];
-  const MEASURED = ['t', 'x', 'y', 's'];
+  const MEASURED = ['t', 'x', 'y', 'd'];
 
   let {
     source,
