@@ -258,6 +258,9 @@ and choose between `fake-indexeddb` (a dev dependency; ask first) and a Playwrig
   (semver) on `main` first, then `git push origin main:release` (fast-forward only; never force) and tag
   `v<version>`. Roll back in the Cloudflare dashboard or by moving `release` back. Builds from any other branch, and
   local builds, are testing builds: BETA icons and a note in About (`KINEMAT_CHANNEL=release` builds one without).
+  **Beta** (`beta.kinemat.app`) serves the `beta` branch (a Pages custom domain whose proxied CNAME points at
+  `beta.kinemat.pages.dev`), so it always shows the latest push there. To put a branch or commit on beta, even an
+  unmerged one: `git push -f origin <branch-or-commit>:beta`. Force pushes are fine here, never to `release`.
 - **Every commit Claude makes is reviewed first.** A PreToolUse hook (`.claude/settings.json`,
   `.claude/hooks/require-review.mjs`) blocks `git commit` until a review is recorded for the exact pending changes:
   run `/code-review` on the diff (use `git add -N` on new files so the reviewer sees them), fix real findings (or say
