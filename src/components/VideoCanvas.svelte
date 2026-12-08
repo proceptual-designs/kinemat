@@ -36,6 +36,7 @@
     ontoggleplay,
     overlay,
     hint,
+    mode,
     onhintdismiss,
     view = $bindable(NO_ZOOM),
     hand = $bindable(false),
@@ -56,6 +57,8 @@
     overlay?: Snippet;
     /** A short instruction just under the video (Scale, Axes, Track). */
     hint?: string;
+    /** A label on the video saying what a tap does there (the Track step's Autotrack mode). */
+    mode?: string;
     /** Put the hint away (swipe or ×); absent: it cannot be. */
     onhintdismiss?: () => void;
     view?: View;
@@ -264,9 +267,12 @@
     </div>
     {@render overlay?.()}
   </div>
-  <span class="badge" class:approx={source.approximateTiming} title={source.approximateTiming ? t('video.approxExplain') : undefined}>
-    {source.approximateTiming ? t('video.approx') : t('video.exact', { fps })}
-  </span>
+  <div class="badges">
+    <span class="badge" class:approx={source.approximateTiming} title={source.approximateTiming ? t('video.approxExplain') : undefined}>
+      {source.approximateTiming ? t('video.approx') : t('video.exact', { fps })}
+    </span>
+    {#if mode}<span class="badge mode">{mode}</span>{/if}
+  </div>
   <div class="tools">
     {#if view.zoom > 1.001}
       <button type="button" class="tool zoom" aria-label={t('video.zoomReset', { z: view.zoom.toFixed(1) })} onclick={() => (view = NO_ZOOM)}>{view.zoom.toFixed(1)}×</button>
@@ -297,11 +303,14 @@
   .stage.hand { cursor: grab; }
   /* In Hand mode every touch pans: nothing on the video takes it. */
   .stage.hand :global(.view svg *) { pointer-events: none !important; }
+  /* Top left, beside the timing badge, so the mode covers no more of the picture than it does. */
+  .badges { position: absolute; top: 8px; left: 8px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; }
   .badge {
-    position: absolute; top: 8px; left: 8px; padding: 3px 10px; border-radius: 12px;
+    padding: 3px 10px; border-radius: 12px; pointer-events: auto;
     background: rgba(0, 0, 0, 0.6); color: #e8eef2; font-size: 0.75rem;
   }
   .badge.approx { background: #fff3dc; color: #7a4500; font-weight: 700; }
+  .badge.mode { background: var(--brand); color: var(--on-brand); font-weight: 700; pointer-events: none; }
   .tools { position: absolute; top: 0; right: 0; display: flex; }
   .tool {
     min-width: var(--tap); height: var(--tap); padding: 0 8px; display: grid; place-items: center; border: 0; border-radius: 0;

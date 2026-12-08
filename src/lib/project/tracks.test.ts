@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Clip, Track } from './schema';
 import {
+  dropCheck,
+  mergeChecks,
+  runChecks,
+  withChecks,
   MAX_TRACKS,
   TRACK_STYLES,
   TRACK_COLOURS,
@@ -142,5 +146,29 @@ describe('track colours and markers chosen by the student', () => {
     for (let i = 0; i < 7; i++) tracks.push(newTrack(tracks, `t${i}`, `T${i}`)!);
     expect(new Set(tracks.map((t) => trackStyle(t).shape)).size).toBe(8);
     expect(newTrack(tracks, 'z', 'too many')).toBeNull();
+  });
+});
+
+describe('marks to check (FR-TRK-09)', () => {
+  const tr = { id: 't', name: 'ball', colour: '#000', marks: { '1': [0, 0], '2': [1, 1] }, overlays: { trail: true, velocity: false, acceleration: false } } as Track;
+  it('sets and drops flags, leaving the field out when empty', () => {
+    const a = withChecks(tr, [1, 2]);
+    expect(a.check).toEqual([1, 2]);
+    expect(dropCheck(a, 1).check).toEqual([2]);
+    expect('check' in dropCheck(dropCheck(a, 1), 2)).toBe(false);
+    expect(dropCheck(tr, 1)).toBe(tr);
+  });
+  it('undo takes the flags of changed marks from the restored state, others as they are now', () => {
+    // Now: 3 checked off, 5 flagged; restored: 3, 7 flagged; marks 3 and 5 unchanged, 7 changed.
+    expect(mergeChecks([5], [3, 7], (f) => f !== 7)).toEqual([5, 7]);
+    expect(mergeChecks([5, 7], [3], (f) => f !== 7)).toEqual([5]);
+  });
+  it("a run keeps earlier flags it did not search and flags only its own unsure marks", () => {
+    // Saved flags 10, 20 and 50; the run searched 50 to 53, marked 50 to 52 (unsure on 52), and
+    // the student's mark on 53 stopped it.
+    const searched = new Set([50, 51, 52, 53]);
+    expect(runChecks([10, 20, 50], searched, new Set([52]), (f) => f <= 52)).toEqual([10, 20, 52]);
+    // An undo during the run took its marks back (none are the run's now): the flags as they are.
+    expect(runChecks([10, 20, 50], searched, new Set([52]), () => false)).toEqual([10, 20, 50]);
   });
 });

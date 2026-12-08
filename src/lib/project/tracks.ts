@@ -87,6 +87,33 @@ export function removeMark(track: Track, frame: number): Track {
   return { ...track, marks };
 }
 
+/** The track with these frames to check (FR-TRK-09); an empty list leaves the field out. */
+export function withChecks(track: Track, list: readonly number[]): Track {
+  const { check, ...rest } = track;
+  void check;
+  return list.length ? { ...rest, check: [...list] } : rest;
+}
+
+/** The track without a check flag on this frame (its mark was placed, moved or deleted). */
+export function dropCheck(track: Track, frame: number): Track {
+  return track.check?.includes(frame) ? withChecks(track, track.check.filter((f) => f !== frame)) : track;
+}
+
+/** The frames to check after an undo or redo. A frame whose mark it changes takes its flag from
+ *  the restored state (`then`); every other frame keeps its flag as it is `now`, so a flag the
+ *  student has already checked does not come back. */
+export function mergeChecks(now: readonly number[], then: readonly number[], same: (f: number) => boolean): number[] {
+  return [...new Set([...now, ...then])].filter((f) => (same(f) ? now.includes(f) : then.includes(f))).sort((a, b) => a - b);
+}
+
+/** The frames to check after an autotrack run. A frame the run searched whose mark is still the
+ *  run's is flagged when the run was unsure of it; every other frame (not searched, or its mark
+ *  changed since, by an undo or the student) keeps its flag as it is now. */
+export function runChecks(now: readonly number[], searched: ReadonlySet<number>, unsure: ReadonlySet<number>, runs: (f: number) => boolean): number[] {
+  const mine = (f: number) => searched.has(f) && runs(f);
+  return [...new Set([...now, ...unsure])].filter((f) => (mine(f) ? unsure.has(f) : now.includes(f))).sort((a, b) => a - b);
+}
+
 /** Clip steps with a mark, in order. */
 export function markedSteps(track: Track, clip: Clip): number[] {
   return clipFrames(clip).filter((f) => getMark(track, f) !== undefined);

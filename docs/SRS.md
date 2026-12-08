@@ -233,7 +233,7 @@ A project is a small JSON document plus one media file. Raw marks are stored in 
 | Clip | start frame, end frame, step size, optional true frame rate, t = 0 step |
 | Calibration | two pixel points, real length with unit |
 | Axes | origin (pixels), angle (degrees), grid on or off |
-| Track | id, name, colour, marker shape, mass, marks by frame index, overlay switches, autotrack the centre (rolling or spinning objects) |
+| Track | id, name, colour, marker shape, mass, marks by frame index, overlay switches, autotrack the centre (rolling or spinning objects), frames the autotracker flagged to check |
 | Graph | x column, y column, tracks shown, fit range (shared by every shown track), view window, the length unit the range and window are in, velocity and acceleration estimator, residuals shown |
 | Fit | graph, track, family or expression, parameters, uncertainties, R squared (one per track on a graph; the range is the graph's) |
 | Custom column | name, formula, unit (P2) |

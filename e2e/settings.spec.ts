@@ -52,11 +52,11 @@ test.describe('Settings', () => {
     await box.uncheck();
     await openSampleTrack(page);
     await expect(page.getByRole('button', { name: 'Add track' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Autotrack/ })).toHaveCount(0);
+    await expect(page.getByRole('radio', { name: 'Autotrack' })).toHaveCount(0);
     await openSettings(page);
     await page.getByRole('checkbox', { name: /^Show the autotracker/ }).check();
     await openSampleTrack(page);
-    await expect(page.getByRole('button', { name: /^Autotrack/ })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Autotrack' })).toBeVisible();
   });
 
   test('each video decoder choice is kept, reaches the decoder, and still opens a video with exact frame times', async ({ page, browserName }) => {
@@ -141,7 +141,7 @@ test.describe('Settings', () => {
   test('the table rounds as chosen; exported data keeps every digit', async ({ page, browserName }) => {
     chromiumOnly(browserName);
     await openSettings(page);
-    await page.getByLabel('Values in the table').selectOption('dp4');
+    await page.getByLabel('Precision of values in the table').selectOption('dp4');
     await openSampleTrack(page);
     const v = page.getByRole('slider', { name: /Video/ });
     const box = (await page.locator('.frame canvas').boundingBox())!;
