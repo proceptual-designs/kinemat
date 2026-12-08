@@ -760,3 +760,39 @@ describe('autotrack on turning objects, following the centre of the outline', { 
   });
 });
 
+describe('a weak match', () => {
+  it('that is not sure is a miss when it is not the object’s colour', () => {
+    // A brownish ball where the red one is expected scores about 0.78: good enough for a match, not
+    // sure, and about 80 from the object's colour (a blurred pendulum tip over its still dark pivot).
+    const f0 = scene([{ x: 150, y: 200, r: 15, rgb: RED }], { seed: 1 });
+    const brown = createTracker(f0, [150, 200], 15)!.step(scene([{ x: 156, y: 200, r: 15, rgb: [140, 70, 50] }], { seed: 2 }), [156, 200], 30);
+    expect(brown.score).toBeGreaterThan(0.6);
+    expect(brown.score).toBeLessThan(0.8);
+    expect(brown.found).toBe(false);
+    // A little darker, as in shade, is still the object.
+    const shaded = createTracker(f0, [150, 200], 15)!.step(scene([{ x: 156, y: 200, r: 15, rgb: [190, 55, 40] }], { seed: 2 }), [156, 200], 30);
+    expect(shaded.found).toBe(true);
+  });
+
+  it('on another track’s object of another colour still gives way to this object nearby', () => {
+    // The best match is a brown ball on another track's mark; the red ball, smaller now, is the
+    // runner-up: it is taken (flagged), not a gap.
+    const f0 = scene([{ x: 150, y: 200, r: 15, rgb: RED }], { seed: 1 });
+    const fr = scene([{ x: 150, y: 230, r: 11, rgb: RED }, { x: 190, y: 230, r: 15, rgb: [140, 70, 50] }], { seed: 2 });
+    const m = createTracker(f0, [150, 200], 15)!.step(fr, [187, 230], 30, 0, 0, [[190, 230]]);
+    expect(m.found).toBe(true);
+    expect(Math.hypot(m.x - 150, m.y - 230)).toBeLessThan(4);
+  });
+
+  it('near the prediction that the ring test takes is not pushed aside by a weak far one', () => {
+    // A noisy spinning ball, turned half a turn, scores about 0.51 where it is expected; a look-alike
+    // 80 px away scores about 0.56, a little better but not a match by itself. The ball is kept,
+    // flagged since a better peak was seen.
+    const f0 = scene([{ x: 150, y: 200, r: 14, rgb: RED, spin: 0 }], { seed: 1 });
+    const fr = scene([{ x: 150, y: 230, r: 14, rgb: RED, spin: 3 }, { x: 225, y: 240, r: 14, rgb: RED, spin: 1.8 }], { seed: 2, noise: 55 });
+    const m = createTracker(f0, [150, 200], 14)!.step(fr, [150, 230], 30);
+    expect(m.found).toBe(true);
+    expect(m.uncertain).toBe(true);
+    expect(Math.hypot(m.x - 150, m.y - 230)).toBeLessThan(2);
+  });
+});

@@ -96,6 +96,10 @@ export const LOOKALIKE = 0.15;
  *  this close (Euclidean RGB). Far below magenta to cyan (about 200); above the change of shading
  *  across a frame. */
 const JUMP_COLOUR = 100;
+/** A match that is not sure keeps closer to the object's colour (its first, or its latest): a still
+ *  dark pivot that a blurred magenta pendulum tip passes over is about 70 away, the tip itself
+ *  within about 25 of its latest. */
+const HOLD_COLOUR = 50;
 /** The ring test (`ringProfile`) for a spinning object, whose markings turn away from the template:
  *  a peak scoring at least RING_SCORE, but under FOUND, is found when its rings' colours are within
  *  RING_NEAR of the start mark's (mean absolute difference, 0 to 255) within a radius of the
@@ -987,6 +991,15 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
     const near = (k: readonly number[]) => !!c && Math.hypot(c[0] - k[0]!, c[1] - k[1]!, c[2] - k[2]!) < JUMP_COLOUR;
     return near(col.c) || near(lastColour!);
   };
+  /** A match that is not sure keeps to the object's colour (its first, or its latest) within
+   *  HOLD_COLOUR. Where no colour can be read, it is not refused for that. */
+  const holdsColour = (fr: Frame, p: Point) => {
+    if (!col) return true;
+    const c = meanColour(fr, p, 0.6 * r);
+    if (!c) return true;
+    const near = (k: readonly number[]) => Math.hypot(c[0] - k[0]!, c[1] - k[1]!, c[2] - k[2]!) < HOLD_COLOUR;
+    return near(col.c) || near(lastColour!);
+  };
   /** The better of the current and the original template; `L` is the one that matched (adopted
    *  only if the step keeps this match). */
   const best = (fr: Frame, pred: Point, rad: number) => {
@@ -1044,9 +1057,25 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
       // weaker one that is good enough where the motion expects the object (a blurred pendulum bob),
       // since a better match far away is as likely something else, unless it is clearly better.
       const nearOk = m.score >= FOUND && !far(m) && looksRight(fr, [m.x, m.y]);
+      /** A weak peak whose rings look like the start mark's: a spinning ball (improvement 4). Far from
+       *  the prediction (a bounce), the rings must match much more closely; more than 3 radii away it
+       *  is a jump like any far match: the object's colour. */
+      const ringMatch = (q: Found) => {
+        if (!ring0 || q.score >= FOUND || q.score < RING_SCORE || !reach(q) || taken(q) || !looksRight(fr, [q.x, q.y])) return false;
+        const rp = ringProfile(fr, [q.x, q.y], r);
+        return !!rp && ringDiff(rp, ring0) < (from(q) < r ? RING_NEAR : RING_FAR) && standsOut(fr, [q.x, q.y], r) && (!far(q) || sameColour(fr, [q.x, q.y]));
+      };
+      let heldNear = false;
       if (m.score < WIDE || !looksRight(fr, [m.x, m.y])) {
         const wide = best(fr, pred, Math.min(Math.max(fr.width, fr.height) / 3, lost ? cap : Math.max(8 * r, 3 * rad)));
-        if (wide.score > m.score + 0.05 && reach(wide) && !taken(wide) && looksRight(fr, [wide.x, wide.y]) && sameColour(fr, [wide.x, wide.y]) && (!nearOk || !far(wide) || wide.score >= m.score + CLEARLY)) {
+        // A weak far peak (not a match by itself) does not push aside a near one the ring test takes:
+        // at a fast spinning ball's bounce the background elsewhere can score a little higher, and
+        // whether it does turned on a pixel of where the student tapped.
+        const keepNear = wide.score < FOUND && far(wide) && ringMatch(m);
+        const takeWide = wide.score > m.score + 0.05 && reach(wide) && !taken(wide) && looksRight(fr, [wide.x, wide.y]) && sameColour(fr, [wide.x, wide.y]) && (!nearOk || !far(wide) || wide.score >= m.score + CLEARLY);
+        // Kept over a peak elsewhere that would have been taken: the student checks it.
+        if (keepNear && takeWide) heldNear = true;
+        if (!keepNear && takeWide) {
           m = wide;
           altWide = true;
           again = true;
@@ -1081,19 +1110,14 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
         } else m = { ...m, score: -1 };
       } else if (gone(m) && !taken(m)) m = { ...m, score: -1 };
       let found = m.score >= FOUND && (fellBack || right);
-      // A weak peak whose rings look like the start mark's: a spinning ball (improvement 4). Far from
-      // the prediction (a bounce), the rings must match much more closely; more than 3 radii away it
-      // is a jump like any far match: the object's colour, and flagged. After a miss a ring match is
-      // flagged (below), but not held to the closer match: on filmed clips that lost most of the gain.
+      // The ring test (ringMatch, above): a ring match more than 3 radii away is flagged. After a miss
+      // a ring match is flagged (below), but not held to the closer match: on filmed clips that lost
+      // most of the gain.
       let ringed = false;
       const ringable = !found && right && !!ring0 && m.score >= RING_SCORE && reach(m);
-      if (ringable && !taken(m)) {
-        const q: Point = [m.x, m.y];
-        const rp = ringProfile(fr, q, r);
-        if (rp && ringDiff(rp, ring0!) < (from(m) < r ? RING_NEAR : RING_FAR) && standsOut(fr, q, r) && (!far(m) || sameColour(fr, q))) {
-          found = ringed = true;
-          if (far(m)) again = true;
-        }
+      if (ringable && ringMatch(m)) {
+        found = ringed = true;
+        if (far(m)) again = true;
       }
       // A peak good enough for a match, or for the ring test, on another track's mark is an overlap.
       if (!found) return { x: m.x, y: m.y, score: m.score, found, uncertain: false, taken: takenSeen || ((m.score >= FOUND || ringable) && taken(m)) };
@@ -1164,6 +1188,18 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
         const left = m.x === other.x && m.y === other.y ? alt : other;
         lookalikes = [[left.x, left.y]];
       } else if (alt && alt.score >= FOUND && Math.hypot(alt.x - m.x, alt.y - m.y) > r) lookalikes = [[alt.x, alt.y]];
+      // The match chosen, if it is not sure, must be close to the object's colour: as a blurred
+      // pendulum tip passed over the still dark pivot, the pivot scored like the tip, held the run,
+      // and was marked unflagged for 70 frames, never sure enough to raise a doubt. Then it is only
+      // a miss, before anything is learnt from it.
+      // A ring match is exempt: the ring test already holds it to the start mark's colours. A
+      // runner-up taken as the object leaving the view that fails is the object gone, by the edge.
+      const ringKept = !!ringAt && ringAt[0] === m.x && ringAt[1] === m.y;
+      if (m.score < SURE && !ringKept && !holdsColour(fr, [m.x, m.y])) {
+        lookalikes = before;
+        const byEdge = Math.min(pred[0], pred[1], fr.width - pred[0], fr.height - pred[1]) < 3 * r;
+        return { x: m.x, y: m.y, score: m.score, found: false, uncertain: false, ...(fellBack && byEdge ? { left: true } : {}) };
+      }
       current = m.L;
       const c = centre(fr, [m.x, m.y]);
       if (c && m.score < SURE && !again && !chosen && !switched && !fellBack && Math.hypot(m.x - pred[0], m.y - pred[1]) <= 0.5 * r) {
@@ -1175,7 +1211,8 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
         if (L) current = L;
       }
       // Only from a good match: a weak one where the motion expected the object may be on something
-      // else (a pendulum's arm), whose colour would then let a jump to another object through.
+      // else (a pendulum's arm), whose colour would then lead the latest colour off, step by step,
+      // and let a jump to another object through.
       if (!again && !chosen && !switched && !fellBack && !far(m) && m.score >= WIDE) lastColour = meanColour(fr, [m.x, m.y], 0.6 * r) ?? lastColour;
       // A frame where a centred track's outline was not clear falls back to the template, which on a
       // turning object may sit on the markings: ask the student to check it.
@@ -1183,7 +1220,7 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
       // found step: off the prediction, or after a miss, the student checks it.
       ringed = !!ringAt && ringAt[0] === m.x && ringAt[1] === m.y;
       const ringUnsure = ringed && (lost > 0 || from(m) >= r / 2);
-      return { x: c?.[0] ?? m.x, y: c?.[1] ?? m.y, score: m.score, found, uncertain: fellBack || ringUnsure || again || chosen || switched || (centred && !c), jumped: again || chosen || switched, ringed };
+      return { x: c?.[0] ?? m.x, y: c?.[1] ?? m.y, score: m.score, found, uncertain: heldNear || fellBack || ringUnsure || again || chosen || switched || (centred && !c), jumped: again || chosen || switched, ringed };
     },
   };
 }
