@@ -83,6 +83,9 @@ export interface Track {
    *  it, rather than where the template matches: for a rolling or spinning object, whose turning
    *  markings pull a template round with them. Absent: off. */
   centre?: boolean;
+  /** Frames whose marks the autotracker was unsure of, for the student to check (FR-TRK-09),
+   *  ascending. Absent: none. A frame leaves the list when the student checks or moves its mark. */
+  check?: number[];
   /** Marks keyed by frame index, sub-pixel floats (FR-TRK-05). */
   marks: Record<string, Point>;
   overlays: { trail: boolean; velocity: boolean; acceleration: boolean };
@@ -237,6 +240,9 @@ export function validateProject(p: Project): void {
   for (const tr of p.tracks) {
     if (!isObject(tr) || typeof tr.id !== 'string' || !isObject(tr.marks)) fail('track');
     if (tr.centre !== undefined && typeof tr.centre !== 'boolean') fail('track');
+    // Whole frames in ascending order, at most one per mark: anything else is damaged.
+    if (tr.check !== undefined && !(Array.isArray(tr.check) && tr.check.length <= Object.keys(tr.marks).length && tr.check.every((f, i, a) => Number.isInteger(f) && f >= 0 && (i === 0 || f > a[i - 1]))))
+      fail('track check');
     for (const [frame, pt] of Object.entries(tr.marks)) {
       if (!/^\d+$/.test(frame) || !isPoint(pt)) fail('mark');
     }

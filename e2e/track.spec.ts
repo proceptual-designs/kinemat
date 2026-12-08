@@ -146,21 +146,30 @@ test.describe('Track step', () => {
     }));
     expect(fit.overflowsX).toBe(false);
     expect(fit.bottom).toBeLessThanOrEqual(fit.height);
-    // Autotrack | Step | All (FR-TRK-09): full-size buttons in one row on a phone. Step with nothing
-    // to start from asks for the tracker and turns Autotrack on; Autotrack again turns it off.
-    const autoBtn = page.getByRole('button', { name: /^Autotrack: place the tracker on Object 2/ });
+    // Mark by hand | Autotrack (FR-TRK-09): a switch saying what a tap does. By hand there is no
+    // Step or All; Autotrack shows them, full size in one row on a phone, and labels the video.
+    const handBtn = page.getByRole('radio', { name: 'Mark by hand' });
+    const autoBtn = page.getByRole('radio', { name: 'Autotrack' });
     const stepBtn = page.getByRole('button', { name: /^Step: track Object 2 one step forward/ });
     const allBtn = page.getByRole('button', { name: /^All: track Object 2 forward to the end/ });
-    const boxes = await Promise.all([autoBtn, stepBtn, allBtn].map(async (b) => (await b.boundingBox())!));
+    await expect(handBtn).toHaveAttribute('aria-checked', 'true');
+    await expect(stepBtn).toHaveCount(0);
+    await expect(page.locator('.badge.mode')).toHaveCount(0);
+    // The arrow keys move between the two, as in any radio group.
+    await handBtn.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(autoBtn).toHaveAttribute('aria-checked', 'true');
+    await expect(autoBtn).toBeFocused();
+    await expect(page.locator('.badge.mode')).toHaveText('Autotrack'); // on the video
+    const boxes = await Promise.all([handBtn, autoBtn, stepBtn, allBtn].map(async (b) => (await b.boundingBox())!));
     for (const b of boxes) expect(b.height).toBeGreaterThanOrEqual(44);
-    expect(new Set(boxes.map((b) => Math.round(b.y))).size).toBe(1);
+    expect(Math.round(boxes[2]!.y)).toBe(Math.round(boxes[3]!.y));
     await stepBtn.click();
     await expect(page.getByText('Place the tracker first: tap the object on this frame.')).toBeVisible();
-    await expect(autoBtn).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByText('Tap the object to place the tracker')).toBeVisible();
-    await autoBtn.click();
-    await expect(autoBtn).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.getByText('Tap the object to place the tracker')).toHaveCount(0);
+    await expect(page.getByText(/^Tap the object to place the tracker/)).toBeVisible();
+    await handBtn.click();
+    await expect(stepBtn).toHaveCount(0);
+    await expect(page.getByText(/^Tap the object to place the tracker/)).toHaveCount(0);
 
     // AT-07: close straight after placing a mark; it is there on reopen.
     await page.getByRole('button', { name: /^ball, 6$/ }).click();

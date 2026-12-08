@@ -3,6 +3,10 @@
    *  - Touch or pen: touch down shows the loupe, drag to adjust, lift to place.
    *  - Mouse: click places; hovering shows the magnifier in the corner.
    *  - Keyboard: a cursor (Tab to it) moves 1 px with the arrow keys (Shift 10); Enter places.
+   *  - Placing the autotracker (`circle`): a circle drawn from the object's centre to its edge
+   *    places the tracker and sets its size. With a mouse, any drag draws one; with touch or a pen,
+   *    hold still for half a second first (a quick slide still fine-tunes a tap in the loupe). A
+   *    circle started on the mark keeps the mark as its centre; one shrunk back to nothing is a tap.
    *  - The current step's mark of the selected track drags, or nudges with the arrow keys.
    *  Marks off the clip's steps are drawn greyed and left out of trails and vectors. */
   import { afterPaint, record } from '../lib/app/diag.svelte';
@@ -33,6 +37,7 @@
     cursor = $bindable(),
     check = [],
     tracker = null,
+    circle = false,
     onresize,
     onplace,
     onmovemark,
@@ -54,10 +59,12 @@
     check?: readonly number[];
     /** The autotracker's box (FR-TRK-09): centred on the mark it starts from, `half` pixels each side. */
     tracker?: { at: Point; half: number } | null;
+    /** Placing the autotracker: a drag draws a circle round the object (FR-TRK-09). */
+    circle?: boolean;
     /** Resize the tracker's box from its corner handle: the new half side, in image pixels. */
     onresize?: (half: number) => void;
-    /** Place a mark; false if nothing was placed. */
-    onplace: (p: Point) => boolean;
+    /** Place a mark; false if nothing was placed. `r`: the radius of a circle drawn round it. */
+    onplace: (p: Point, r?: number) => boolean;
     onmovemark: (p: Point) => void;
     onloupe: (r: LoupeRequest | null) => void;
     onreveal?: (p: Point) => void;
@@ -134,8 +141,19 @@
 
   /** Placing surface: one pointer places (with the loupe for touch and pen); a second finger
    *  anywhere cancels, because it is a pinch, and nothing is placed until every finger is up. */
+  /** Screen pixels a mouse press must move before it draws a circle rather than clicks, and a touch
+   *  or pen before it fine-tunes a tap rather than holds; the smallest circle kept (a ball can be
+   *  small on a phone); how long a touch or pen holds still before it draws one; the largest
+   *  radius, in image pixels (the Tracker size slider's). */
+  const MOUSE_PX = 5;
+  const CIRCLE_PX = 10;
+  const MIN_RING_PX = 3;
+  const HOLD_MS = 500;
+  const MAX_R = 80;
+  /** The circle being drawn round the object (image pixels), while placing the autotracker. */
+  let ring = $state<{ at: Point; r: number } | null>(null);
   function surface(node: SVGRectElement) {
-    let active: { id: number; type: string } | null = null;
+    let active: { id: number; type: string; x: number; y: number; at: Point; centre: Point; hold?: ReturnType<typeof setTimeout> } | null = null;
     let pending: Point | null = null;
     const touches = new Set<number>();
     let pinched = false;
@@ -161,9 +179,16 @@
       const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
       return [p.x, p.y];
     };
+    /** Screen pixels per image pixel. */
+    const zoomNow = () => node.ownerSVGElement?.getScreenCTM()?.a ?? 1;
+    const startRing = () => {
+      if (active) ring = { at: active.centre, r: 0 };
+    };
     const cancel = () => {
+      if (active?.hold) clearTimeout(active.hold);
       active = null;
       pending = null;
+      ring = null;
       removeEventListener('pointerdown', other, true);
       onloupe(null);
     };
@@ -182,7 +207,10 @@
       } catch {
         // the pointer is already gone (or synthetic)
       }
-      active = { id: e.pointerId, type: e.pointerType };
+      // A circle started on the mark (where the tracker is) keeps the mark as its centre.
+      const onMark = selMark && Math.hypot(selMark[0] - p[0], selMark[1] - p[1]) * zoomNow() < 22;
+      active = { id: e.pointerId, type: e.pointerType, x: e.clientX, y: e.clientY, at: p, centre: onMark ? selMark : p };
+      if (circle && e.pointerType !== 'mouse') active.hold = setTimeout(startRing, HOLD_MS);
       pending = p;
       addEventListener('pointerdown', other, true);
       if (e.pointerType !== 'mouse') onloupe({ at: p, clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType });
@@ -192,6 +220,14 @@
       if (!p) return;
       if (active && e.pointerId === active.id) {
         pending = p;
+        const moved = Math.hypot(e.clientX - active.x, e.clientY - active.y);
+        if (!ring && circle && active.type === 'mouse' && moved > MOUSE_PX) startRing();
+        if (ring) ring = { at: ring.at, r: Math.min(MAX_R, Math.hypot(p[0] - ring.at[0], p[1] - ring.at[1])) };
+        else if (moved > CIRCLE_PX && active.hold) {
+          // Touch or pen moved before the hold: fine-tuning a tap in the loupe, not a circle.
+          clearTimeout(active.hold);
+          active.hold = undefined;
+        }
         if (active.type !== 'mouse') onloupe({ at: p, clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType });
       } else if (!active && e.pointerType === 'mouse' && !hand && inside(p)) {
         onloupe({ at: p, clientX: e.clientX, clientY: e.clientY, pointerType: 'mouse' }); // corner magnifier
@@ -202,10 +238,14 @@
       if (pinched) return cancel();
       const p = pending;
       const wasMouse = active.type === 'mouse';
+      // A circle shrunk back to nothing is a tap; one centred off the picture places nothing.
+      const drawn = ring && ring.r * zoomNow() >= MIN_RING_PX ? ring : null;
       cancel();
-      if (p && inside(p)) {
-        const t0 = performance.now();
-        if (onplace(p)) afterPaint(t0, (ms) => record('marksMs', ms)); // NFR-PERF-02
+      const t0 = performance.now();
+      if (drawn) {
+        if (inside(drawn.at) && onplace(drawn.at, drawn.r)) afterPaint(t0, (ms) => record('marksMs', ms)); // NFR-PERF-02
+      } else if (p && inside(p)) {
+        if (onplace(p)) afterPaint(t0, (ms) => record('marksMs', ms));
       }
       if (wasMouse) onloupe({ at: p ?? [0, 0], clientX: e.clientX, clientY: e.clientY, pointerType: 'mouse' });
     };
@@ -278,6 +318,11 @@
         {/if}
       {/each}
     {/if}
+    {#if ring}
+      <!-- Seen while drawing; its size reaches a screen reader as the Tracker size slider's value. -->
+      <circle cx={ring.at[0]} cy={ring.at[1]} r={Math.max(ring.r, 4 * k)} fill="none" stroke="var(--video-bg)" stroke-width={4 * k} aria-hidden="true" />
+      <circle class="ring" cx={ring.at[0]} cy={ring.at[1]} r={Math.max(ring.r, 4 * k)} fill="none" stroke={sel ? trackStyle(sel).colour : 'var(--brand)'} stroke-width={2 * k} stroke-dasharray="{6 * k} {4 * k}" aria-hidden="true" />
+    {/if}
     {#if tracker}
       {@const s = 2 * tracker.half + 1}
       <rect x={tracker.at[0] - tracker.half - 0.5} y={tracker.at[1] - tracker.half - 0.5} width={s} height={s} fill="none" stroke="var(--video-bg)" stroke-width={4 * k} aria-hidden="true" />
@@ -314,6 +359,7 @@
         kind="ring"
         colour={trackStyle(sel).colour}
         label={t('track.markHandle', { name: sel.name, n: frame })}
+        keysOnly={circle}
         onmove={(p) => onmovemark(clampToImage(p, width, height))}
         onnudge={(dx, dy) => onmovemark(clampToImage([selMark[0] + dx, selMark[1] + dy], width, height))}
         {onloupe}

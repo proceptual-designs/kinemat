@@ -17,7 +17,11 @@
  *   a bounce) move much further than the prediction expects. When the match is weak it searches
  *   wider; when it is weaker still and the object's colour stands out, it finds the object by its
  *   colour and takes a new template there (the background behind the object has changed).
- * - When nothing matches well it reports no match (a gap), never a guess (FR-TRK-06).
+ * - When nothing matches well it reports no match (a gap), never a guess (FR-TRK-06). When a
+ *   look-alike (another identical ball) matches about as well, the motion decides which is the
+ *   object; when it cannot, the run stops. Once the object has been missed, every match stays
+ *   within 8 object radii of the prediction, and any jump must be to something of the object's
+ *   colour (as at the first mark or at the last match where the motion expected it).
  *
  * Marks and windows are in upright image pixels with (0, 0) the top-left corner of the top-left
  * pixel, so pixel (i, j) has its centre at (i + 0.5, j + 0.5), as the video overlay draws it.
@@ -51,8 +55,20 @@ export interface Match {
   score: number;
   /** False: no good match, leave a gap. */
   found: boolean;
-  /** Found, but worth a look: found again by a wider or colour search. (The run also flags a sudden drop in score.) */
+  /** Found, but worth a look: found again by a wider or colour search, or chosen over a look-alike
+   *  by the motion. (The run also flags a sudden drop in score.) */
   uncertain: boolean;
+  /** Not found because two look-alikes matched about equally well and the motion could not tell
+   *  them apart (two identical balls in contact): the run stops rather than guess (FR-TRK-06). */
+  ambiguous?: boolean;
+  /** Not where the motion expected it: found again by a wider or colour search, or a look-alike
+   *  chosen by the motion. The run doubts the marks after a far one (flags them until a sure match). */
+  jumped?: boolean;
+  /** Not found because the match was on another track's object (`others`), and no other match was. */
+  taken?: boolean;
+  /** Found by the ring test (a spinning object): its weak score says nothing about the run, which
+   *  neither flags it for a drop in score nor counts the score as typical. */
+  ringed?: boolean;
 }
 
 /** Scores: below FOUND is a gap; below SURE the search widens before deciding. */
@@ -64,6 +80,32 @@ export const SURE = 0.8;
 const OUTLINE_SEPARATION = 35;
 /** Below this, search wider before deciding. */
 const WIDE = 0.75;
+/** A second match at least an object radius away from the best, scoring within this of it, is a
+ *  look-alike that could be the object (another identical ball). */
+export const LOOKALIKE = 0.15;
+/** A jump away from the prediction is to something of about the object's colour: mean colours
+ *  this close (Euclidean RGB). Far below magenta to cyan (about 200); above the change of shading
+ *  across a frame. */
+const JUMP_COLOUR = 100;
+/** The ring test (`ringProfile`) for a spinning object, whose markings turn away from the template:
+ *  a peak scoring at least RING_SCORE, but under FOUND, is found when its rings' colours are within
+ *  RING_NEAR of the start mark's (mean absolute difference, 0 to 255) within a radius of the
+ *  prediction, or RING_FAR beyond it. On the bench, a spinning ball's rings differed by 1.6 to 3.7
+ *  where the ball bounced away from the prediction; a wrong spot in a collision differed by 9.9. */
+const RING_SCORE = 0.4;
+const RING_NEAR = 18;
+const RING_FAR = 5;
+/** Rings counted inside the object, out to this fraction of its radius (clear of its edge). */
+const RINGS = 4;
+const RING_REACH = 0.9;
+/** The surroundings the ring test compares a match with, as fractions of the radius. */
+const SURROUND_IN = 1.3;
+const SURROUND_OUT = 1.8;
+/** Smaller objects have no ring profile: their inner ring would hold no pixel, or one or two
+ *  depending on where in a pixel the mark falls. */
+const RING_MIN_R = 4;
+/** How much better a far match must be to replace a good-enough one where the motion expects the object. */
+const CLEARLY = 0.2;
 /** The coarse template is about this many pixels across. */
 const COARSE_SIDE = 21;
 /** At full resolution, large templates are sampled on a grid so about this many pixels across are used. */
@@ -305,6 +347,44 @@ function peak(m: { out: Float32Array; W: number; H: number }, x0: number, y0: nu
   return { x: x0 + px + sub(at(px - 1, py), best, at(px + 1, py)), y: y0 + py + sub(at(px, py - 1), best, at(px, py + 1)), score: best };
 }
 
+/**
+ * The best local maximum of a map more than `sep` map pixels from (bx, by) (the best peak, in the
+ * map's coordinates): a second object that matches, not the shoulder of the first. Null if none.
+ * Only interior pixels count: on the map's border, the slope of the best peak or a ridge running
+ * out of the map would look like a maximum, since what lies beyond is unknown.
+ */
+export function runnerUp(m: { out: Float32Array; W: number; H: number }, x0: number, y0: number, bx: number, by: number, sep: number): { x: number; y: number; score: number } | null {
+  const { out, W, H } = m;
+  let best = -1;
+  let bi = -1;
+  const s2 = sep * sep;
+  for (let y = 1; y < H - 1; y++)
+    for (let x = 1; x < W - 1; x++) {
+      const i = y * W + x;
+      const v = out[i]!;
+      if (v <= best || v <= -1) continue;
+      const dx = x0 + x - bx;
+      const dy = y0 + y - by;
+      if (dx * dx + dy * dy <= s2) continue;
+      let top = true;
+      for (let j = -1; j <= 1 && top; j++)
+        for (let k = -1; k <= 1; k++) {
+          if (!j && !k) continue;
+          if (out[(y + j) * W + x + k]! > v) {
+            top = false;
+            break;
+          }
+        }
+      if (top) {
+        best = v;
+        bi = i;
+      }
+    }
+  if (bi < 0) return null;
+  const px = bi % W;
+  return { x: x0 + px, y: y0 + (bi - px) / W, score: best };
+}
+
 // ---------------------------------------------------------------- object size and colour
 
 /**
@@ -393,6 +473,70 @@ function colourModel(f: Frame, at: Point, r: number): Colour | null {
   const dIn = inner[Math.floor(inner.length * 0.9)]!;
   const dOut = ring[Math.floor(ring.length * 0.05)]!;
   return { c, thr: dOut > dIn ? (dIn + dOut) / 2 : dIn * 1.2, distinct: dOut > 1.5 * Math.max(1, dIn) };
+}
+
+/** Mean RGB in RINGS rings inside the object at `p` (out to RING_REACH of `r`), innermost first:
+ *  a ball keeps these as it spins, though its markings move. Null if the rings leave the frame. */
+export function ringProfile(f: Frame, p: Point, r: number): number[] | null {
+  if (r < RING_MIN_R) return null;
+  const R = RING_REACH * r;
+  const x0 = Math.floor(p[0] - R), y0 = Math.floor(p[1] - R);
+  const w = Math.ceil(2 * R) + 1;
+  if (x0 < 0 || y0 < 0 || x0 + w > f.width || y0 + w > f.height) return null;
+  const d = f.read({ x: x0, y: y0, w, h: w }).data;
+  const sum = new Array<number>(3 * RINGS).fill(0);
+  const n = new Array<number>(RINGS).fill(0);
+  for (let j = 0; j < w; j++) {
+    for (let i = 0; i < w; i++) {
+      const q = Math.hypot(x0 + i + 0.5 - p[0], y0 + j + 0.5 - p[1]) / R;
+      if (q >= 1) continue;
+      const k = Math.min(RINGS - 1, Math.floor(q * RINGS));
+      const o = 4 * (j * w + i);
+      sum[3 * k]! += d[o]!;
+      sum[3 * k + 1]! += d[o + 1]!;
+      sum[3 * k + 2]! += d[o + 2]!;
+      n[k]!++;
+    }
+  }
+  // Should a ring hold no pixel centre: no profile, rather than a black ring.
+  if (n.some((c) => c === 0)) return null;
+  return sum.map((v, i) => v / n[Math.floor(i / 3)]!);
+}
+
+/** True when the object at `p` (its mean colour out to RING_REACH of `r`) stands out from its
+ *  surroundings (SURROUND_IN to SURROUND_OUT radii) by more than a ring match may differ from the
+ *  start: a patch of background that happens to look like the object's rings does not pass. */
+export function standsOut(f: Frame, p: Point, r: number): boolean {
+  const R = SURROUND_OUT * r;
+  const x0 = Math.max(0, Math.floor(p[0] - R)), y0 = Math.max(0, Math.floor(p[1] - R));
+  const x1 = Math.min(f.width, Math.ceil(p[0] + R) + 1), y1 = Math.min(f.height, Math.ceil(p[1] + R) + 1);
+  if (x1 <= x0 || y1 <= y0) return false;
+  const w = x1 - x0;
+  const d = f.read({ x: x0, y: y0, w, h: y1 - y0 }).data;
+  const inside = [0, 0, 0], around = [0, 0, 0];
+  let nIn = 0, nOut = 0;
+  for (let j = 0; j < y1 - y0; j++) {
+    for (let i = 0; i < w; i++) {
+      const q = Math.hypot(x0 + i + 0.5 - p[0], y0 + j + 0.5 - p[1]) / r;
+      const to = q < RING_REACH ? inside : q >= SURROUND_IN && q < SURROUND_OUT ? around : null;
+      if (!to) continue;
+      const o = 4 * (j * w + i);
+      to[0]! += d[o]!;
+      to[1]! += d[o + 1]!;
+      to[2]! += d[o + 2]!;
+      if (to === inside) nIn++;
+      else nOut++;
+    }
+  }
+  if (!nIn || !nOut) return false;
+  return [0, 1, 2].reduce((t, c) => t + Math.abs(inside[c]! / nIn - around[c]! / nOut), 0) / 3 > RING_NEAR;
+}
+
+/** Mean absolute difference between two ring profiles (0 to 255). */
+export function ringDiff(a: number[], b: number[]): number {
+  let t = 0;
+  for (let i = 0; i < a.length; i++) t += Math.abs(a[i]! - b[i]!);
+  return t / a.length;
 }
 
 /** The centre of the blob of the object's colour nearest (px, py), within `rad`; null if none of a plausible size. */
@@ -666,8 +810,10 @@ export interface Tracker {
   readonly radius: number;
   /** Marks follow the centre of the object's outline (it has a clear one), not only the template. */
   readonly centred: boolean;
-  /** Find the object near a predicted position (`rad`: how far it may be from it). */
-  step(f: Frame, pred: Point, rad: number): Match;
+  /** Find the object near a predicted position (`rad`: how far it may be from it; `lost`: steps
+   *  missed since the last match; `base`: the search radius at this speed with no step missed;
+   *  `others`: other tracks' marks on this frame, whose objects are not this one). */
+  step(f: Frame, pred: Point, rad: number, lost?: number, base?: number, others?: readonly Point[]): Match;
 }
 
 /** Half the side of the square template for an object of radius `r` (the box the tracker matches). */
@@ -697,6 +843,7 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
   const halfC = Math.max(3, Math.round(half / s));
   const k = Math.max(1, Math.round((2 * half + 1) / FINE_SIDE));
   const col = colourModel(f, at, r);
+  const ring0 = ringProfile(f, at, r);
   const distinct = !!col?.distinct;
   const area = Math.PI * r * r;
 
@@ -735,6 +882,8 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
   const centred = !!opts.centre && !!o0 && o0.separation >= OUTLINE_SEPARATION && Math.hypot(o0.x - at[0], o0.y - at[1]) <= 0.5 * r;
   const off: Point = centred ? [at[0] - o0!.x, at[1] - o0!.y] : [0, 0];
   let shape = o0?.radii;
+  /** Look-alikes seen beside the object on the last step (other identical balls). */
+  let lookalikes: Point[] = [];
   /** The student's point from the outline's centre near p (the student's point as matched); null if unclear. */
   const centre = (fr: Frame, p: Point): Point | null => {
     if (!centred) return null;
@@ -755,36 +904,58 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
     return q;
   };
 
-  /** Best match of a look within `rad` of the student's point p: coarse, then full resolution. Returns the point. */
-  const search = (fr: Frame, L: Look, p: Point, rad: number) => {
-    let cx = p[0] - L.off[0];
-    let cy = p[1] - L.off[1];
-    const none = { x: p[0], y: p[1], score: -1 };
+  interface Found {
+    x: number;
+    y: number;
+    score: number;
+  }
+  /** Full-resolution match of a look near template centre (cx, cy), within R pixels; if the peak
+   *  lands on the edge of its window, look again around it (`tries` windows in all). Template
+   *  coordinates; `map` is the last window's scores, for finding a look-alike in it. */
+  const fine = (fr: Frame, L: Look, cx: number, cy: number, R: number, tries: number) => {
+    let X = Math.round(cx);
+    let Y = Math.round(cy);
+    for (;;) {
+      const w = readPlanes(fr, X - R - L.T.half, Y - R - L.T.half, X + R + L.T.half + 1, Y + R + L.T.half + 1);
+      if (!w) return null;
+      const map = scoreMap(w, L.T, X - R, Y - R, X + R, Y + R);
+      const m = peak(map, X - R, Y - R);
+      const edge = Math.abs(Math.round(m.x) - X) >= R || Math.abs(Math.round(m.y) - Y) >= R;
+      if (!edge || --tries <= 0) return { m, map, x0: X - R, y0: Y - R };
+      X = Math.round(m.x);
+      Y = Math.round(m.y);
+    }
+  };
+  /** Best match of a look within `rad` of the student's point p: coarse, then full resolution.
+   *  Returns the student's point, and the best other match at least an object radius away (`alt`),
+   *  if any: a look-alike in the search area. */
+  const search = (fr: Frame, L: Look, p: Point, rad: number): Found & { alt: Found | null } => {
+    const cx = p[0] - L.off[0];
+    const cy = p[1] - L.off[1];
+    const none = { x: p[0], y: p[1], score: -1, alt: null };
+    const pt = (q: { m: Found }): Found => ({ x: q.m.x + L.off[0], y: q.m.y + L.off[1], score: q.m.score });
     if (s > 1) {
       const R = Math.ceil(rad / s) + 1;
       const X = Math.round((cx - L.dC[0] - (s - 1) / 2) / s);
       const Y = Math.round((cy - L.dC[1] - (s - 1) / 2) / s);
       const coarse = readCoarse(fr, s, X - R - halfC, Y - R - halfC, X + R + halfC + 1, Y + R + halfC + 1);
       if (!coarse) return none;
-      const m = peak(scoreMap(coarse, L.Tc, X - R, Y - R, X + R, Y + R), X - R, Y - R);
+      const map = scoreMap(coarse, L.Tc, X - R, Y - R, X + R, Y + R);
+      const m = peak(map, X - R, Y - R);
       if (m.score <= -1) return none;
-      cx = m.x * s + (s - 1) / 2 + L.dC[0];
-      cy = m.y * s + (s - 1) / 2 + L.dC[1];
+      // The coarse peak is good to about half a coarse pixel.
+      const full = (q: { x: number; y: number }) => fine(fr, L, q.x * s + (s - 1) / 2 + L.dC[0], q.y * s + (s - 1) / 2 + L.dC[1], Math.ceil(s / 2) + 1, 2);
+      const b = full(m);
+      if (!b) return none;
+      const a = runnerUp(map, X - R, Y - R, Math.round(m.x), Math.round(m.y), r / s);
+      const af = a && full(a);
+      return { ...pt(b), alt: af ? pt(af) : null };
     }
-    // The coarse peak is good to about half a coarse pixel; if the fine peak lands on the edge of
-    // its window, look once more around it.
-    const R = s > 1 ? Math.ceil(s / 2) + 1 : Math.ceil(rad);
-    let X = Math.round(cx);
-    let Y = Math.round(cy);
-    for (let tries = s > 1 ? 2 : 1; ; ) {
-      const fine = readPlanes(fr, X - R - L.T.half, Y - R - L.T.half, X + R + L.T.half + 1, Y + R + L.T.half + 1);
-      if (!fine) return none;
-      const m = peak(scoreMap(fine, L.T, X - R, Y - R, X + R, Y + R), X - R, Y - R);
-      const edge = Math.abs(Math.round(m.x) - X) >= R || Math.abs(Math.round(m.y) - Y) >= R;
-      if (!edge || --tries === 0) return { x: m.x + L.off[0], y: m.y + L.off[1], score: m.score };
-      X = Math.round(m.x);
-      Y = Math.round(m.y);
-    }
+    const b = fine(fr, L, cx, cy, Math.ceil(rad), 1);
+    if (!b) return none;
+    const a = runnerUp(b.map, b.x0, b.y0, Math.round(b.m.x), Math.round(b.m.y), r);
+    const af = a && fine(fr, L, a.x, a.y, 2, 2);
+    return { ...pt(b), alt: af ? pt(af) : null };
   };
   /** When the object's colour stands out, a match must show that colour (a template can match an
    *  edge of the background instead, above all one taken where the background changes). */
@@ -792,6 +963,19 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
     if (!distinct || !fromBlob) return true;
     const c = meanColour(fr, [p[0] - fromBlob[0], p[1] - fromBlob[1]], 0.6 * r);
     return !!c && Math.hypot(c[0] - col!.c[0], c[1] - col!.c[1], c[2] - col!.c[2]) < col!.thr;
+  };
+  /** The object's colour at the last match where the motion expected it. */
+  let lastColour = col?.c ?? null;
+  /** Before jumping to a match away from the prediction (a far match, a look-alike): it must be
+   *  roughly the object's colour, even when that colour does not stand out from the background
+   *  (a template matches a cyan dot as well as a magenta one: ZNCC ignores each channel's level).
+   *  Compared with its colour at the first mark and at the last match where the motion expected it,
+   *  since light and turning change how an object looks over a run. */
+  const sameColour = (fr: Frame, p: Point) => {
+    if (!col) return true;
+    const c = meanColour(fr, p, 0.6 * r);
+    const near = (k: readonly number[]) => !!c && Math.hypot(c[0] - k[0]!, c[1] - k[1]!, c[2] - k[2]!) < JUMP_COLOUR;
+    return near(col.c) || near(lastColour!);
   };
   /** The better of the current and the original template; `L` is the one that matched (adopted
    *  only if the step keeps this match). */
@@ -807,38 +991,155 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
   return {
     radius: r,
     centred,
-    step(fr, pred, rad) {
+    step(fr, pred, rad, lost = 0, base = 0, others = []) {
+      const before = lookalikes;
+      lookalikes = [];
+      /** On another track's mark: that track's object (two tracks on one object after a collision). */
+      const taken = (q: { x: number; y: number }) => others.some((o) => Math.hypot(o[0] - q.x, o[1] - q.y) < r);
+      /** A match turned down only because it was on another track's object. */
+      let takenSeen = false;
+      const from = (q: { x: number; y: number }) => Math.hypot(q.x - pred[0], q.y - pred[1]);
+      const far = (q: { x: number; y: number }) => from(q) > 3 * r;
+      // Once the object has been missed (hidden, or gone), the search radius has grown with each
+      // miss; every match then stays within 8 object radii, or twice the search at this speed for
+      // a small fast object (searched in a square, so checked as a distance too), since a match far
+      // beyond that is more likely a look-alike elsewhere in the frame than the object (FR-TRK-06).
+      const cap = Math.max(8 * r, 2 * base);
+      const first = lost ? Math.min(rad, cap) : rad;
+      const reach = (q: { x: number; y: number }) => !lost || from(q) <= cap;
       // The predicted radius first; at least 3 radii unless that match is sure (a still object may leap).
-      let m = best(fr, pred, rad);
-      if (rad < 3 * r && (m.score < SURE || !looksRight(fr, [m.x, m.y]))) {
+      let m = best(fr, pred, first);
+      /** Whether the search that found m looked for a look-alike within 3 radii. */
+      let altWide = first >= 3 * r;
+      if (first < 3 * r && (m.score < SURE || !looksRight(fr, [m.x, m.y]))) {
         const near = best(fr, pred, 3 * r);
-        if (near.score > m.score) m = near;
+        if (near.score > m.score && !taken(near)) {
+          m = near;
+          altWide = true;
+        }
       }
       let again = false;
+      // After a miss, a match more than 3 radii from the prediction is a jump like a far match: it
+      // must be the object's colour, and is flagged. So is one that is not sure (a fast object's
+      // wide search can reach something else nearby, such as the background beside a whipping
+      // pendulum).
+      if ((lost || m.score < SURE) && m.score >= FOUND && far(m)) {
+        if (reach(m) && sameColour(fr, [m.x, m.y])) again = true;
+        else m = { ...m, score: -1 };
+      }
+      // Searching far beyond the prediction finds a sudden jump. A far match does not replace a
+      // weaker one that is good enough where the motion expects the object (a blurred pendulum bob),
+      // since a better match far away is as likely something else, unless it is clearly better.
+      const nearOk = m.score >= FOUND && !far(m) && looksRight(fr, [m.x, m.y]);
       if (m.score < WIDE || !looksRight(fr, [m.x, m.y])) {
-        const wide = best(fr, pred, Math.min(Math.max(fr.width, fr.height) / 3, Math.max(8 * r, 3 * rad)));
-        if (wide.score > m.score + 0.05 && looksRight(fr, [wide.x, wide.y])) {
+        const wide = best(fr, pred, Math.min(Math.max(fr.width, fr.height) / 3, lost ? cap : Math.max(8 * r, 3 * rad)));
+        if (wide.score > m.score + 0.05 && reach(wide) && !taken(wide) && looksRight(fr, [wide.x, wide.y]) && sameColour(fr, [wide.x, wide.y]) && (!nearOk || !far(wide) || wide.score >= m.score + CLEARLY)) {
           m = wide;
+          altWide = true;
           again = true;
         }
       }
       const right = looksRight(fr, [m.x, m.y]);
       if ((m.score < FOUND || !right) && distinct && fromBlob) {
         // The look has changed (new background, blur): find the object by its colour, start a new template there.
-        const b = findByColour(fr, col!, pred[0] - fromBlob[0], pred[1] - fromBlob[1], Math.max(rad, 3 * r), area);
-        if (b) {
-          const q: Point = [b[0] + fromBlob[0], b[1] + fromBlob[1]];
+        const b = findByColour(fr, col!, pred[0] - fromBlob[0], pred[1] - fromBlob[1], Math.max(first, 3 * r), area);
+        const bq = b && { x: b[0] + fromBlob[0], y: b[1] + fromBlob[1] };
+        if (bq && taken(bq)) takenSeen = true;
+        else if (bq && reach(bq)) {
+          const q: Point = [bq.x, bq.y];
           const p = centre(fr, q) ?? q;
           const L = look(fr, p);
           if (L) current = L;
-          return { x: p[0], y: p[1], score: m.score, found: true, uncertain: true };
+          return { x: p[0], y: p[1], score: m.score, found: true, uncertain: true, jumped: true };
         }
       }
-      const found = m.score >= FOUND && right;
-      if (!found) return { x: m.x, y: m.y, score: m.score, found, uncertain: false };
+      let found = m.score >= FOUND && right;
+      // A weak peak whose rings look like the start mark's: a spinning ball (improvement 4). Far from
+      // the prediction (a bounce), the rings must match much more closely; more than 3 radii away it
+      // is a jump like any far match: the object's colour, and flagged. After a miss a ring match is
+      // flagged (below), but not held to the closer match: on filmed clips that lost most of the gain.
+      let ringed = false;
+      const ringable = !found && right && !!ring0 && m.score >= RING_SCORE && reach(m);
+      if (ringable && !taken(m)) {
+        const q: Point = [m.x, m.y];
+        const rp = ringProfile(fr, q, r);
+        if (rp && ringDiff(rp, ring0!) < (from(m) < r ? RING_NEAR : RING_FAR) && standsOut(fr, q, r) && (!far(m) || sameColour(fr, q))) {
+          found = ringed = true;
+          if (far(m)) again = true;
+        }
+      }
+      // A peak good enough for a match, or for the ring test, on another track's mark is an overlap.
+      if (!found) return { x: m.x, y: m.y, score: m.score, found, uncertain: false, taken: takenSeen || ((m.score >= FOUND || ringable) && taken(m)) };
+      /** Where the ring test found the object: a look-alike taken instead below is not a ring match. */
+      const ringAt = ringed ? [m.x, m.y] : null;
+      const rival = (q: Found | null): q is Found => !!q && q.score >= FOUND && q.score >= m.score - LOOKALIKE && Math.hypot(q.x - m.x, q.y - m.y) > r && reach(q) && !taken(q);
+      if (!altWide && !rival(m.alt)) {
+        // A look-alike touching the object is 2 radii from it: look within 3 radii of the match (a
+        // sure match skipped that search), so that one at rest is known when the object leaves it.
+        // Searched around the prediction, as far again as the match is from it. Its best match may
+        // be m itself, or another point on the same object (along a long one).
+        const w = search(fr, m.L, pred, 3 * r + Math.hypot(m.x - pred[0], m.y - pred[1]));
+        let alt: Found | null = m.alt;
+        for (const q of [w.score > -1 ? w : null, w.alt]) if (q && rival(q) && (!rival(alt) || q.score > alt!.score)) alt = { x: q.x, y: q.y, score: q.score };
+        m = { ...m, alt };
+      }
+      // Another track's object is not this one (FR-TRK-06): its runner-up is taken instead when it
+      // is good enough, this object's colour and nobody else's (flagged); otherwise a gap, before
+      // anything (template, colour, look-alikes) is learnt from this frame.
+      let switched = false;
+      if (taken(m)) {
+        const a = m.alt;
+        if (a && a.score >= FOUND && !taken(a) && reach(a) && looksRight(fr, [a.x, a.y]) && sameColour(fr, [a.x, a.y])) {
+          lookalikes = [[m.x, m.y]]; // the other track's object, for the next step's look-alike rules
+          m = { ...m, ...a, alt: null };
+          switched = true;
+        } else {
+          lookalikes = before;
+          return { x: m.x, y: m.y, score: m.score, found: false, uncertain: false, taken: true };
+        }
+      }
+      // A look-alike matching about as well (another identical ball, above all one touching it):
+      // the score alone cannot say which is the object, so the motion decides. The one at least half
+      // an object radius nearer the prediction is kept (flagged if that means switching to the
+      // weaker match), unless a look-alike stood there on the last step. When they are about as near,
+      // a look-alike that has not moved since the last step is not the object, else a clearly better
+      // match is kept, both flagged; otherwise the run stops rather than guess (FR-TRK-06).
+      let chosen = false;
+      const alt = m.alt;
+      if (rival(alt) && looksRight(fr, [alt.x, alt.y]) && sameColour(fr, [alt.x, alt.y])) {
+        const dm = Math.hypot(m.x - pred[0], m.y - pred[1]);
+        const da = Math.hypot(alt.x - pred[0], alt.y - pred[1]);
+        // A match where a look-alike stood on the last step, not moved, is that look-alike (a ball
+        // at rest beside the one struck).
+        const stayed = (q: { x: number; y: number }) => before.some((b) => Math.hypot(q.x - b[0], q.y - b[1]) < r / 2);
+        const other = { x: m.x, y: m.y };
+        if (Math.abs(dm - da) >= r / 2) {
+          // The motion decides. Switching to a weaker match is flagged; keeping the nearer match is
+          // not, even when a farther one scores better, which on a real object is often another
+          // spot on the same object (a cart, a book's label) rather than a look-alike. But the nearer
+          // one is not taken if a look-alike stood there on the last step and the other did not
+          // move there: that is the look-alike, however near (flagged).
+          const altNearer = da < dm;
+          if (stayed(altNearer ? alt : m) && !stayed(altNearer ? m : alt)) {
+            if (!altNearer) m = { ...m, ...alt, alt: null };
+            chosen = true;
+          } else {
+            chosen = altNearer && alt.score < m.score;
+            if (altNearer) m = { ...m, ...alt, alt: null };
+          }
+        } else if (stayed(alt) !== stayed(m)) {
+          if (stayed(m)) m = { ...m, ...alt, alt: null };
+          chosen = true;
+        } else if (Math.abs(m.score - alt.score) > LOOKALIKE / 3) {
+          if (alt.score > m.score) m = { ...m, ...alt, alt: null };
+          chosen = true;
+        } else return { x: m.x, y: m.y, score: m.score, found: false, uncertain: false, ambiguous: true };
+        const left = m.x === other.x && m.y === other.y ? alt : other;
+        lookalikes = [[left.x, left.y]];
+      } else if (alt && alt.score >= FOUND && Math.hypot(alt.x - m.x, alt.y - m.y) > r) lookalikes = [[alt.x, alt.y]];
       current = m.L;
       const c = centre(fr, [m.x, m.y]);
-      if (c && m.score < SURE && !again && Math.hypot(m.x - pred[0], m.y - pred[1]) <= 0.5 * r) {
+      if (c && m.score < SURE && !again && !chosen && !switched && Math.hypot(m.x - pred[0], m.y - pred[1]) <= 0.5 * r) {
         // The template matches less well (a turning object): take it again at the outline's
         // centre, which the outline pins, so the template follows the object without drifting.
         // Only where the motion said the object would be: a match that jumped may be something
@@ -846,9 +1147,16 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
         const L = look(fr, c);
         if (L) current = L;
       }
+      // Only from a good match: a weak one where the motion expected the object may be on something
+      // else (a pendulum's arm), whose colour would then let a jump to another object through.
+      if (!again && !chosen && !switched && !far(m) && m.score >= WIDE) lastColour = meanColour(fr, [m.x, m.y], 0.6 * r) ?? lastColour;
       // A frame where a centred track's outline was not clear falls back to the template, which on a
       // turning object may sit on the markings: ask the student to check it.
-      return { x: c?.[0] ?? m.x, y: c?.[1] ?? m.y, score: m.score, found, uncertain: again || (centred && !c) };
+      // A ring match is flagged unless it is where the motion expects the object, straight after a
+      // found step: off the prediction, or after a miss, the student checks it.
+      ringed = !!ringAt && ringAt[0] === m.x && ringAt[1] === m.y;
+      const ringUnsure = ringed && (lost > 0 || from(m) >= r / 2);
+      return { x: c?.[0] ?? m.x, y: c?.[1] ?? m.y, score: m.score, found, uncertain: ringUnsure || again || chosen || switched || (centred && !c), jumped: again || chosen || switched, ringed };
     },
   };
 }

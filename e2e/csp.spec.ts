@@ -62,10 +62,10 @@ test('every screen runs under the production content security policy (NFR-SEC-01
   };
   for (const fx of [0.3, 0.35, 0.4]) await tap(fx);
   // The tracker box and its size.
-  await page.getByRole('button', { name: /^Autotrack/ }).click();
+  await page.getByRole('radio', { name: 'Autotrack' }).click();
   await tap(0.45);
   await expect(page.getByRole('slider', { name: 'Tracker size' })).toBeVisible();
-  await page.getByRole('button', { name: /^Autotrack/ }).click();
+  await page.getByRole('radio', { name: 'Mark by hand' }).click();
   await page.getByRole('button', { name: /^5\. Analyse/ }).click();
   await page.getByRole('button', { name: 'Zoom in' }).click(); // the zoomed graph is drawn with attributes only
   await page.getByLabel('Model to fit').selectOption('linear');
