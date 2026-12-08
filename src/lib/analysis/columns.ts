@@ -1,6 +1,7 @@
 /**
  * Table columns for a track (FR-ANL-01, -02): t, x, y, speed, velocity and acceleration
- * components and magnitudes, and path length, for every clip step, in world units (the stick's
+ * components and magnitudes, and distance travelled (d: not s, which students know as
+ * displacement), for every clip step, in world units (the stick's
  * unit, or pixels on the student's axes until the stick is set). Missing marks are NaN, and nothing is
  * estimated across a gap (FR-TRK-06).
  */
@@ -10,8 +11,8 @@ import { getMark } from '../project/tracks';
 import { worldFrame } from './calibration';
 import { acceleration, localQuadratic5, velocity } from './kinematics';
 
-export type ColumnId = 't' | 'x' | 'y' | 'vx' | 'vy' | 'v' | 'ax' | 'ay' | 'a' | 's';
-export const COLUMN_IDS: readonly ColumnId[] = ['t', 'x', 'y', 'vx', 'vy', 'v', 'ax', 'ay', 'a', 's'];
+export type ColumnId = 't' | 'x' | 'y' | 'vx' | 'vy' | 'v' | 'ax' | 'ay' | 'a' | 'd';
+export const COLUMN_IDS: readonly ColumnId[] = ['t', 'x', 'y', 'vx', 'vy', 'v', 'ax', 'ay', 'a', 'd'];
 
 /** Velocity and acceleration estimator (FR-ANL-03). */
 export type Estimator = 'central3' | 'quadratic5';
@@ -35,7 +36,7 @@ export const COLUMN_DIMS: Record<ColumnId, Dim> = {
   ax: { L: 1, T: -2 },
   ay: { L: 1, T: -2 },
   a: { L: 1, T: -2 },
-  s: { L: 1, T: 0 },
+  d: { L: 1, T: 0 },
 };
 
 const SUP: Record<string, string> = { '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸' };
@@ -92,9 +93,9 @@ export function trackTable(
   } else {
     [vx, vy, ax, ay] = [velocity(t, x), velocity(t, y), acceleration(t, x), acceleration(t, y)];
   }
-  // Path length along consecutive marked steps from the first mark. After a gap the path is not
+  // Distance travelled along consecutive marked steps from the first mark. After a gap the path is not
   // known, so later values are NaN rather than a guess.
-  const s = new Array<number>(frames.length).fill(NaN);
+  const d = new Array<number>(frames.length).fill(NaN);
   let total = NaN;
   let broken = false;
   for (let i = 0; i < frames.length; i++) {
@@ -104,7 +105,7 @@ export function trackTable(
     }
     if (broken) continue;
     total = Number.isNaN(total) ? 0 : total + Math.hypot(x[i]! - x[i - 1]!, y[i]! - y[i - 1]!);
-    s[i] = total;
+    d[i] = total;
   }
   return {
     frames,
@@ -119,7 +120,7 @@ export function trackTable(
       ax,
       ay,
       a: ax.map((v, i) => Math.hypot(v, ay[i]!)),
-      s,
+      d,
     },
   };
 }

@@ -187,7 +187,7 @@ Each requirement is testable and carries a priority (M must, S should, C could) 
 | ID | The app shall | Pri | Phase |
 | --- | --- | --- | --- |
 | FR-ANL-01 | Show a table with selectable columns per track; tapping a row seeks to that step. | M | P1 |
-| FR-ANL-02 | Compute t, x, y, speed, velocity components, acceleration components and path length for every marked step, using the estimators below. | M | P1 |
+| FR-ANL-02 | Compute t, x, y, speed, velocity components, acceleration components and distance travelled along the path (d) for every marked step, using the estimators below. | M | P1 |
 | FR-ANL-03 | Offer velocity and acceleration from 3-point central differences (no smoothing) or a 5-point local quadratic (smoothed). State the active estimator on screen. | S | P1 |
 | FR-ANL-04 | Plot any column against any other, with several series, pan and zoom; tapping a point seeks to its step and highlights the matching frame. | M | P1 |
 | FR-ANL-05 | Fit linear, quadratic and higher-degree polynomial models (up to degree 4, proposed) to a dragged range of a graph, showing parameters with uncertainties, R squared and a residual plot. One range applies to every track shown on the graph; each track has its own model. | M | P1 |

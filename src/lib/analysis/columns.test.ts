@@ -41,8 +41,8 @@ describe('trackTable', () => {
     expect(tab.cols.ay[i]).toBeCloseTo(-9.8, 4);
     expect(tab.cols.v[i]).toBeCloseTo(Math.hypot(0.8, 3 - 9.8 * t), 6);
     expect(tab.cols.a[i]).toBeCloseTo(9.8, 4);
-    expect(tab.cols.s[0]).toBe(0);
-    expect(tab.cols.s[2]).toBeGreaterThan(tab.cols.s[1]!);
+    expect(tab.cols.d[0]).toBe(0);
+    expect(tab.cols.d[2]).toBeGreaterThan(tab.cols.d[1]!);
   });
 
   it('the 5-point estimator agrees on exact motion', () => {
@@ -51,13 +51,13 @@ describe('trackTable', () => {
     expect(tab.cols.vx[1]).toBeNaN();
   });
 
-  it('leaves gaps empty and stops the path length at a gap', () => {
+  it('leaves gaps empty and stops the distance travelled at a gap', () => {
     const tab = trackTable(thrown([10]), clip, pts, axes, cal);
     expect(tab.cols.x[10]).toBeNaN();
     expect(tab.cols.vy[9]).toBeNaN();
     expect(tab.cols.vy[11]).toBeNaN();
-    expect(tab.cols.s[9]).toBeGreaterThan(0);
-    expect(tab.cols.s[11]).toBeNaN();
+    expect(tab.cols.d[9]).toBeGreaterThan(0);
+    expect(tab.cols.d[11]).toBeNaN();
   });
 
   it('is in pixels on the axes without a stick', () => {
