@@ -658,6 +658,9 @@
             },
             // Any other change (an edit, undo, leaving Track) stops the run.
             stopped: () => run.stop || editSeq !== seq || !project || destroyed,
+            // The other tracks' marks on that step (not ones flagged to check): their objects are not
+            // this one (FR-TRK-06). One entry per track, in the same order every time.
+            others: (f) => (project?.tracks ?? []).filter((x) => x.id !== id).map((x) => (toCheck[x.id]?.includes(f) ? undefined : getMark(x, f))),
           }),
         );
       }

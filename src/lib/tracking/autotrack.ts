@@ -64,6 +64,8 @@ export interface Match {
   /** Not where the motion expected it: found again by a wider or colour search, or a look-alike
    *  chosen by the motion. The run doubts the marks after a far one (flags them until a sure match). */
   jumped?: boolean;
+  /** Not found because the match was on another track's object (`others`), and no other match was. */
+  taken?: boolean;
 }
 
 /** Scores: below FOUND is a gap; below SURE the search widens before deciding. */
@@ -725,8 +727,9 @@ export interface Tracker {
   /** Marks follow the centre of the object's outline (it has a clear one), not only the template. */
   readonly centred: boolean;
   /** Find the object near a predicted position (`rad`: how far it may be from it; `lost`: steps
-   *  missed since the last match; `base`: the search radius at this speed with no step missed). */
-  step(f: Frame, pred: Point, rad: number, lost?: number, base?: number): Match;
+   *  missed since the last match; `base`: the search radius at this speed with no step missed;
+   *  `others`: other tracks' marks on this frame, whose objects are not this one). */
+  step(f: Frame, pred: Point, rad: number, lost?: number, base?: number, others?: readonly Point[]): Match;
 }
 
 /** Half the side of the square template for an object of radius `r` (the box the tracker matches). */
@@ -903,9 +906,13 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
   return {
     radius: r,
     centred,
-    step(fr, pred, rad, lost = 0, base = 0) {
+    step(fr, pred, rad, lost = 0, base = 0, others = []) {
       const before = lookalikes;
       lookalikes = [];
+      /** On another track's mark: that track's object (two tracks on one object after a collision). */
+      const taken = (q: { x: number; y: number }) => others.some((o) => Math.hypot(o[0] - q.x, o[1] - q.y) < r);
+      /** A match turned down only because it was on another track's object. */
+      let takenSeen = false;
       const from = (q: { x: number; y: number }) => Math.hypot(q.x - pred[0], q.y - pred[1]);
       const far = (q: { x: number; y: number }) => from(q) > 3 * r;
       // Once the object has been missed (hidden, or gone), the search radius has grown with each
@@ -921,7 +928,7 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
       let altWide = first >= 3 * r;
       if (first < 3 * r && (m.score < SURE || !looksRight(fr, [m.x, m.y]))) {
         const near = best(fr, pred, 3 * r);
-        if (near.score > m.score) {
+        if (near.score > m.score && !taken(near)) {
           m = near;
           altWide = true;
         }
@@ -941,7 +948,7 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
       const nearOk = m.score >= FOUND && !far(m) && looksRight(fr, [m.x, m.y]);
       if (m.score < WIDE || !looksRight(fr, [m.x, m.y])) {
         const wide = best(fr, pred, Math.min(Math.max(fr.width, fr.height) / 3, lost ? cap : Math.max(8 * r, 3 * rad)));
-        if (wide.score > m.score + 0.05 && reach(wide) && looksRight(fr, [wide.x, wide.y]) && sameColour(fr, [wide.x, wide.y]) && (!nearOk || !far(wide) || wide.score >= m.score + CLEARLY)) {
+        if (wide.score > m.score + 0.05 && reach(wide) && !taken(wide) && looksRight(fr, [wide.x, wide.y]) && sameColour(fr, [wide.x, wide.y]) && (!nearOk || !far(wide) || wide.score >= m.score + CLEARLY)) {
           m = wide;
           altWide = true;
           again = true;
@@ -951,8 +958,10 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
       if ((m.score < FOUND || !right) && distinct && fromBlob) {
         // The look has changed (new background, blur): find the object by its colour, start a new template there.
         const b = findByColour(fr, col!, pred[0] - fromBlob[0], pred[1] - fromBlob[1], Math.max(first, 3 * r), area);
-        if (b && reach({ x: b[0] + fromBlob[0], y: b[1] + fromBlob[1] })) {
-          const q: Point = [b[0] + fromBlob[0], b[1] + fromBlob[1]];
+        const bq = b && { x: b[0] + fromBlob[0], y: b[1] + fromBlob[1] };
+        if (bq && taken(bq)) takenSeen = true;
+        else if (bq && reach(bq)) {
+          const q: Point = [bq.x, bq.y];
           const p = centre(fr, q) ?? q;
           const L = look(fr, p);
           if (L) current = L;
@@ -960,8 +969,8 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
         }
       }
       const found = m.score >= FOUND && right;
-      if (!found) return { x: m.x, y: m.y, score: m.score, found, uncertain: false };
-      const rival = (q: Found | null): q is Found => !!q && q.score >= FOUND && q.score >= m.score - LOOKALIKE && Math.hypot(q.x - m.x, q.y - m.y) > r && reach(q);
+      if (!found) return { x: m.x, y: m.y, score: m.score, found, uncertain: false, taken: takenSeen || (m.score >= FOUND && taken(m)) };
+      const rival = (q: Found | null): q is Found => !!q && q.score >= FOUND && q.score >= m.score - LOOKALIKE && Math.hypot(q.x - m.x, q.y - m.y) > r && reach(q) && !taken(q);
       if (!altWide && !rival(m.alt)) {
         // A look-alike touching the object is 2 radii from it: look within 3 radii of the match (a
         // sure match skipped that search), so that one at rest is known when the object leaves it.
@@ -971,6 +980,21 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
         let alt: Found | null = m.alt;
         for (const q of [w.score > -1 ? w : null, w.alt]) if (q && rival(q) && (!rival(alt) || q.score > alt!.score)) alt = { x: q.x, y: q.y, score: q.score };
         m = { ...m, alt };
+      }
+      // Another track's object is not this one (FR-TRK-06): its runner-up is taken instead when it
+      // is good enough, this object's colour and nobody else's (flagged); otherwise a gap, before
+      // anything (template, colour, look-alikes) is learnt from this frame.
+      let switched = false;
+      if (taken(m)) {
+        const a = m.alt;
+        if (a && a.score >= FOUND && !taken(a) && reach(a) && looksRight(fr, [a.x, a.y]) && sameColour(fr, [a.x, a.y])) {
+          lookalikes = [[m.x, m.y]]; // the other track's object, for the next step's look-alike rules
+          m = { ...m, ...a, alt: null };
+          switched = true;
+        } else {
+          lookalikes = before;
+          return { x: m.x, y: m.y, score: m.score, found: false, uncertain: false, taken: true };
+        }
       }
       // A look-alike matching about as well (another identical ball, above all one touching it):
       // the score alone cannot say which is the object, so the motion decides. The one at least half
@@ -1013,7 +1037,7 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
       } else if (alt && alt.score >= FOUND && Math.hypot(alt.x - m.x, alt.y - m.y) > r) lookalikes = [[alt.x, alt.y]];
       current = m.L;
       const c = centre(fr, [m.x, m.y]);
-      if (c && m.score < SURE && !again && !chosen && Math.hypot(m.x - pred[0], m.y - pred[1]) <= 0.5 * r) {
+      if (c && m.score < SURE && !again && !chosen && !switched && Math.hypot(m.x - pred[0], m.y - pred[1]) <= 0.5 * r) {
         // The template matches less well (a turning object): take it again at the outline's
         // centre, which the outline pins, so the template follows the object without drifting.
         // Only where the motion said the object would be: a match that jumped may be something
@@ -1023,10 +1047,10 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
       }
       // Only from a good match: a weak one where the motion expected the object may be on something
       // else (a pendulum's arm), whose colour would then let a jump to another object through.
-      if (!again && !chosen && !far(m) && m.score >= WIDE) lastColour = meanColour(fr, [m.x, m.y], 0.6 * r) ?? lastColour;
+      if (!again && !chosen && !switched && !far(m) && m.score >= WIDE) lastColour = meanColour(fr, [m.x, m.y], 0.6 * r) ?? lastColour;
       // A frame where a centred track's outline was not clear falls back to the template, which on a
       // turning object may sit on the markings: ask the student to check it.
-      return { x: c?.[0] ?? m.x, y: c?.[1] ?? m.y, score: m.score, found, uncertain: again || chosen || (centred && !c), jumped: again || chosen };
+      return { x: c?.[0] ?? m.x, y: c?.[1] ?? m.y, score: m.score, found, uncertain: again || chosen || switched || (centred && !c), jumped: again || chosen || switched };
     },
   };
 }

@@ -349,6 +349,52 @@ describe('autotrack on synthetic video', { timeout: 30_000 }, () => {
     expect([...marks.keys()].every((f) => f < 6)).toBe(true);
   });
 
+  it("leaves a gap rather than take another track's object where two identical balls cross", async () => {
+    // A and B cross at frame 10. Without B's marks the run swaps to B after the crossing; with
+    // them it leaves gaps while the two overlap, then carries on with A (the first mark after the
+    // overlap flagged: which ball came out is worth a look), never with B.
+    const A = (f: number): Point => [100 + 8 * f, 140 + 6 * f];
+    const B = (f: number): Point => [100 + 8 * f, 260 - 6 * f];
+    const marks = new Map<number, { p: Point; uncertain: boolean }>();
+    const res = await autotrack({ from: 0, at: A(0), steps: Array.from({ length: 22 }, (_, i) => i + 1), stepSize: 1, frame: async (f) => scene([{ x: A(f)[0], y: A(f)[1], r: 12, rgb: RED }, { x: B(f)[0], y: B(f)[1], r: 12, rgb: RED }], { seed: f + 1 }), existing: () => 'none', onmark: (f, m) => marks.set(f, { p: [m.x, m.y], uncertain: m.uncertain }), stopped: () => false, others: (f) => [B(f)] });
+    expect(res.end).toBe('end');
+    expect(marks.has(10)).toBe(false);
+    expect(marks.has(20)).toBe(true);
+    const after = Math.min(...[...marks.keys()].filter((f) => f > 10));
+    expect(marks.get(after)!.uncertain).toBe(true);
+    for (const [f, m] of marks) expect(Math.hypot(m.p[0] - A(f)[0], m.p[1] - A(f)[1])).toBeLessThan(3);
+  });
+
+  it("stops as two objects together, not lost, where another track's ball overlaps it for long", async () => {
+    // A shallow crossing: the balls overlap for 5 steps or more, so the run stops where the
+    // overlap starts, and says two objects were too close rather than that it lost the ball.
+    const A = (f: number): Point => [100 + 8 * f, 180 + 2 * f];
+    const B = (f: number): Point => [100 + 8 * f, 220 - 2 * f];
+    const marks = new Map<number, Point>();
+    const res = await autotrack({ from: 0, at: A(0), steps: Array.from({ length: 22 }, (_, i) => i + 1), stepSize: 1, frame: async (f) => scene([{ x: A(f)[0], y: A(f)[1], r: 12, rgb: RED }, { x: B(f)[0], y: B(f)[1], r: 12, rgb: RED }], { seed: f + 1 }), existing: () => 'none', onmark: (f, m) => marks.set(f, [m.x, m.y]), stopped: () => false, others: (f) => [B(f)] });
+    expect(res.end).toBe('ambiguous');
+    expect([...marks.keys()].every((f) => f < res.frame)).toBe(true);
+    for (const [f, m] of marks) expect(Math.hypot(m[0] - A(f)[0], m[1] - A(f)[1])).toBeLessThan(3);
+  });
+
+  it('is not blocked by another track on its own object (two tracks to compare)', async () => {
+    const A = (f: number): Point => [100 + 8 * f, 200];
+    const marks = new Map<number, Point>();
+    const res = await autotrack({ from: 0, at: A(0), steps: Array.from({ length: 10 }, (_, i) => i + 1), stepSize: 1, frame: async (f) => scene([{ x: A(f)[0], y: A(f)[1], r: 12, rgb: RED }], { seed: f + 1 }), existing: () => 'none', onmark: (f, m) => marks.set(f, [m.x, m.y]), stopped: () => false, others: (f) => [A(f)] });
+    expect(res.end).toBe('end');
+    expect(marks.size).toBe(10);
+  });
+
+  it('knows another track is on its own object from earlier marks, not only the start frame', async () => {
+    // The other track has marks on odd frames only, so none on the run's start frame (4); on the
+    // frames behind the run where both have marks, the two agree: it is the same object.
+    const A = (f: number): Point => [100 + 8 * f, 200];
+    const marks = new Map<number, Point>();
+    const res = await autotrack({ from: 4, at: A(4), steps: Array.from({ length: 10 }, (_, i) => i + 5), stepSize: 1, history: [1, 3].map((f) => [f, ...A(f)] as [number, number, number]), frame: async (f) => scene([{ x: A(f)[0], y: A(f)[1], r: 12, rgb: RED }], { seed: f + 1 }), existing: () => 'none', onmark: (f, m) => marks.set(f, [m.x, m.y]), stopped: () => false, others: (f) => [f % 2 ? A(f) : undefined] });
+    expect(res.end).toBe('end');
+    expect(marks.size).toBe(10);
+  });
+
   it('stops when the object leaves the view', async () => {
     const pos = (f: number): Point => [500 + 20 * f, 200];
     const { res } = await follow(pos, 40);

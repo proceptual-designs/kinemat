@@ -44,6 +44,12 @@ export interface RunOptions {
   radius?: number;
   /** How to follow the object (turning, centring). */
   track?: TrackOptions;
+  /** The project's other tracks' marks on step f, one entry per track in the same order every
+   *  call (undefined: none, or one not to trust). A match on one is that track's object, not this
+   *  one (two tracks claiming one object after a collision), so the run does not take it. A track
+   *  with a mark on this run's own start point follows the same object (to compare, say) and is
+   *  left out. */
+  others?(f: number): readonly (Point | undefined)[];
 }
 
 export interface RunResult {
@@ -83,6 +89,24 @@ export async function autotrack(o: RunOptions): Promise<RunResult> {
    *  away) matched just as well as the run had, so a run that never matches surely stays flagged
    *  after a jump. A sure match on an identical object also clears it: only the jump is flagged. */
   let doubt = false;
+  // Another track on this run's own object (two tracks to compare) is not a rival: one whose marks
+  // are within a radius of this track's on at least half the frames where both have one (the
+  // start mark and the marks behind the run).
+  const near: number[] = [];
+  const both: number[] = [];
+  for (const [f, x, y] of [[o.from, o.at[0], o.at[1]] as const, ...(o.history ?? [])]) {
+    (o.others?.(f) ?? []).forEach((q, i) => {
+      if (!q) return;
+      both[i] = (both[i] ?? 0) + 1;
+      if (Math.hypot(q[0] - x, q[1] - y) < r) near[i] = (near[i] ?? 0) + 1;
+    });
+  }
+  const same = (i: number) => !!both[i] && (near[i] ?? 0) >= both[i]! / 2;
+  const othersAt = (f: number): Point[] => (o.others?.(f) ?? []).flatMap((q, i) => (q && !same(i) ? [q] : []));
+  /** The last miss was on another track's object: the run stops as two objects together, not lost. */
+  let blocked = false;
+  /** A miss since the last match was on another track's object: the next mark is worth a look. */
+  let overlapped = false;
   for (const f of o.steps) {
     if (o.stopped()) return { end: 'stopped', frame: last, marked, uncertain, radius: r };
     if (o.existing(f) === 'hand') return { end: 'mark', frame: f, marked, uncertain, radius: r };
@@ -91,7 +115,7 @@ export async function autotrack(o: RunOptions): Promise<RunResult> {
     const fr = await o.frame(f);
     if (o.stopped()) return { end: 'stopped', frame: last, marked, uncertain, radius: r };
     if (p.x < -r || p.y < -r || p.x > fr.width + r || p.y > fr.height + r) return { end: 'left', frame: last, marked, uncertain, radius: r };
-    const m = tracker.step(fr, [p.x, p.y], searchRadius(r, p.speed, misses), misses, searchRadius(r, p.speed, 0));
+    const m = tracker.step(fr, [p.x, p.y], searchRadius(r, p.speed, misses), misses, searchRadius(r, p.speed, 0), othersAt(f));
     last = f;
     o.onstep?.(f);
     // Two look-alikes the motion cannot tell apart: whichever the run took next could be the other
@@ -105,6 +129,9 @@ export async function autotrack(o: RunOptions): Promise<RunResult> {
         const typical = [...recent].sort((a, b) => a - b)[recent.length >> 1]!;
         if (m.score < typical - DROP) m.uncertain = true;
       }
+      // The first mark after an overlap with another track's object is always worth a look.
+      if (overlapped) m.uncertain = true;
+      overlapped = false;
       if (m.jumped && Math.hypot(m.x - p.x, m.y - p.y) > 3 * r) doubt = true;
       else if (doubt && m.score >= SURE) doubt = false;
       else if (doubt) m.uncertain = true;
@@ -123,8 +150,11 @@ export async function autotrack(o: RunOptions): Promise<RunResult> {
         firstMiss = f;
         atEdge = Math.min(p.x, p.y, fr.width - p.x, fr.height - p.y) < 1.5 * r;
       }
-      if (++misses >= MAX_MISSES) return { end: atEdge ? 'left' : 'lost', frame: atEdge ? last : firstMiss, marked, uncertain, radius: r };
+      // On another track's object: which one comes out of the overlap is in doubt.
+      blocked = !!m.taken;
+      if (m.taken) overlapped = doubt = true;
+      if (++misses >= MAX_MISSES) return { end: blocked ? 'ambiguous' : atEdge ? 'left' : 'lost', frame: atEdge && !blocked ? last : firstMiss, marked, uncertain, radius: r };
     }
   }
-  return { end: misses ? (atEdge ? 'left' : 'lost') : 'end', frame: misses ? firstMiss : last, marked, uncertain, radius: r };
+  return { end: misses ? (blocked ? 'ambiguous' : atEdge ? 'left' : 'lost') : 'end', frame: misses ? firstMiss : last, marked, uncertain, radius: r };
 }
