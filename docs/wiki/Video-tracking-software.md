@@ -9,8 +9,10 @@ follow an object from frame to frame by itself.
 
 | Software | Runs on | Cost (price; licence) | Autotrack | Fits and models | Perspective or lens correction | Latest version |
 |---|---|---|---|---|---|---|
-| [Kinemat](https://kinemat.app) | Browser (phones, tablets, Chromebooks, computers); works offline, no account | Free; MIT | Yes | Polynomial fits with uncertainties, R² and residuals | No (planned) | Active |
 | [Tracker](https://opensourcephysics.github.io/tracker-website/) (Open Source Physics) | Windows, Mac, Linux | Free; GPL-3.0 | Yes | Fits, including your own formula; kinematic and dynamic particle models | Both | 6.3.5, June 2026 |
+| [Kinemat](https://kinemat.app) | Browser (phones, tablets, Chromebooks, computers); works offline, no account | Free; MIT | Yes | Polynomial fits with uncertainties, R² and residuals | No (planned) | Active |
+| [Sigmund](https://noragulfa.com/sigmund/) | Browser (laptops, Chromebooks; not phones) | Free; GPL-3.0 | No | None (graphs in the separate nPlot) | No | 2.17 |
+| [Pixel2Path](https://www.learningforge.com.au/pixel2path) (Learning Forge) | Browser on a computer (not laid out for phones); loads its video library from the web each time, no account | Free; CC BY-NC 4.0 | Yes, one object | None (copies t, x and y to the clipboard as tab-separated text) | No | Active (2026) |
 | [Tracker Online](https://opensourcephysics.github.io/tracker-online/) | Browser (computers, Chromebooks; limited on phones); offline after the first visit | Free; GPL-3.0 | Yes (as Tracker) | As Tracker | As Tracker | Active; does not save your work automatically |
 | [Tracker Student Mobile](https://iwant2study.org/) (iwant2study) | Phone and tablet browser | Free; open source, licence not stated | Not stated | Tracker models | Not stated | Build of August 2026 |
 | [Vernier Video Analysis](https://www.vernier.com/product/video-analysis/) | Browser, Windows, Mac, ChromeOS, iOS, Android | About US$225 a year for a school (now quote only); AU$410 a year for a school or AU$29 for one person from an Australian dealer; proprietary, subscription | Sources disagree | Linear and proportional fits; more with Graphical Analysis Pro | Not stated | 3.0, June 2024 |
@@ -22,7 +24,6 @@ follow an object from frame to frame by itself.
 | [Viana 2](https://apps.apple.com/app/id1554845327) (FU Berlin) | iPad; German only | Free; freeware, licence not stated | Yes | Not stated | Not stated | 1.3, 2024 |
 | [NewtonDV](https://apps.apple.com/us/app/newtondv/id717653395) | iPad, Apple-silicon Mac | US$3.99; proprietary | Not stated | Trend curves; velocity and acceleration vectors | Not stated | 3.1 |
 | [VidAnalysis](https://play.google.com/store/apps/details?id=com.vidanalysis.free) | Android | Free with ads (a paid Pro version, price not found, may be ending); proprietary | No | Your own function drawn over the graphs | No | 3.5, January 2026 |
-| [Sigmund](https://noragulfa.com/sigmund/) | Browser (laptops, Chromebooks; not phones) | Free; GPL-3.0 | No | None (graphs in the separate nPlot) | No | 2.17 |
 | [Pymecavideo](https://gitlab.com/oppl/pymecavideo) | Linux (Debian packages) | Free; GPL-3.0 | Not stated | None (exports to Regressi and others) | Not stated | 7 (2021); 8 in testing |
 | [STEMcoding Object Tracker](https://www.asc.ohio-state.edu/orban.14/stemcoding/datascience/objecttracker/part1) (Ohio State) | Browser, made for Chromebooks | Free; open source, licence not stated | Yes, by colour | None (students work out velocity and acceleration) | No | 2022 |
 | [PhysTrack](https://www.mathworks.com/matlabcentral/fileexchange/62300) and PhysTrackX (LUMS PhysLab) | MATLAB; PhysTrackX also as programs | Free (PhysTrack needs MATLAB); licence not stated | Yes | Plots and export | Not stated | PhysTrackX preprint, November 2026 |
