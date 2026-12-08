@@ -89,6 +89,18 @@ describe('migrateProject', () => {
     expect(() => migrateProject(bad)).toThrow(/track/);
   });
 
+  it("keeps a track's frames to check; rejects a damaged list", () => {
+    const track = (check: unknown) => ({ id: 't1', name: 'ball', colour: '#000', marks: { '3': [1, 2], '5': [3, 4] }, overlays: { trail: true, velocity: false, acceleration: false }, check }) as never;
+    const p = good();
+    p.tracks.push(track([3, 5]));
+    expect(migrateProject(p).tracks[0]!.check).toEqual([3, 5]);
+    for (const bad of [[1.5], [-1], ['3'], 'all', [1, 2, 3], [5, 3], [3, 3]]) {
+      const q = good();
+      q.tracks.push(track(bad));
+      expect(() => migrateProject(q)).toThrow(/track check/);
+    }
+  });
+
   it('keeps when the project was last exported; rejects a damaged time', () => {
     expect(migrateProject({ ...good(), exported: '2026-12-03T01:00:00.000Z' }).exported).toBe('2026-12-03T01:00:00.000Z');
     expect(() => migrateProject({ ...good(), exported: 'soon' })).toThrow(/dates/);

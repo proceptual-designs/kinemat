@@ -21,7 +21,7 @@
   import { History } from '../lib/project/history';
   import type { Axes, Calibration, Fit, Graph, Point, Project, Track } from '../lib/project/schema';
   import { stepsDone } from '../lib/project/progress';
-  import { fillGaps, gapFrames, getMark, lastStep, markedSteps, nearestStep, newTrack, removeMark, setMark, trackStyle } from '../lib/project/tracks';
+  import { dropCheck, fillGaps, gapFrames, getMark, lastStep, markedSteps, mergeChecks, nearestStep, newTrack, removeMark, runChecks, setMark, trackStyle, withChecks } from '../lib/project/tracks';
   import { clipFrames } from '../lib/project/clip';
   import { autotrack, type RunResult } from '../lib/tracking/run';
   import { frameReader } from '../lib/tracking/frames';
@@ -268,8 +268,7 @@
     stopAuto();
     const r = history.undo(editable());
     if (!r) return;
-    forgetChanged(r.state);
-    restore(r.state);
+    restore(forgetChanged(r.state));
     toast(t('history.undid', { what: r.label }));
   }
   function redo() {
@@ -277,8 +276,7 @@
     stopAuto();
     const r = history.redo(editable());
     if (!r) return;
-    forgetChanged(r.state);
-    restore(r.state);
+    restore(forgetChanged(r.state));
     toast(t('history.redid', { what: r.label }));
   }
   /** Undo from a toast, but only if that change is still the latest. */
@@ -413,10 +411,10 @@
     }
     id ??= fresh!.id;
     autoMarks.get(id)?.delete(f); // placed by hand now
-    checked(id, f);
+    // Its check flag goes inside the edit, so an undo brings it back with the mark.
     edit(t('edit.mark', { n: f }), () => {
       if (fresh) project!.tracks = [...project!.tracks, fresh];
-      updateTrack(id, (tr) => setMark(tr, f, p));
+      updateTrack(id, (tr) => dropCheck(setMark(tr, f, p), f));
     });
     if (fresh) showOnGraph(fresh.id);
     selected = id;
@@ -429,15 +427,13 @@
   const moveMark = (p: Point) => {
     const id = selTrack?.id;
     const f = index;
-    if (id) checked(id, f);
     if (id) autoMarks.get(id)?.delete(f);
-    if (id) edit(t('edit.moveMark', { n: f }), () => updateTrack(id, (tr) => setMark(tr, f, p)), `mark:${id}:${f}`);
+    if (id) edit(t('edit.moveMark', { n: f }), () => updateTrack(id, (tr) => dropCheck(setMark(tr, f, p), f)), `mark:${id}:${f}`);
   };
   function deleteMark(id = selTrack?.id, f = index) {
     if (!id) return;
-    checked(id, f);
     autoMarks.get(id)?.delete(f);
-    edit(t('edit.deleteMark', { n: f }), () => updateTrack(id, (tr) => removeMark(tr, f)));
+    edit(t('edit.deleteMark', { n: f }), () => updateTrack(id, (tr) => dropCheck(removeMark(tr, f), f)));
     toast(t('toast.markDeleted', { n: f }), undoIfLatest());
   }
   function deleteTrack() {
@@ -476,13 +472,22 @@
   }
 
   // Autotrack (FR-TRK-09): from the selected track's mark on this step, forward through the clip.
-  // The whole run is one undo step. Which marks a run placed, and which of those to check, are
-  // known for this session only (not saved): a later run may replace a run's marks but stops at
-  // the student's own (and at every mark after a reload).
+  // The whole run is one undo step. Which marks a run placed is known for this session only (not
+  // saved): a later run may replace a run's marks but stops at the student's own (and at every mark
+  // after a reload). The marks to check are saved with the track, so they survive a reload.
   let auto = $state<{ stop: boolean; frame: number; marked: number } | null>(null);
   const autoMarks = new Map<string, Set<number>>();
-  /** Marks to check, by track: found again after losing the object, or a sudden drop in match quality. */
-  let toCheck = $state<Record<string, number[]>>({});
+  /** Marks to check, by track: found again after losing the object, or a sudden drop in match
+   *  quality. Saved with the track (`check`). */
+  const toCheck = $derived<Record<string, number[]>>(Object.fromEntries((project?.tracks ?? []).map((tr) => [tr.id, tr.check ?? []])));
+  /** Set a track's marks to check: saved (and stamped, so a rescue copy keeps it), but not an undo
+   *  step of its own (like a run's flags). */
+  function setChecks(id: string, list: number[]) {
+    const old = toCheck[id] ?? [];
+    if (old.length === list.length && old.every((f, i) => f === list[i])) return;
+    updateTrack(id, (tr) => withChecks(tr, list));
+    changed();
+  }
   const checkList = $derived.by(() => {
     if (!selTrack) return [];
     const tr = selTrack;
@@ -490,7 +495,7 @@
   });
   const nextCheck = $derived(checkList.find((f) => f > index) ?? checkList[0]);
   function checked(id: string, f: number) {
-    if (toCheck[id]?.includes(f)) toCheck = { ...toCheck, [id]: toCheck[id]!.filter((x) => x !== f) };
+    if (toCheck[id]?.includes(f)) setChecks(id, toCheck[id]!.filter((x) => x !== f));
   }
   /** The mark to check being looked at: its flag goes once the student moves on (or edits it). */
   let checking: { id: string; f: number } | null = null;
@@ -508,9 +513,10 @@
     }
   });
   /** Before an undo or redo restores `next`: marks it changes are no longer a run's (a later run
-   *  stops at them) and lose their check flags; marks it leaves alone keep both. */
-  function forgetChanged(next: Editable) {
-    let flags = toCheck;
+   *  stops at them) and take their check flags from `next`; marks it leaves alone keep both as
+   *  they are now (a flag the student has already checked does not come back). */
+  function forgetChanged(next: Editable): Editable {
+    const tracks = [...next.tracks];
     for (const tr of project!.tracks) {
       const after = next.tracks.find((x) => x.id === tr.id);
       const same = (f: number) => {
@@ -520,10 +526,10 @@
       };
       const mine = autoMarks.get(tr.id);
       if (mine) for (const f of [...mine]) if (!same(f)) mine.delete(f);
-      const list = flags[tr.id];
-      if (list?.some((f) => !same(f))) flags = { ...flags, [tr.id]: list.filter(same) };
+      if (!after) continue;
+      tracks[tracks.indexOf(after)] = withChecks(after, mergeChecks(tr.check ?? [], after.check ?? [], same));
     }
-    toCheck = flags;
+    return { ...next, tracks };
   }
   function stopAuto() {
     if (auto) auto.stop = true;
@@ -594,8 +600,9 @@
     const run = (auto = { stop: false, frame: from, marked: 0 });
     const mine = autoMarks.get(id) ?? new Set<number>();
     autoMarks.set(id, mine);
-    // Earlier flags stay unless this run searches their step again.
-    const flagged = new Set(toCheck[id] ?? []);
+    // Earlier flags stay unless this run searches their step again (see runChecks).
+    const searched = new Set<number>();
+    const unsure = new Set<number>();
     const frames = clipFrames(project.clip);
     // Both ways from the mark: forward to the end of the clip, then backward to its start. Each
     // uses the student's own template; the track's marks on the far side (as they are when the pass
@@ -645,14 +652,14 @@
               }
               updateTrack(id, (x) => setMark(x, f, [m.x, m.y]));
               mine.add(f);
-              if (m.uncertain) flagged.add(f);
+              if (m.uncertain) unsure.add(f);
               run.marked++;
               span[0] = Math.min(span[0]!, f);
               span[1] = Math.max(span[1]!, f);
               changed();
             },
             onstep: (f) => {
-              flagged.delete(f);
+              searched.add(f);
               run.frame = f;
               index = f; // the video follows the run
             },
@@ -671,8 +678,9 @@
       auto = null;
     }
     if (destroyed) return; // left the project: its marks are saved; nothing to say
-    // Only flags on marks that are still automatic (an undo during the run may have taken them away).
-    toCheck = { ...toCheck, [id]: [...flagged].filter((f) => mine.has(f)).sort((a, b) => a - b) };
+    // Flags on marks still the run's (an undo during the run may have taken them away; a mark it
+    // replaced was the run's before, so it is still in `mine`).
+    setChecks(id, runChecks(toCheck[id] ?? [], searched, unsure, (f) => mine.has(f)));
     rebaseGraph();
     if (mode === 'step') {
       // One step: move there when it was marked (or the student had marked it); else say why not.
@@ -684,7 +692,7 @@
       else if (r.end === 'edge') toast(t('auto.edge'));
       else if (r.end === 'end' || r.end === 'mark') {
         index = r.frame;
-        if (flagged.has(r.frame)) toast(t('auto.checkOne'));
+        if (unsure.has(r.frame)) toast(t('auto.checkOne'));
       } else if (r.end === 'left') toast(t('auto.stepLeft'));
       else if (r.end === 'ambiguous') toast(t('auto.stepAmbiguous', { f: r.frame }));
       else toast(t('auto.stepLost', { f: ahead[0]! }));
@@ -700,7 +708,7 @@
     // Frames in the run's range still without a mark: the gaps it left (FR-TRK-06).
     const now = project.tracks.find((x) => x.id === id);
     const gaps = run.marked && now ? frames.filter((f) => f >= span[0]! && f <= span[1]! && getMark(now, f) === undefined).length : 0;
-    const summary = runSummary({ marked: run.marked, span: [span[0]!, span[1]!], ends: results, gaps, toCheck: toCheck[id]!.length, stopped, failed: failed || undefined });
+    const summary = runSummary({ marked: run.marked, span: [span[0]!, span[1]!], ends: results, gaps, toCheck: (toCheck[id] ?? []).length, stopped, failed: failed || undefined });
     // Undo from the notice only while the run is still the latest change (an undo or an edit may have stopped it).
     toast(summary, recorded && editSeq === seq ? undoIfLatest() : undefined);
     // Back to the student's mark, or to where the object was lost.
