@@ -66,6 +66,9 @@ export interface Match {
   jumped?: boolean;
   /** Not found because the match was on another track's object (`others`), and no other match was. */
   taken?: boolean;
+  /** Found by the ring test (a spinning object): its weak score says nothing about the run, which
+   *  neither flags it for a drop in score nor counts the score as typical. */
+  ringed?: boolean;
 }
 
 /** Scores: below FOUND is a gap; below SURE the search widens before deciding. */
@@ -84,6 +87,23 @@ export const LOOKALIKE = 0.15;
  *  this close (Euclidean RGB). Far below magenta to cyan (about 200); above the change of shading
  *  across a frame. */
 const JUMP_COLOUR = 100;
+/** The ring test (`ringProfile`) for a spinning object, whose markings turn away from the template:
+ *  a peak scoring at least RING_SCORE, but under FOUND, is found when its rings' colours are within
+ *  RING_NEAR of the start mark's (mean absolute difference, 0 to 255) within a radius of the
+ *  prediction, or RING_FAR beyond it. On the bench, a spinning ball's rings differed by 1.6 to 3.7
+ *  where the ball bounced away from the prediction; a wrong spot in a collision differed by 9.9. */
+const RING_SCORE = 0.4;
+const RING_NEAR = 18;
+const RING_FAR = 5;
+/** Rings counted inside the object, out to this fraction of its radius (clear of its edge). */
+const RINGS = 4;
+const RING_REACH = 0.9;
+/** The surroundings the ring test compares a match with, as fractions of the radius. */
+const SURROUND_IN = 1.3;
+const SURROUND_OUT = 1.8;
+/** Smaller objects have no ring profile: their inner ring would hold no pixel, or one or two
+ *  depending on where in a pixel the mark falls. */
+const RING_MIN_R = 4;
 /** How much better a far match must be to replace a good-enough one where the motion expects the object. */
 const CLEARLY = 0.2;
 /** The coarse template is about this many pixels across. */
@@ -455,6 +475,70 @@ function colourModel(f: Frame, at: Point, r: number): Colour | null {
   return { c, thr: dOut > dIn ? (dIn + dOut) / 2 : dIn * 1.2, distinct: dOut > 1.5 * Math.max(1, dIn) };
 }
 
+/** Mean RGB in RINGS rings inside the object at `p` (out to RING_REACH of `r`), innermost first:
+ *  a ball keeps these as it spins, though its markings move. Null if the rings leave the frame. */
+export function ringProfile(f: Frame, p: Point, r: number): number[] | null {
+  if (r < RING_MIN_R) return null;
+  const R = RING_REACH * r;
+  const x0 = Math.floor(p[0] - R), y0 = Math.floor(p[1] - R);
+  const w = Math.ceil(2 * R) + 1;
+  if (x0 < 0 || y0 < 0 || x0 + w > f.width || y0 + w > f.height) return null;
+  const d = f.read({ x: x0, y: y0, w, h: w }).data;
+  const sum = new Array<number>(3 * RINGS).fill(0);
+  const n = new Array<number>(RINGS).fill(0);
+  for (let j = 0; j < w; j++) {
+    for (let i = 0; i < w; i++) {
+      const q = Math.hypot(x0 + i + 0.5 - p[0], y0 + j + 0.5 - p[1]) / R;
+      if (q >= 1) continue;
+      const k = Math.min(RINGS - 1, Math.floor(q * RINGS));
+      const o = 4 * (j * w + i);
+      sum[3 * k]! += d[o]!;
+      sum[3 * k + 1]! += d[o + 1]!;
+      sum[3 * k + 2]! += d[o + 2]!;
+      n[k]!++;
+    }
+  }
+  // Should a ring hold no pixel centre: no profile, rather than a black ring.
+  if (n.some((c) => c === 0)) return null;
+  return sum.map((v, i) => v / n[Math.floor(i / 3)]!);
+}
+
+/** True when the object at `p` (its mean colour out to RING_REACH of `r`) stands out from its
+ *  surroundings (SURROUND_IN to SURROUND_OUT radii) by more than a ring match may differ from the
+ *  start: a patch of background that happens to look like the object's rings does not pass. */
+export function standsOut(f: Frame, p: Point, r: number): boolean {
+  const R = SURROUND_OUT * r;
+  const x0 = Math.max(0, Math.floor(p[0] - R)), y0 = Math.max(0, Math.floor(p[1] - R));
+  const x1 = Math.min(f.width, Math.ceil(p[0] + R) + 1), y1 = Math.min(f.height, Math.ceil(p[1] + R) + 1);
+  if (x1 <= x0 || y1 <= y0) return false;
+  const w = x1 - x0;
+  const d = f.read({ x: x0, y: y0, w, h: y1 - y0 }).data;
+  const inside = [0, 0, 0], around = [0, 0, 0];
+  let nIn = 0, nOut = 0;
+  for (let j = 0; j < y1 - y0; j++) {
+    for (let i = 0; i < w; i++) {
+      const q = Math.hypot(x0 + i + 0.5 - p[0], y0 + j + 0.5 - p[1]) / r;
+      const to = q < RING_REACH ? inside : q >= SURROUND_IN && q < SURROUND_OUT ? around : null;
+      if (!to) continue;
+      const o = 4 * (j * w + i);
+      to[0]! += d[o]!;
+      to[1]! += d[o + 1]!;
+      to[2]! += d[o + 2]!;
+      if (to === inside) nIn++;
+      else nOut++;
+    }
+  }
+  if (!nIn || !nOut) return false;
+  return [0, 1, 2].reduce((t, c) => t + Math.abs(inside[c]! / nIn - around[c]! / nOut), 0) / 3 > RING_NEAR;
+}
+
+/** Mean absolute difference between two ring profiles (0 to 255). */
+export function ringDiff(a: number[], b: number[]): number {
+  let t = 0;
+  for (let i = 0; i < a.length; i++) t += Math.abs(a[i]! - b[i]!);
+  return t / a.length;
+}
+
 /** The centre of the blob of the object's colour nearest (px, py), within `rad`; null if none of a plausible size. */
 function findByColour(f: Frame, col: Colour, px: number, py: number, rad: number, area: number): Point | null {
   const R = Math.ceil(rad);
@@ -759,6 +843,7 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
   const halfC = Math.max(3, Math.round(half / s));
   const k = Math.max(1, Math.round((2 * half + 1) / FINE_SIDE));
   const col = colourModel(f, at, r);
+  const ring0 = ringProfile(f, at, r);
   const distinct = !!col?.distinct;
   const area = Math.PI * r * r;
 
@@ -968,8 +1053,25 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
           return { x: p[0], y: p[1], score: m.score, found: true, uncertain: true, jumped: true };
         }
       }
-      const found = m.score >= FOUND && right;
-      if (!found) return { x: m.x, y: m.y, score: m.score, found, uncertain: false, taken: takenSeen || (m.score >= FOUND && taken(m)) };
+      let found = m.score >= FOUND && right;
+      // A weak peak whose rings look like the start mark's: a spinning ball (improvement 4). Far from
+      // the prediction (a bounce), the rings must match much more closely; more than 3 radii away it
+      // is a jump like any far match: the object's colour, and flagged. After a miss a ring match is
+      // flagged (below), but not held to the closer match: on filmed clips that lost most of the gain.
+      let ringed = false;
+      const ringable = !found && right && !!ring0 && m.score >= RING_SCORE && reach(m);
+      if (ringable && !taken(m)) {
+        const q: Point = [m.x, m.y];
+        const rp = ringProfile(fr, q, r);
+        if (rp && ringDiff(rp, ring0!) < (from(m) < r ? RING_NEAR : RING_FAR) && standsOut(fr, q, r) && (!far(m) || sameColour(fr, q))) {
+          found = ringed = true;
+          if (far(m)) again = true;
+        }
+      }
+      // A peak good enough for a match, or for the ring test, on another track's mark is an overlap.
+      if (!found) return { x: m.x, y: m.y, score: m.score, found, uncertain: false, taken: takenSeen || ((m.score >= FOUND || ringable) && taken(m)) };
+      /** Where the ring test found the object: a look-alike taken instead below is not a ring match. */
+      const ringAt = ringed ? [m.x, m.y] : null;
       const rival = (q: Found | null): q is Found => !!q && q.score >= FOUND && q.score >= m.score - LOOKALIKE && Math.hypot(q.x - m.x, q.y - m.y) > r && reach(q) && !taken(q);
       if (!altWide && !rival(m.alt)) {
         // A look-alike touching the object is 2 radii from it: look within 3 radii of the match (a
@@ -1050,7 +1152,11 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
       if (!again && !chosen && !switched && !far(m) && m.score >= WIDE) lastColour = meanColour(fr, [m.x, m.y], 0.6 * r) ?? lastColour;
       // A frame where a centred track's outline was not clear falls back to the template, which on a
       // turning object may sit on the markings: ask the student to check it.
-      return { x: c?.[0] ?? m.x, y: c?.[1] ?? m.y, score: m.score, found, uncertain: again || chosen || switched || (centred && !c), jumped: again || chosen || switched };
+      // A ring match is flagged unless it is where the motion expects the object, straight after a
+      // found step: off the prediction, or after a miss, the student checks it.
+      ringed = !!ringAt && ringAt[0] === m.x && ringAt[1] === m.y;
+      const ringUnsure = ringed && (lost > 0 || from(m) >= r / 2);
+      return { x: c?.[0] ?? m.x, y: c?.[1] ?? m.y, score: m.score, found, uncertain: ringUnsure || again || chosen || switched || (centred && !c), jumped: again || chosen || switched, ringed };
     },
   };
 }

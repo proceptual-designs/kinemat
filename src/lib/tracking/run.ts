@@ -89,6 +89,8 @@ export async function autotrack(o: RunOptions): Promise<RunResult> {
    *  away) matched just as well as the run had, so a run that never matches surely stays flagged
    *  after a jump. A sure match on an identical object also clears it: only the jump is flagged. */
   let doubt = false;
+  /** The last found step was a ring match (a spinning object): see `Match.ringed`. */
+  let ringing = false;
   // Another track on this run's own object (two tracks to compare) is not a rival: one whose marks
   // are within a radius of this track's on at least half the frames where both have one (the
   // start mark and the marks behind the run).
@@ -123,9 +125,14 @@ export async function autotrack(o: RunOptions): Promise<RunResult> {
     // was lost first.
     if (m.ambiguous) return { end: misses ? (atEdge ? 'left' : 'lost') : 'ambiguous', frame: misses ? (atEdge ? last : firstMiss) : f, marked, uncertain, radius: r };
     if (m.found) {
-      // Found again (wider or by colour): already flagged, and its score says nothing about the run.
+      // Found again (wider, by colour, or by the ring test off the prediction or after a miss):
+      // already flagged, and its score says nothing about the run.
       const refound = m.uncertain;
-      if (!refound && recent.length >= 3) {
+      // The first ring match after template matches is a sudden fall in score: worth a look (the
+      // object may be partly hidden). Later ones, while it spins, are not flagged for their score.
+      if (m.ringed && !ringing) m.uncertain = true;
+      ringing = !!m.ringed;
+      if (!refound && !m.ringed && recent.length >= 3) {
         const typical = [...recent].sort((a, b) => a - b)[recent.length >> 1]!;
         if (m.score < typical - DROP) m.uncertain = true;
       }
@@ -135,8 +142,9 @@ export async function autotrack(o: RunOptions): Promise<RunResult> {
       if (m.jumped && Math.hypot(m.x - p.x, m.y - p.y) > 3 * r) doubt = true;
       else if (doubt && m.score >= SURE) doubt = false;
       else if (doubt) m.uncertain = true;
-      // Scores from marks in doubt may be on something else: they do not set the run's typical score.
-      if (!refound && !doubt) {
+      // Scores from marks in doubt may be on something else, and a ring match's is weak by nature:
+      // neither sets the run's typical score.
+      if (!refound && !doubt && !m.ringed) {
         recent.push(m.score);
         if (recent.length > 15) recent.shift();
       }
@@ -146,6 +154,7 @@ export async function autotrack(o: RunOptions): Promise<RunResult> {
       if (m.uncertain) uncertain++;
       o.onmark(f, m);
     } else {
+      ringing = false;
       if (misses === 0) {
         firstMiss = f;
         atEdge = Math.min(p.x, p.y, fr.width - p.x, fr.height - p.y) < 1.5 * r;

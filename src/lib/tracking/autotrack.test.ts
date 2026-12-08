@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { polyfit } from '../analysis/fit';
 import type { Point } from '../project/schema';
-import { createTracker, estimateRadius, outlineAt, polygonCentroid, predict, runnerUp, searchRadius, type TrackOptions } from './autotrack';
+import { createTracker, estimateRadius, outlineAt, polygonCentroid, predict, ringDiff, ringProfile, runnerUp, searchRadius, standsOut, type TrackOptions } from './autotrack';
 import { autotrack, MAX_MISSES, type RunOptions } from './run';
 import { scene, type Ball } from './testing/scene';
 
@@ -29,6 +29,35 @@ async function follow(pos: (f: number) => Point | null, n: number, r = 15, extra
   const rms = Math.sqrt(errs.reduce((s, e) => s + e * e, 0) / Math.max(1, errs.length));
   return { res, marks, rms, max: Math.max(0, ...errs) };
 }
+
+describe('ringProfile', () => {
+  it('barely changes as a marked ball spins, but does for a ball of another colour', () => {
+    const at: Point = [200, 150];
+    const still = ringProfile(scene([{ x: 200, y: 150, r: 14, rgb: RED, spin: 0 }], { seed: 1 }), at, 14)!;
+    const turned = ringProfile(scene([{ x: 200, y: 150, r: 14, rgb: RED, spin: 1.3 }], { seed: 2 }), at, 14)!;
+    const blue = ringProfile(scene([{ x: 200, y: 150, r: 14, rgb: [40, 80, 220], spin: 0 }], { seed: 1 }), at, 14)!;
+    expect(still).toHaveLength(12);
+    expect(ringDiff(still, turned)).toBeLessThan(5);
+    expect(ringDiff(still, blue)).toBeGreaterThan(18);
+  });
+  it('is null when the rings leave the frame', () => {
+    const f = scene([{ x: 5, y: 150, r: 14, rgb: RED }], { seed: 1 });
+    expect(ringProfile(f, [5, 150], 14)).toBeNull();
+  });
+  it('is null for an object too small for steady rings, wherever in a pixel the mark falls above that', () => {
+    const f = scene([{ x: 100, y: 100, r: 4, rgb: RED }], { seed: 1 });
+    expect(ringProfile(f, [100, 100], 3)).toBeNull();
+    expect(ringProfile(f, [100, 100], 4)).not.toBeNull();
+    expect(ringProfile(f, [100.5, 100.5], 4)).not.toBeNull();
+  });
+  it('tells an object from a patch of background of its own colour (standsOut)', () => {
+    const plain = (): [number, number, number] => [...RED];
+    const onTexture = scene([{ x: 200, y: 150, r: 14, rgb: RED }], { seed: 1 });
+    const onRed = scene([{ x: 200, y: 150, r: 14, rgb: RED }], { seed: 1, background: plain });
+    expect(standsOut(onTexture, [200, 150], 14)).toBe(true);
+    expect(standsOut(onRed, [200, 150], 14)).toBe(false);
+  });
+});
 
 describe('estimateRadius', () => {
   it.each([5, 10, 15, 30, 60])('finds the size of a ball of radius %i', (r) => {
@@ -393,6 +422,54 @@ describe('autotrack on synthetic video', { timeout: 30_000 }, () => {
     const res = await autotrack({ from: 4, at: A(4), steps: Array.from({ length: 10 }, (_, i) => i + 5), stepSize: 1, history: [1, 3].map((f) => [f, ...A(f)] as [number, number, number]), frame: async (f) => scene([{ x: A(f)[0], y: A(f)[1], r: 12, rgb: RED }], { seed: f + 1 }), existing: () => 'none', onmark: (f, m) => marks.set(f, [m.x, m.y]), stopped: () => false, others: (f) => [f % 2 ? A(f) : undefined] });
     expect(res.end).toBe('end');
     expect(marks.size).toBe(10);
+  });
+
+  it('follows a spinning ball dropped from rest, whose markings turn away from the template', async () => {
+    // At rest for 5 frames, then falling (0.9 px/frame^2) and spinning 0.35 rad a frame: the
+    // template scores under FOUND, and the ring test keeps the run going (21 of 24 without it).
+    const at = (f: number): Point => [200, 60 + (f > 5 ? 0.45 * (f - 5) ** 2 : 0)];
+    const spin = (f: number) => (f > 5 ? 0.35 * (f - 5) : 0);
+    const marks = new Map<number, Point>();
+    const ringed: { f: number; unsure: boolean }[] = [];
+    await autotrack({
+      from: 0,
+      at: at(0),
+      steps: Array.from({ length: 24 }, (_, i) => i + 1),
+      stepSize: 1,
+      frame: async (f) => scene([{ x: at(f)[0], y: at(f)[1], r: 12, rgb: RED, spin: spin(f) }], { seed: f + 1, width: 400, height: 520 }),
+      existing: () => 'none',
+      onmark: (f, m) => {
+        marks.set(f, [m.x, m.y]);
+        if (m.ringed) ringed.push({ f, unsure: m.uncertain });
+      },
+      stopped: () => false,
+    });
+    for (const [f, p] of marks) expect(Math.hypot(p[0] - at(f)[0], p[1] - at(f)[1])).toBeLessThan(6);
+    expect(marks.size).toBe(24);
+    // The first ring match (a sudden fall in score) is flagged; not every later one is.
+    expect(ringed.length).toBeGreaterThan(1);
+    expect(ringed[0]!.unsure).toBe(true);
+    expect(ringed.some((m) => !m.unsure)).toBe(true);
+  });
+
+  it('leaves gaps, not ring matches, while a spinning ball is hidden', async () => {
+    // A ball rolling at 6 px a frame, spinning 0.35 rad a frame, is hidden for frames 12 to 15.
+    const at = (f: number): Point => [80 + 6 * f, 200];
+    const hidden = (f: number) => f >= 12 && f <= 15;
+    const marks = new Map<number, Point>();
+    await autotrack({
+      from: 0,
+      at: at(0),
+      steps: Array.from({ length: 24 }, (_, i) => i + 1),
+      stepSize: 1,
+      frame: async (f) => scene(hidden(f) ? [] : [{ x: at(f)[0], y: at(f)[1], r: 12, rgb: RED, spin: 0.35 * f }], { seed: f + 1 }),
+      existing: () => 'none',
+      onmark: (f, m) => marks.set(f, [m.x, m.y]),
+      stopped: () => false,
+    });
+    for (let f = 12; f <= 15; f++) expect(marks.has(f)).toBe(false);
+    for (const [f, p] of marks) expect(Math.hypot(p[0] - at(f)[0], p[1] - at(f)[1])).toBeLessThan(6);
+    expect(marks.has(11)).toBe(true);
   });
 
   it('stops when the object leaves the view', async () => {
