@@ -21,6 +21,7 @@
     onloupe,
     onenter,
     ghost = false,
+    keysOnly = false,
     onreveal,
     autofocus = false,
     mirror = false,
@@ -44,6 +45,8 @@
     onenter?: () => void;
     /** A keyboard-only cursor: invisible until focused and never in the way of a tap. */
     ghost?: boolean;
+    /** Drawn and moved by keyboard, but a press goes through it to the video (a tap or drag there). */
+    keysOnly?: boolean;
     /** After a keyboard move: the point to keep in view when zoomed. */
     onreveal?: (p: Point) => void;
     /** Take focus when it appears (after Enter placed a mark, the new mark gets focus). */
@@ -136,6 +139,7 @@
   bind:this={node}
   class="handle"
   class:ghost
+  class:keysOnly
   class:resize={kind === 'resize'}
   class:mirror
   class:focused
@@ -170,6 +174,7 @@
 <style>
   .handle { cursor: grab; touch-action: none; pointer-events: all; outline: none; }
   .handle.ghost { pointer-events: none; opacity: 0; }
+  .handle.keysOnly { pointer-events: none; }
   .handle.ghost.focused { opacity: 1; }
   .handle:active { cursor: grabbing; }
   .handle.resize, .handle.resize:active { cursor: nwse-resize; }

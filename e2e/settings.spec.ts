@@ -52,11 +52,11 @@ test.describe('Settings', () => {
     await box.uncheck();
     await openSampleTrack(page);
     await expect(page.getByRole('button', { name: 'Add track' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Autotrack/ })).toHaveCount(0);
+    await expect(page.getByRole('radio', { name: 'Autotrack' })).toHaveCount(0);
     await openSettings(page);
     await page.getByRole('checkbox', { name: /^Show the autotracker/ }).check();
     await openSampleTrack(page);
-    await expect(page.getByRole('button', { name: /^Autotrack/ })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Autotrack' })).toBeVisible();
   });
 
   test('each video decoder choice is kept, reaches the decoder, and still opens a video with exact frame times', async ({ page, browserName }) => {

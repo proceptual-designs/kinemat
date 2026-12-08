@@ -197,7 +197,7 @@ test.describe('Scale and Axes steps', () => {
     // Placing the autotracker adds a longer hint and the Tracker size row: the picture stays put, and on
     // a short phone the page scrolls to the slider instead.
     await page.setViewportSize({ width: 412, height: 680 });
-    await page.getByRole('button', { name: /^Autotrack/ }).click();
+    await page.getByRole('radio', { name: 'Autotrack' }).click();
     const before = await picture();
     const fb = (await page.locator('.frame canvas').boundingBox())!;
     await page.mouse.click(fb.x + fb.width / 2, fb.y + fb.height / 2);
@@ -217,6 +217,7 @@ test.describe('Scale and Axes steps', () => {
     }
     expect([...places], 'the picture does not move between steps with Larger text').toHaveLength(1);
     expect(await picture()).toBe(412);
+    await page.getByRole('radio', { name: 'Autotrack' }).click(); // a reload starts marking by hand
     const last = page.getByRole('button', { name: /^All: track/ }); // the bottom row of Track
     await last.scrollIntoViewIfNeeded();
     await expect(last).toBeInViewport();

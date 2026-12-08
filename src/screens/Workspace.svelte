@@ -26,7 +26,7 @@
   import { autotrack, type RunResult } from '../lib/tracking/run';
   import { frameReader } from '../lib/tracking/frames';
   import { runSummary } from '../lib/tracking/summary';
-  import { hiddenHints, hideHint } from '../lib/app/settings';
+  import { hiddenHints, hideHint, storedShowAutotrack } from '../lib/app/settings';
   import { estimateRadius, fittedRadius, templateHalf } from '../lib/tracking/autotrack';
   import { diag } from '../lib/app/diag.svelte';
   import { createAutosaver } from '../lib/storage/autosave';
@@ -396,7 +396,9 @@
     selected = tr.id;
     return tr.id;
   }
-  function place(p: Point): boolean {
+  /** Mark the object at `p` (image pixels). With the autotracker: `r`, the radius of a circle drawn
+   *  round the object, sets the tracker's size. */
+  function place(p: Point, r?: number): boolean {
     if (!project) return false;
     // A tap during playback marks the step showing, not an in-between frame.
     if (playing) frameBar?.togglePlay();
@@ -420,7 +422,10 @@
     selected = id;
     cursor = p;
     // Placing the tracker: stay on this frame, ready for Step or All.
-    if (trackerOn) return true;
+    if (trackerOn) {
+      if (r !== undefined) trackerR = { ...trackerR, [id]: Math.min(80, Math.max(3, Math.round(r))) };
+      return true;
+    }
     if (autoAdvance && f + clip.step <= lastStepFrame) index = f + clip.step; // FR-TRK-02
     return true;
   }
@@ -502,6 +507,8 @@
   function goToCheck() {
     const f = nextCheck;
     if (f === undefined || !selTrack) return;
+    // Checking a mark is hand work: by hand, a drag moves the mark (in Autotrack it draws a circle).
+    trackMode = 'hand';
     if (checking) checked(checking.id, checking.f);
     checking = { id: selTrack.id, f };
     index = f;
@@ -541,7 +548,13 @@
    * student. Step then tracks one step forward and moves there; All goes forward to the end of the
    * clip and back to its start.
    */
-  let trackerOn = $state(false);
+  /** How a tap on the video works on the Track step (FR-TRK-09): marking by hand, or placing the
+   *  autotracker (a tap does not move on; a drag circles the object). Kept for the session, also
+   *  after a run, so the student can set a new start and carry on. Settings can hide the
+   *  autotracker: then it is always by hand. */
+  const autoAllowed = storedShowAutotrack();
+  let trackMode = $state<'hand' | 'auto'>('hand');
+  const trackerOn = $derived(autoAllowed && trackMode === 'auto');
   /** Tracker radius per track for this session: estimated when first placed, then the student's. */
   let trackerR = $state<Record<string, number>>({});
   const trackerMark = $derived(trackerOn && step === 'track' && selTrack && project ? (getMark(selTrack, nearestStep(project.clip, index)) ?? null) : null);
@@ -550,9 +563,6 @@
   const tracker = $derived(trackerMark && trackerSize ? { at: trackerMark, half: templateHalf(fittedRadius(up.width, up.height, trackerMark, trackerSize)) } : null);
   /** The box is smaller than the chosen size, because it must fit in the frame near the edge. */
   const trackerClamped = $derived(!!tracker && !!trackerSize && tracker.half < templateHalf(trackerSize));
-  $effect(() => {
-    if (step !== 'track') trackerOn = false;
-  });
   // A tracker placed on a track with no size yet: estimate the object's size from the frame.
   $effect(() => {
     const id = selTrack?.id;
@@ -588,14 +598,13 @@
     const at = tr && getMark(tr, from);
     if (!tr || !at) {
       // Nothing to start from: place the tracker first.
-      trackerOn = true;
+      trackMode = 'auto';
       toast(t('auto.needMark'));
       return;
     }
     const id = tr.id;
-    // The student's tracker size while Autotrack is on (the box they see); else estimated from the mark.
+    // The student's tracker size (the box they see); else estimated from the mark.
     const radius = trackerOn ? trackerR[id] : undefined;
-    if (mode === 'all') trackerOn = false;
     autoTrackId = id;
     const run = (auto = { stop: false, frame: from, marked: 0 });
     const mine = autoMarks.get(id) ?? new Set<number>();
@@ -884,6 +893,7 @@
       {valueText}
       {hint}
       onhintdismiss={dismissHint}
+      mode={step === 'track' && trackerOn && !auto ? t('auto.modeBadge') : undefined}
       bind:view
       bind:hand
       {loupe}
@@ -911,6 +921,7 @@
             {tracker}
             onresize={resizeTracker}
             onplace={place}
+            circle={trackerOn}
             onmovemark={moveMark}
             onloupe={(r) => (loupe = r)}
             onreveal={reveal}
@@ -958,11 +969,11 @@
           autoRunning={!!auto}
           {nextCheck}
           checkCount={checkList.length}
-          {trackerOn}
           {trackerSize}
           trackerSide={tracker ? 2 * tracker.half + 1 : undefined}
           {trackerClamped}
-          ontracker={() => (trackerOn = !trackerOn)}
+          autoAllowed={autoAllowed}
+          bind:mode={trackMode}
           onsize={setTrackerSize}
           onstepauto={() => runAutotrack('step')}
           onall={() => runAutotrack('all')}

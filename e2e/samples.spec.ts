@@ -156,7 +156,7 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     const { truth: t } = clip('projectile');
     await openSample(page, 'Thrown ball');
     await page.getByRole('button', { name: /^4\. Track/ }).click();
-    await page.getByRole('button', { name: /^Autotrack/ }).click();
+    await page.getByRole('radio', { name: 'Autotrack' }).click();
     const [x, y] = await toScreen(page, t, [t.width - 30, t.height - 30]);
     await page.mouse.click(x, y);
     const size = page.getByRole('slider', { name: 'Tracker size' });
@@ -194,15 +194,17 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     await openSample(page, 'Thrown ball');
     await setScale(page, t);
     await page.getByRole('button', { name: /^4\. Track/ }).click();
-    // All with nothing to start from asks for the tracker. Autotrack, a tap on the ball in mid-flight
-    // (it stays on that frame), then All: back through the launch to the start, and forward through
-    // the bounce until the ball leaves the view.
+    // Autotrack mode: All with nothing to start from asks for the tracker. A tap on the ball in
+    // mid-flight (it stays on that frame), then All: back through the launch to the start, and
+    // forward through the bounce until the ball leaves the view.
     const mid = Math.round((num(t.truth.launchTime) + num(t.truth.flightTime) / 2) * t.fps);
     await markFrames(page, t.positions, mid, 0, t);
+    await page.getByRole('radio', { name: 'Autotrack' }).click();
+    await expect(page.getByRole('radio', { name: 'Autotrack' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('.badge.mode')).toHaveText('Autotrack'); // on the video
     await page.getByRole('button', { name: /^All/ }).click();
     await expect(page.getByText('Place the tracker first: tap the object on this frame.')).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Autotrack/ })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByText('Tap the object to place the tracker')).toBeVisible();
+    await expect(page.getByText(/^Tap the object to place the tracker/)).toBeVisible();
     const [bx, by] = await toScreen(page, t, t.positions[mid]!);
     await page.mouse.click(bx, by);
     await expect(page.getByRole('slider', { name: /Video/ })).toHaveAttribute('aria-valuenow', String(mid)); // no auto-advance
@@ -210,8 +212,19 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     const size = page.getByRole('slider', { name: 'Tracker size' });
     await expect(size).toBeVisible();
     expect(Number(await size.inputValue())).toBeGreaterThanOrEqual(5);
+    // Circling the ball sets the size too: a drag from its centre to its edge (here, to the estimate).
+    const est = Number(await size.inputValue());
+    const [ex, ey] = await toScreen(page, t, [t.positions[mid]![0] + est, t.positions[mid]![1]]);
+    await page.mouse.move(bx, by);
+    await page.mouse.down();
+    await page.mouse.move(ex, ey, { steps: 6 });
+    await expect(page.locator('circle.ring')).toHaveCount(1);
+    await page.mouse.up();
+    await expect.poll(async () => Math.abs(Number(await size.inputValue()) - est)).toBeLessThanOrEqual(1);
+    await expect(page.getByRole('slider', { name: /Video/ })).toHaveAttribute('aria-valuenow', String(mid));
+    await size.fill(String(est));
     expect(Number(await size.inputValue())).toBeLessThanOrEqual(30);
-    await expect(page.getByText(/^Fit the box to the object by dragging its corner or with Tracker size, then Step or All/)).toBeVisible();
+    await expect(page.getByText(/^Fit the box to the object \(drag its corner, use Tracker size, or circle the object again\), then Step or All/)).toBeVisible();
     // The ? beside Tracker size explains how big to make the box, and Done returns to the slider's row.
     const help = page.getByRole('button', { name: 'How big to make the tracker box' });
     expect((await help.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -385,14 +398,17 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     const video = page.getByRole('slider', { name: /Video/ });
     for (const [i, pos] of [t.positions, t.positions2!].entries()) {
       if (i) await page.getByRole('button', { name: 'Add track' }).click();
+      // Marking by hand (the mode stays Autotrack after a run), then Autotrack for All.
+      await page.getByRole('radio', { name: 'Mark by hand' }).click();
       await markFrames(page, pos, 0, 1, t);
       await video.focus();
       await page.keyboard.press('Home');
+      await page.getByRole('radio', { name: 'Autotrack' }).click();
       await page.getByRole('button', { name: new RegExp(`^All: track Object ${i + 1} forward to the end`) }).click();
       // Done when the run has marked this cart up to the collision and beyond, and stopped.
       const chip = page.getByRole('button', { name: new RegExp(`^Object ${i + 1}, `) });
       await expect.poll(async () => Number(/, (\d+)/.exec((await chip.getAttribute('aria-label')) ?? '')?.[1] ?? 0), { timeout: 60_000 }).toBeGreaterThan(100);
-      await expect(page.getByRole('button', { name: /^Autotrack/ })).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByRole('button', { name: /^Step: track/ })).toBeVisible({ timeout: 60_000 }); // Stop has gone: the run is over
     }
     // Both carts, analysed in turn.
     await page.getByRole('button', { name: /^5\. Analyse/ }).click();
@@ -422,7 +438,7 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     const video = page.getByRole('slider', { name: /Video/ });
     // Cart A is moving from frame 15 (0.5 s).
     await markFrames(page, t.positions, 20, 0, t);
-    await page.getByRole('button', { name: /^Autotrack/ }).click();
+    await page.getByRole('radio', { name: 'Autotrack' }).click();
     const [x, y] = await toScreen(page, t, t.positions[20]!);
     await page.mouse.click(x, y);
     await expect(video).toHaveAttribute('aria-valuenow', '20');
