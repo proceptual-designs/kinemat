@@ -47,6 +47,12 @@ export interface Frame {
   read(r: Rect): Pixels;
 }
 
+/** An object going out of the view: its last mark, and how far from it a match may be. */
+export interface Leaving {
+  from: Point;
+  max: number;
+}
+
 export interface Match {
   /** Where the student's point is now. */
   x: number;
@@ -66,6 +72,9 @@ export interface Match {
   jumped?: boolean;
   /** Not found because the match was on another track's object (`others`), and no other match was. */
   taken?: boolean;
+  /** Not found because the object is leaving the view and the match was further from its last mark
+   *  than it could have moved (`leaving`): the run ends as left the view (FR-TRK-06). */
+  left?: boolean;
   /** Found by the ring test (a spinning object): its weak score says nothing about the run, which
    *  neither flags it for a drop in score nor counts the score as typical. */
   ringed?: boolean;
@@ -812,8 +821,9 @@ export interface Tracker {
   readonly centred: boolean;
   /** Find the object near a predicted position (`rad`: how far it may be from it; `lost`: steps
    *  missed since the last match; `base`: the search radius at this speed with no step missed;
-   *  `others`: other tracks' marks on this frame, whose objects are not this one). */
-  step(f: Frame, pred: Point, rad: number, lost?: number, base?: number, others?: readonly Point[]): Match;
+   *  `others`: other tracks' marks on this frame, whose objects are not this one; `leaving`: the
+   *  object is going out of the view, so no match more than `max` from its last mark `from` is it). */
+  step(f: Frame, pred: Point, rad: number, lost?: number, base?: number, others?: readonly Point[], leaving?: Leaving): Match;
 }
 
 /** Half the side of the square template for an object of radius `r` (the box the tracker matches). */
@@ -991,7 +1001,7 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
   return {
     radius: r,
     centred,
-    step(fr, pred, rad, lost = 0, base = 0, others = []) {
+    step(fr, pred, rad, lost = 0, base = 0, others = [], leaving) {
       const before = lookalikes;
       lookalikes = [];
       /** On another track's mark: that track's object (two tracks on one object after a collision). */
@@ -1006,14 +1016,17 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
       // beyond that is more likely a look-alike elsewhere in the frame than the object (FR-TRK-06).
       const cap = Math.max(8 * r, 2 * base);
       const first = lost ? Math.min(rad, cap) : rad;
-      const reach = (q: { x: number; y: number }) => !lost || from(q) <= cap;
+      // Leaving the view, a match further from the last mark than the object could have moved is
+      // something else (an identical ball on a shelf): refused before anything is learnt from it.
+      const gone = (q: { x: number; y: number }) => !!leaving && Math.hypot(q.x - leaving.from[0], q.y - leaving.from[1]) > leaving.max;
+      const reach = (q: { x: number; y: number }) => (!lost || from(q) <= cap) && !gone(q);
       // The predicted radius first; at least 3 radii unless that match is sure (a still object may leap).
       let m = best(fr, pred, first);
       /** Whether the search that found m looked for a look-alike within 3 radii. */
       let altWide = first >= 3 * r;
       if (first < 3 * r && (m.score < SURE || !looksRight(fr, [m.x, m.y]))) {
         const near = best(fr, pred, 3 * r);
-        if (near.score > m.score && !taken(near)) {
+        if (near.score > m.score && !taken(near) && !gone(near)) {
           m = near;
           altWide = true;
         }
@@ -1053,7 +1066,21 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
           return { x: p[0], y: p[1], score: m.score, found: true, uncertain: true, jumped: true };
         }
       }
-      let found = m.score >= FOUND && right;
+      // Leaving the view, a good match of the object's look that it could not have reached is
+      // something else: a runner-up near the prediction, within reach and looking right, is the
+      // object (still partly in view, flagged); else, by the edge, the object has gone. Anything
+      // else there is only a miss (on another track's object, an overlap, as below).
+      let fellBack = false;
+      if (gone(m) && m.score >= FOUND && right && !taken(m)) {
+        const a = m.alt;
+        if (a && a.score >= FOUND && !far(a) && reach(a) && !taken(a) && looksRight(fr, [a.x, a.y])) {
+          m = { ...m, ...a, alt: null };
+          fellBack = true;
+        } else if (Math.min(pred[0], pred[1], fr.width - pred[0], fr.height - pred[1]) < 3 * r) {
+          return { x: m.x, y: m.y, score: m.score, found: false, uncertain: false, left: true };
+        } else m = { ...m, score: -1 };
+      } else if (gone(m) && !taken(m)) m = { ...m, score: -1 };
+      let found = m.score >= FOUND && (fellBack || right);
       // A weak peak whose rings look like the start mark's: a spinning ball (improvement 4). Far from
       // the prediction (a bounce), the rings must match much more closely; more than 3 radii away it
       // is a jump like any far match: the object's colour, and flagged. After a miss a ring match is
@@ -1139,7 +1166,7 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
       } else if (alt && alt.score >= FOUND && Math.hypot(alt.x - m.x, alt.y - m.y) > r) lookalikes = [[alt.x, alt.y]];
       current = m.L;
       const c = centre(fr, [m.x, m.y]);
-      if (c && m.score < SURE && !again && !chosen && !switched && Math.hypot(m.x - pred[0], m.y - pred[1]) <= 0.5 * r) {
+      if (c && m.score < SURE && !again && !chosen && !switched && !fellBack && Math.hypot(m.x - pred[0], m.y - pred[1]) <= 0.5 * r) {
         // The template matches less well (a turning object): take it again at the outline's
         // centre, which the outline pins, so the template follows the object without drifting.
         // Only where the motion said the object would be: a match that jumped may be something
@@ -1149,14 +1176,14 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
       }
       // Only from a good match: a weak one where the motion expected the object may be on something
       // else (a pendulum's arm), whose colour would then let a jump to another object through.
-      if (!again && !chosen && !switched && !far(m) && m.score >= WIDE) lastColour = meanColour(fr, [m.x, m.y], 0.6 * r) ?? lastColour;
+      if (!again && !chosen && !switched && !fellBack && !far(m) && m.score >= WIDE) lastColour = meanColour(fr, [m.x, m.y], 0.6 * r) ?? lastColour;
       // A frame where a centred track's outline was not clear falls back to the template, which on a
       // turning object may sit on the markings: ask the student to check it.
       // A ring match is flagged unless it is where the motion expects the object, straight after a
       // found step: off the prediction, or after a miss, the student checks it.
       ringed = !!ringAt && ringAt[0] === m.x && ringAt[1] === m.y;
       const ringUnsure = ringed && (lost > 0 || from(m) >= r / 2);
-      return { x: c?.[0] ?? m.x, y: c?.[1] ?? m.y, score: m.score, found, uncertain: ringUnsure || again || chosen || switched || (centred && !c), jumped: again || chosen || switched, ringed };
+      return { x: c?.[0] ?? m.x, y: c?.[1] ?? m.y, score: m.score, found, uncertain: fellBack || ringUnsure || again || chosen || switched || (centred && !c), jumped: again || chosen || switched, ringed };
     },
   };
 }

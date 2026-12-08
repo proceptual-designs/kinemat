@@ -479,6 +479,44 @@ describe('autotrack on synthetic video', { timeout: 30_000 }, () => {
     expect(res.frame).toBeLessThan(10);
   });
 
+  it.each([16, 20])('stops at the edge, not on an identical ball on a shelf, with a tracker of radius %i', async (radius) => {
+    // A ball of radius 16 rolls out of the right edge (x 640) at 9 px a frame; an identical ball sits
+    // still on a shelf above its path. As the ball went out, its partly hidden match slid back from
+    // the edge and the wide search jumped to the shelf ball, which it then marked unflagged.
+    const pos = (f: number): Point => [430 + 9 * f, 300];
+    const shelf: Point = [530, 160];
+    const { res, marks } = await follow(pos, 40, 16, { radius }, () => [{ x: shelf[0], y: shelf[1], r: 16, rgb: RED }]);
+    expect(res.end).toBe('left');
+    // In view (centre inside x 640) until frame 23, gone by 25: marked to near there, nothing after.
+    expect(marks.size).toBeGreaterThanOrEqual(18);
+    expect(res.frame).toBeGreaterThanOrEqual(18);
+    expect(res.frame).toBeLessThanOrEqual(30);
+    for (const [f, m] of marks) {
+      expect(Math.hypot(m.x - shelf[0], m.y - shelf[1])).toBeGreaterThan(40);
+      expect(Math.hypot(m.x - pos(f)[0], m.y - pos(f)[1])).toBeLessThan(12);
+    }
+  });
+
+  it('follows an object struck from rest beside the edge of the view, which is not leaving it', async () => {
+    // Its centre 16 px from the left edge (within 1.5 radii) at rest for 4 frames, then struck away
+    // from the edge at 30 px a frame.
+    const pos = (f: number): Point => [16 + (f > 4 ? 30 * (f - 4) : 0), 200];
+    const { res, marks } = await follow(pos, 16, 12);
+    expect(res.end).toBe('end');
+    expect(marks.size).toBe(15);
+    for (const [f, m] of marks) expect(Math.hypot(m.x - pos(f)[0], m.y - pos(f)[1])).toBeLessThan(4);
+  });
+
+  it('follows an object struck along the edge of the view, which is not leaving it', async () => {
+    // Radius 8, its centre 10 px above the bottom edge (within 1.5 radii), at 2 px a frame for 6
+    // frames, then struck along the edge at 40: the jump is far beyond where it was going.
+    const pos = (f: number): Point => [60 + (f <= 6 ? 2 * f : 12 + 40 * (f - 6)), 350];
+    const { res, marks } = await follow(pos, 14, 8);
+    expect(res.end).toBe('end');
+    expect(marks.size).toBe(13);
+    for (const [f, m] of marks) expect(Math.hypot(m.x - pos(f)[0], m.y - pos(f)[1])).toBeLessThan(4);
+  });
+
   it('keeps to the right ball when another of a different colour passes close by', async () => {
     const pos = (f: number): Point => [100 + 8 * f, 200];
     const other = (f: number): Ball[] => [{ x: 400 - 8 * f, y: 238, r: 15, rgb: [40, 90, 220] }];

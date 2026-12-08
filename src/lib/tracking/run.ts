@@ -105,6 +105,8 @@ export async function autotrack(o: RunOptions): Promise<RunResult> {
   }
   const same = (i: number) => !!both[i] && (near[i] ?? 0) >= both[i]! / 2;
   const othersAt = (f: number): Point[] => (o.others?.(f) ?? []).flatMap((q, i) => (q && !same(i) ? [q] : []));
+  /** Where the object was last marked going out of the view, and how fast it went (`leaving`). */
+  let exit: { t: number; at: Point; speed: number } | null = null;
   /** The last miss was on another track's object: the run stops as two objects together, not lost. */
   let blocked = false;
   /** A miss since the last match was on another track's object: the next mark is worth a look. */
@@ -117,9 +119,30 @@ export async function autotrack(o: RunOptions): Promise<RunResult> {
     const fr = await o.frame(f);
     if (o.stopped()) return { end: 'stopped', frame: last, marked, uncertain, radius: r };
     if (p.x < -r || p.y < -r || p.x > fr.width + r || p.y > fr.height + r) return { end: 'left', frame: last, marked, uncertain, radius: r };
-    const m = tracker.step(fr, [p.x, p.y], searchRadius(r, p.speed, misses), misses, searchRadius(r, p.speed, 0), othersAt(f));
+    // Going out of the view: the prediction is within 1.5 radii of the frame's edge and the object
+    // is moving towards that edge (over its last few marks; one at rest by the edge, or moving along
+    // it, is not leaving). From then on, until a sure match shows it in view again or it is marked
+    // well inside the frame, a good match further from where it went out than it could have moved
+    // since (at that speed, or as far as the prediction has gone, and 3 radii more) is not the
+    // object: by the edge the run ends as left the view, elsewhere it is a miss. As it goes out its
+    // match slides back from the edge, pulling the prediction back inside, and an identical ball
+    // elsewhere (on a shelf) is not it. A match near the prediction is always within reach, and a
+    // bounce off the edge lands near where the object went out (FR-TRK-06).
+    const [lt, lx, ly] = known.at(-1)!;
+    const [at, ax, ay] = known.slice(-4).find((k) => lt - k[0] <= 10) ?? known.at(-1)!;
+    const vx = lt > at ? (lx - ax) / (lt - at) : 0;
+    const vy = lt > at ? (ly - ay) / (lt - at) : 0;
+    const edges = [p.x, p.y, fr.width - p.x, fr.height - p.y];
+    const side = edges.indexOf(Math.min(...edges));
+    const outward = [-vx, -vy, vx, vy][side]!;
+    if (edges[side]! < 1.5 * r && outward > 0.1 * r) exit = { t: lt, at: [lx, ly], speed: Math.hypot(vx, vy) };
+    // Marked well inside the frame again (more than 3 radii from every edge): not leaving.
+    else if (Math.min(lx, ly, fr.width - lx, fr.height - ly) > 3 * r) exit = null;
+    const leaving = exit ? { from: exit.at, max: Math.max(exit.speed * (t(f) - exit.t), Math.hypot(p.x - exit.at[0], p.y - exit.at[1])) + 3 * r } : undefined;
+    const m = tracker.step(fr, [p.x, p.y], searchRadius(r, p.speed, misses), misses, searchRadius(r, p.speed, 0), othersAt(f), leaving);
     last = f;
     o.onstep?.(f);
+    if (m.left) return { end: 'left', frame: last, marked, uncertain, radius: r };
     // Two look-alikes the motion cannot tell apart: whichever the run took next could be the other
     // one, so it stops here, leaving the rest for the student (FR-TRK-06). After misses, the object
     // was lost first.
@@ -148,6 +171,8 @@ export async function autotrack(o: RunOptions): Promise<RunResult> {
         recent.push(m.score);
         if (recent.length > 15) recent.shift();
       }
+      // A sure match: the object is clearly in view (back from the edge, or not leaving after all).
+      if (m.score >= SURE) exit = null;
       known.push([t(f), m.x, m.y]);
       misses = 0;
       marked++;
