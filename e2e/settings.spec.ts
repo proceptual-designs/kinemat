@@ -141,7 +141,7 @@ test.describe('Settings', () => {
   test('the table rounds as chosen; exported data keeps every digit', async ({ page, browserName }) => {
     chromiumOnly(browserName);
     await openSettings(page);
-    await page.getByLabel('Values in the table').selectOption('dp4');
+    await page.getByLabel('Precision of values in the table').selectOption('dp4');
     await openSampleTrack(page);
     const v = page.getByRole('slider', { name: /Video/ });
     const box = (await page.locator('.frame canvas').boundingBox())!;
