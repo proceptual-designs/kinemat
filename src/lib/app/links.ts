@@ -8,3 +8,6 @@ export const TRACKER_URL = 'https://opensourcephysics.github.io/tracker-website/
 /** The guide's list of what Kinemat does not do, and its roadmap. */
 export const NOT_URL = `${HELP_URL}#what-kinemat-is-not`;
 export const ROADMAP_URL = `${HELP_URL}/Roadmap`;
+/** Feedback goes by email, from the person's own mail app: Kinemat sends nothing itself (NFR-OFF-02). */
+export const FEEDBACK_EMAIL = 'hello@kinemat.app';
+export const ISSUES_URL = `${SOURCE_URL}/issues`;

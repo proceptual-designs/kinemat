@@ -33,4 +33,6 @@ while you are working in a project. To look now, open the ☰ **Kinemat** menu (
 anything, and never in the middle of your work. If one is waiting, the *Ready offline* button at the top of Home turns into
 **Update now**. Your projects are saved and stay as they are.
 
-Still stuck? Tell your teacher, and say which device and browser you used.
+Still stuck? Tell your teacher, and say which device and browser you used. Teachers can email
+[hello@kinemat.app](mailto:hello@kinemat.app): *Send feedback* in the **Kinemat** menu fills in the version and browser.
+Please do not send student videos or students' names.

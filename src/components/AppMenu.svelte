@@ -1,13 +1,14 @@
 <script lang="ts">
-  /** The Kinemat menu (Settings, About, Help, check for updates, install), reachable from the top
+  /** The Kinemat menu (Settings, About, Help, feedback by email, check for updates, install), reachable from the top
    *  bar of every screen. On Home the button also shows the app's name; elsewhere it is a
    *  hamburger in the centre of the bar. Opening Settings or About from a project leaves the
    *  project (it is autosaved). */
   import AppIcon from './AppIcon.svelte';
   import Sheet from './Sheet.svelte';
   import UpdateItems from './UpdateItems.svelte';
-  import { HELP_URL } from '../lib/app/links';
-  import { pwa } from '../lib/app/pwa.svelte';
+  import { feedbackMail } from '../lib/app/feedback';
+  import { FEEDBACK_EMAIL, HELP_URL } from '../lib/app/links';
+  import { APP_BETA, APP_VERSION, pwa } from '../lib/app/pwa.svelte';
   import { t } from '../lib/i18n';
   import { routeHref } from '../lib/ui/route';
 
@@ -15,6 +16,8 @@
 
   let open = $state(false);
   let button: HTMLElement | undefined = $state();
+
+  const feedback = feedbackMail(APP_VERSION, APP_BETA, navigator.userAgent);
 
   /** Open with a fresh start: no update-check message left from last time. */
   function show() {
@@ -49,6 +52,11 @@
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z" /></svg>
     <span class="grow">{t('menu.help')}</span>
   </a>
+  <a class="mi" href={feedback} onclick={() => (open = false)}>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3.5 6.5l8.5 6.5 8.5-6.5" /></svg>
+    <!-- The address shows too: a device with no mail app (a school Chromebook) opens nothing. -->
+    <span class="grow">{t('menu.feedback')}<span class="sub">{FEEDBACK_EMAIL}</span></span>
+  </a>
   <UpdateItems onclose={() => (open = false)} />
   <button type="button" class="btn-2" data-sheet-close onclick={() => (open = false)}>{t('menu.close')}</button>
 </Sheet>
@@ -66,4 +74,5 @@
     border: 0; background: transparent; font-size: 1rem; color: var(--ink); text-align: left; text-decoration: none;
   }
   .grow { flex: 1; }
+  .sub { display: block; font-size: 0.875rem; color: var(--muted); overflow-wrap: anywhere; }
 </style>

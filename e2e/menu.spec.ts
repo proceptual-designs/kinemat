@@ -40,6 +40,27 @@ test('every screen has the Kinemat menu in the centre of its top bar', async ({ 
   await expect(page.getByRole('dialog', { name: 'Kinemat menu' }).getByRole('link', { name: 'Your projects' })).toHaveCount(0);
 });
 
+test('Send feedback opens an email to hello@kinemat.app with the version filled in (FR-SET-06)', async ({ page }) => {
+  await page.goto('/#/settings');
+  await page.getByRole('button', { name: 'Kinemat menu' }).click();
+  const link = page.getByRole('dialog', { name: 'Kinemat menu' }).getByRole('link', { name: /^Send feedback/ });
+  await expect(link).toContainText('hello@kinemat.app'); // shown, for a device with no mail app
+  await expect(link).toBeVisible();
+  expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const url = new URL((await link.getAttribute('href'))!);
+  expect(url.protocol).toBe('mailto:');
+  expect(url.pathname).toBe('hello@kinemat.app');
+  expect(url.searchParams.get('subject')).toMatch(/^Kinemat feedback \(\d+\.\d+\.\d+/);
+  expect(url.searchParams.get('body')).toContain('Browser: ');
+  // About has the address and the GitHub issues link, with no sideways scroll on the narrowest phone.
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/#/about');
+  const about = page.getByRole('main');
+  await expect(about.getByRole('link', { name: 'hello@kinemat.app' })).toHaveAttribute('href', /^mailto:hello@kinemat\.app\?subject=/);
+  await expect(about.getByRole('link', { name: 'Report a problem on GitHub' })).toHaveAttribute('href', 'https://github.com/proceptual-designs/kinemat/issues');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
+});
+
 test('a long title wraps beside the menu on the narrowest phone', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/#/new');
