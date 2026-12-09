@@ -221,6 +221,7 @@ Tracker documents its own estimators: velocity from a 2-step interval and accele
 | FR-SET-03 | Show a dismissible six-step guide (clip, calibrate, axes, track, plot, export) with progress. | S | P1 |
 | FR-SET-04 | Show an installed and offline-ready indicator, and offer installation where the browser allows it. | M | P1 |
 | FR-SET-05 | Apply app updates on the next launch, never mid-session, without losing work. | M | P1 |
+| FR-SET-06 | Offer feedback by email (hello@kinemat.app) from the Kinemat menu and About, through the person's own mail app, with the version and browser filled in and a reminder not to send student videos or names. The app sends nothing itself. | S | P1 |
 
 ## 5. Data model and file formats
 
@@ -361,7 +362,7 @@ One workspace screen with six visible steps carries the whole job; the same cont
 | UX-07 | Keyboard | Left and right arrows step; Space plays; Z undoes; arrow keys move the mark cursor 1 px; Enter places a mark. |
 | UX-08 | Guidance | Each step shows a one-sentence prompt and a done state; a step can be revisited at any time. |
 | UX-09 | Phone first | Design and review the compact layout first, in portrait on a 360 px phone. Frequent controls sit in the lower half of the screen, within thumb reach. Wider layouts reuse the same components. |
-| UX-10 | Menu everywhere | The Kinemat menu (Settings, About, Help, updates) opens from a hamburger in the top bar of every screen: at the left of Home, in the centre of the bar elsewhere. |
+| UX-10 | Menu everywhere | The Kinemat menu (Settings, About, Help, feedback, updates) opens from a hamburger in the top bar of every screen: at the left of Home, in the centre of the bar elsewhere. |
 | UX-11 | Drop a file | On a computer, a video or project file dropped on the New project screen opens as if chosen. |
 
 **Component list.** Stepper; video canvas with overlays; loupe; scrubber with frame buttons; calibration stick handles; axes handle; track list item; bottom sheet; virtualised data table; graph with axis chips; fit card; toast with action; empty state; storage meter; offline badge; update banner.
