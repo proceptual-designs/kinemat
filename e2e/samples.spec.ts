@@ -188,6 +188,32 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     await expect.poll(side).toBeLessThan(n1);
   });
 
+  test('Thrown ball at phone size: a tap off the ball’s centre places the tracker on its centre (FR-TRK-09); Undo puts it back', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    const { truth: t } = clip('projectile');
+    await openSample(page, 'Thrown ball');
+    await page.getByRole('button', { name: /^4\. Track/ }).click();
+    await page.getByRole('radio', { name: 'Autotrack' }).click();
+    // Frame 0: the ball at rest. A tap 5 px (image pixels) off its centre, as a finger lands.
+    const [x, y] = t.positions[0]!;
+    const [sx, sy] = await toScreen(page, t, [x + 4, y - 3]);
+    await page.mouse.click(sx, sy);
+    await expect(page.getByText('Tracker moved to the centre of the round object.')).toBeVisible();
+    await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+    // Back to the tapped mark: one undo step, which Redo can apply again.
+    await expect(page.getByRole('button', { name: 'Redo: centre the tracker on frame 0' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Undo: mark on frame 0' })).toBeVisible();
+    // Marking by hand is never moved.
+    await page.getByRole('radio', { name: 'Mark by hand' }).click();
+    const [hx, hy] = await toScreen(page, t, [x + 4, y - 3]);
+    await page.mouse.click(hx, hy);
+    await expect(page.getByRole('button', { name: 'Undo: mark on frame 0' })).toBeVisible();
+    // Time for a frame read (well over what centring the tap took above): still the hand mark, no message.
+    await page.waitForTimeout(1500);
+    await expect(page.getByRole('button', { name: 'Undo: mark on frame 0' })).toBeVisible();
+    await expect(page.getByText('Tracker moved to the centre of the round object.')).toHaveCount(0);
+  });
+
   test('Thrown ball, autotracked both ways from one mark in mid-flight (FR-TRK-09): g from the flight; one undo takes it back', async ({ page }) => {
     test.setTimeout(120_000);
     const { truth: t } = clip('projectile');

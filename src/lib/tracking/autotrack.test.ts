@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { polyfit } from '../analysis/fit';
 import type { Point } from '../project/schema';
-import { createTracker, estimateRadius, outlineAt, polygonCentroid, predict, ringDiff, ringProfile, runnerUp, searchRadius, standsOut, type TrackOptions } from './autotrack';
+import { centreObject, createTracker, estimateRadius, outlineAt, polygonCentroid, predict, ringDiff, ringProfile, runnerUp, searchRadius, standsOut, type TrackOptions } from './autotrack';
 import { autotrack, MAX_MISSES, type RunOptions } from './run';
 import { scene, type Ball } from './testing/scene';
 
@@ -716,6 +716,42 @@ describe('outline', () => {
     const c = polygonCentroid(radii)!;
     expect(c[0]).toBeCloseTo(3, 1);
     expect(c[1]).toBeCloseTo(-2, 1);
+  });
+});
+
+describe('centreObject', () => {
+  it.each([6, 11, 20, 40])('moves a tap off the centre of a ball of radius %i to its centre', (r) => {
+    for (const noise of [3, 25]) {
+      const f = scene([{ x: 300.3, y: 180.6, r, rgb: RED }], { noise });
+      for (const [u, v] of [[0, 0], [0.6, -0.3], [-0.4, 0.4], [0, 0.6]]) {
+        const c = centreObject(f, [300.3 + u! * r, 180.6 + v! * r])!;
+        expect(Math.hypot(c.at[0] - 300.3, c.at[1] - 180.6)).toBeLessThan(0.3);
+        expect(Math.abs(c.r - r)).toBeLessThan(Math.max(1.5, 0.1 * r));
+      }
+    }
+  });
+  it('leaves a tap on something that is not round', () => {
+    const box = (w: number, h: number) => scene([], { background: (x, y) => (Math.abs(x - 300) < w && Math.abs(y - 180) < h ? [40, 60, 200] : [130, 130, 120]) });
+    for (const [w, h] of [[12, 12], [20, 20], [30, 10], [40, 6]]) for (const at of [[300, 180], [304, 178]] as Point[]) expect(centreObject(box(w!, h!), at)).toBeNull();
+  });
+  it('leaves a tap on the background', () => {
+    for (const at of [[300, 180], [100, 100], [500, 250]] as Point[]) expect(centreObject(scene([]), at)).toBeNull();
+    // Beside a ball, not on it.
+    expect(centreObject(scene([{ x: 300, y: 180, r: 12, rgb: RED }]), [318, 180])).toBeNull();
+  });
+  it('leaves a tap on a ball partly out of view', () => {
+    for (const x of [5, 10, 630]) expect(centreObject(scene([{ x, y: 180, r: 12, rgb: RED }]), [x < 320 ? x + 3 : x - 3, 182])).toBeNull();
+    // Whole, just inside the edge: centred.
+    expect(centreObject(scene([{ x: 14, y: 180, r: 12, rgb: RED }]), [17, 182])).not.toBeNull();
+  });
+  it('finds the ball tapped, not one touching it', () => {
+    const c = centreObject(scene([{ x: 300, y: 180, r: 12, rgb: RED }, { x: 324, y: 180, r: 12, rgb: RED }]), [303, 182])!;
+    expect(Math.hypot(c.at[0] - 300, c.at[1] - 180)).toBeLessThan(0.5);
+  });
+  it('finds a small round marker on a large object, not the object', () => {
+    const c = centreObject(scene([{ x: 300, y: 180, r: 60, rgb: [200, 200, 60] }, { x: 340, y: 180, r: 6, rgb: [30, 30, 160] }]), [342, 182])!;
+    expect(Math.hypot(c.at[0] - 340, c.at[1] - 180)).toBeLessThan(0.5);
+    expect(c.r).toBe(6);
   });
 });
 

@@ -179,7 +179,7 @@ Each requirement is testable and carries a priority (M must, S should, C could) 
 | FR-TRK-06 | Allow skipped steps; do not compute velocity or acceleration across a gap; offer linear interpolation to fill it. | M | P1 |
 | FR-TRK-07 | Draw path trail, velocity vector and acceleration vector overlays, switchable per track. | M | P1 |
 | FR-TRK-08 | Hold a mass per track, default 1.0 kg; compute momentum and kinetic energy when set. Off by default: a setting turns mass, momentum and energy on. | S | P2 |
-| FR-TRK-09 | Provide an autotracker: choose a template, search area and auto-mark level; search this step, next step or all; queue uncertain matches for review. | S | P2 |
+| FR-TRK-09 | Provide an autotracker: choose a template, search area and auto-mark level; search this step, next step or all; queue uncertain matches for review. A tap that places the tracker on a round object (a ball) starts it from the object's centre, as its own undo step. | S | P2 |
 | FR-TRK-10 | Provide a center-of-mass track from two or more tracks. | C | P2 |
 
 ### 4.5 Analysis

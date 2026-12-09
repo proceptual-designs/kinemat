@@ -61,8 +61,9 @@ Mark the object on each frame.
   *Mark by hand* (the usual way, above) or *Autotrack*. In Autotrack mode the video says so in its corner, and the panel
   has *Step* and *All*.
   - In Autotrack mode a tap places the tracker: tap the object on any frame where it is clear (the middle of the clip
-    is fine). Kinemat stays on that frame and draws a dashed box around the mark: the patch it looks for on other
-    frames. Or drag from the object's centre to its edge to circle it, which places the tracker and sets its size in
+    is fine). If you tap a ball or another round object, the tracker moves to its centre (a message says so, and
+    *Undo* puts it back where you tapped). Kinemat stays on that frame and draws a dashed box around the mark: the
+    patch it looks for on other frames. Or drag from the object's centre to its edge to circle it, which places the tracker and sets its size in
     one go. Use *Tracker size* or the box's corner to fit the box to the object (a little bigger than the object is
     best); the **?** beside it explains how big to make it.
   - *Step* tracks one step forward and moves there, so you can follow it a step at a time and correct any mark.

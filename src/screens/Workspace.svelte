@@ -27,7 +27,7 @@
   import { frameReader } from '../lib/tracking/frames';
   import { runSummary } from '../lib/tracking/summary';
   import { hiddenHints, hideHint, storedShowAutotrack } from '../lib/app/settings';
-  import { estimateRadius, fittedRadius, templateHalf } from '../lib/tracking/autotrack';
+  import { centreObject, estimateRadius, fittedRadius, templateHalf } from '../lib/tracking/autotrack';
   import { diag } from '../lib/app/diag.svelte';
   import { createAutosaver } from '../lib/storage/autosave';
   import { clearRescue, takeRescue, writeRescue } from '../lib/storage/rescue';
@@ -423,11 +423,41 @@
     cursor = p;
     // Placing the tracker: stay on this frame, ready for Step or All.
     if (trackerOn) {
-      if (r !== undefined) trackerR = { ...trackerR, [id]: Math.min(80, Math.max(3, Math.round(r))) };
+      if (r !== undefined) {
+        trackerR = { ...trackerR, [id]: Math.min(80, Math.max(3, Math.round(r))) };
+        sizeChosen.add(id);
+      } else centreTracker(id, f, p);
       return true;
     }
     if (autoAdvance && f + clip.step <= lastStepFrame) index = f + clip.step; // FR-TRK-02
     return true;
+  }
+  /** A tap that places the tracker on a round object (a ball, a bob) moves it to the object's centre
+   *  (FR-TRK-09): a tap is never exactly on the centre, and a template off the centre holds more
+   *  background and can slip to a look-alike. Its own undo step, so Undo puts the mark back where it
+   *  was tapped (the tracker size it set stays: it fits the object). Only while the tracker is still
+   *  being placed: the mark is the tapped one, Autotrack is on and no run has started. Unless the
+   *  student has chosen a size for this track, the same frame read sets the tracker size from the
+   *  object (in place of the size effect's own read). */
+  function centreTracker(id: string, f: number, p: Point) {
+    if (!source) return;
+    const sized = !sizeChosen.has(id);
+    centring.add(id);
+    frameReader(source)(f)
+      .then((fr) => {
+        const now = project?.tracks.find((x) => x.id === id);
+        const m = now && getMark(now, f);
+        if (auto || destroyed || !trackerOn || step !== 'track' || !m || m[0] !== p[0] || m[1] !== p[1]) return;
+        const c = centreObject(fr, p);
+        const moved = !!c && Math.hypot(c.at[0] - p[0], c.at[1] - p[1]) >= 0.5; // else already on the centre
+        if (sized) trackerR = { ...trackerR, [id]: Math.min(80, Math.max(3, Math.round(c ? c.r : estimateRadius(fr, p)))) };
+        if (!moved) return;
+        edit(t('edit.centreMark', { n: f }), () => updateTrack(id, (tr) => dropCheck(setMark(tr, f, c!.at), f)));
+        if (selected === id) cursor = c!.at;
+        toast(t('auto.centred'), undoIfLatest());
+      })
+      .catch(() => undefined) // left where it was tapped; the tracker estimates its size when it starts
+      .finally(() => centring.delete(id));
   }
   const moveMark = (p: Point) => {
     const id = selTrack?.id;
@@ -557,6 +587,11 @@
   const trackerOn = $derived(autoAllowed && trackMode === 'auto');
   /** Tracker radius per track for this session: estimated when first placed, then the student's. */
   let trackerR = $state<Record<string, number>>({});
+  /** Tracks whose tracker size the student chose (slider, box corner or a circle drawn round the
+   *  object): placing the tracker again keeps it. */
+  const sizeChosen = new Set<string>();
+  /** Tracks whose tracker placement is being centred (`centreTracker` sizes it too). */
+  const centring = new Set<string>();
   const trackerMark = $derived(trackerOn && step === 'track' && selTrack && project ? (getMark(selTrack, nearestStep(project.clip, index)) ?? null) : null);
   const trackerSize = $derived(selTrack ? trackerR[selTrack.id] : undefined);
   /** The box the tracker will match, as the tracker clamps it near the frame edge. */
@@ -568,7 +603,7 @@
     const id = selTrack?.id;
     const at = trackerMark;
     const f = project ? nearestStep(project.clip, index) : index;
-    if (!id || !at || trackerSize || !source) return;
+    if (!id || !at || trackerSize || !source || centring.has(id)) return;
     frameReader(source)(f)
       .then((fr) => {
         if (!trackerR[id]) trackerR = { ...trackerR, [id]: Math.max(3, Math.round(estimateRadius(fr, at))) };
@@ -576,6 +611,7 @@
       .catch(() => undefined); // no estimate: the tracker estimates when it starts
   });
   function setTrackerSize(r: number) {
+    if (selTrack) sizeChosen.add(selTrack.id);
     if (selTrack) trackerR = { ...trackerR, [selTrack.id]: r };
   }
   /** From the box's corner handle: a half side in image pixels, as the Tracker size slider's radius

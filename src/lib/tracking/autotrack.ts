@@ -816,6 +816,48 @@ export function outlineAt(f: Frame, c: Point, r: number, prior?: Float32Array): 
   return o && outline(f, [o.x, o.y], r, prior ?? o.radii);
 }
 
+/** Round: the outline's distance from its centre varies by at most this fraction of its mean (its
+ *  standard deviation). Synthetic balls of radius 4 to 40, noisy or not and tapped up to 0.6 of
+ *  their radius off the centre, were 0.005 to 0.012; squares 0.085 to 0.1, bars 0.11 to 0.15. */
+const ROUND_SPREAD = 0.05;
+
+/**
+ * The centre and size of the round object (a ball, a bob, a round sticker) that `at` was tapped on,
+ * or null if it was not tapped on one: the object must stand apart from its background, its outline
+ * must be round, and `at` must be inside it. A student's tap is never exactly on the centre, and a
+ * template taken off the centre holds more background, so it matches the object less well and can
+ * slip to a look-alike (FR-TRK-09). `r`: the object's radius, estimated again from its centre.
+ */
+export function centreObject(f: Frame, at: Point): { at: Point; r: number } | null {
+  let c = at;
+  let r = estimateRadius(f, at);
+  // From an off-centre tap the size is off (a disc round the tap takes in background on one side),
+  // so find the outline, then the size from its centre, until they settle.
+  for (let i = 0; i < 4; i++) {
+    const o = outlineAt(f, c, r);
+    if (!o) return null;
+    const moved = Math.hypot(o.x - c[0], o.y - c[1]);
+    c = [o.x, o.y];
+    const r2 = estimateRadius(f, c);
+    if (moved < 0.25 && r2 === r) break;
+    r = r2;
+  }
+  // Judge the outline as seen from the centre found.
+  const o = outlineAt(f, c, r);
+  if (!o || o.separation < OUTLINE_SEPARATION) return null;
+  const n = o.radii.length;
+  const mean = o.radii.reduce((s, x) => s + x, 0) / n;
+  const sd = Math.sqrt(o.radii.reduce((s, x) => s + (x - mean) * (x - mean), 0) / n);
+  if (sd > ROUND_SPREAD * mean) return null;
+  if (Math.hypot(at[0] - o.x, at[1] - o.y) > 0.85 * mean) return null;
+  // Partly out of view: the outline bridges the part beyond the frame's edge, so its centre is a guess.
+  if (o.x - mean < 0 || o.y - mean < 0 || o.x + mean > f.width || o.y + mean > f.height) return null;
+  // An outline round more than the object (touching balls: 1.35 times the size of the disc that
+  // stands out most). On the bench's clips, true centres were 0.95 to 1.03.
+  if (Math.abs(mean / r - 1) > 0.12) return null;
+  return { at: [o.x, o.y], r };
+}
+
 // ---------------------------------------------------------------- the tracker
 
 export interface Tracker {
