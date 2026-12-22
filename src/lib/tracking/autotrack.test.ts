@@ -497,6 +497,127 @@ describe('autotrack on synthetic video', { timeout: 30_000 }, () => {
     }
   });
 
+  it('stops at the side edge, not on an identical ball, when the bottom edge is nearer all the way', async () => {
+    // Rolling right at 9 px a frame with its centre 12 px above the bottom edge (within 1.5 radii
+    // throughout), and out of the right edge: the edge it is leaving by is not the nearest one.
+    const pos = (f: number): Point => [430 + 9 * f, 348];
+    const shelf: Point = [530, 230];
+    const { res, marks } = await follow(pos, 40, 16, { radius: 16 }, () => [{ x: shelf[0], y: shelf[1], r: 16, rgb: RED }]);
+    expect(res.end).toBe('left');
+    expect(marks.size).toBeGreaterThanOrEqual(15);
+    for (const [, m] of marks) expect(Math.hypot(m.x - shelf[0], m.y - shelf[1])).toBeGreaterThan(40);
+  });
+
+  it('finds an object near the edge by its colour before taking it as gone, when a look-alike is out of reach', () => {
+    // The object's surroundings have changed, so its template match is weak; an identical ball it
+    // could not have reached matches surely, within the wide search of a fast object.
+    const r = 15;
+    const ball = (x: number): Ball => ({ x, y: 200, r, rgb: RED });
+    const tracker = createTracker(scene([ball(580)], { seed: 1 }), [580, 200], r)!;
+    const stripes = (x: number, y: number): [number, number, number] => (x > 550 ? (Math.floor(y / 6) % 2 ? [20, 20, 25] : [235, 235, 230]) : [120 + 30 * Math.sin(x / 23) * Math.cos(y / 17), 130, 110]);
+    const fr = scene([ball(600), ball(490)], { seed: 2, background: stripes });
+    const m = tracker.step(fr, [600, 200], 130, 0, 130, [], { from: [590, 200], max: 60 });
+    expect(m.left).toBeFalsy();
+    expect(m.found).toBe(true);
+    expect(m.uncertain).toBe(true);
+    expect(Math.hypot(m.x - 600, m.y - 200)).toBeLessThan(4);
+    expect(m.score).toBeLessThan(0.6); // not the look-alike's score, which would end the run's doubt
+    // The same when the look-alike is another track's object: out of reach, so not an overlap.
+    const again = createTracker(scene([ball(580)], { seed: 1 }), [580, 200], r)!;
+    const q = again.step(fr, [600, 200], 130, 0, 130, [[490, 200]], { from: [590, 200], max: 60 });
+    expect(q.taken).toBeFalsy();
+    expect(q.found).toBe(true);
+    expect(Math.hypot(q.x - 600, q.y - 200)).toBeLessThan(4);
+  });
+
+  it.each([
+    ['gone', []],
+    ['all but a sliver out', [{ x: 646, y: 200, r: 15, rgb: RED }]],
+  ] as [string, Ball[]][])('ends as left the view with the object %s, not as an overlap with an identical object out of reach', (_, left) => {
+    const r = 15;
+    const shelf: Ball = { x: 560, y: 200, r, rgb: RED };
+    for (const others of [[], [[560, 200]]] as Point[][]) {
+      const tracker = createTracker(scene([{ x: 500, y: 200, r, rgb: RED }], { seed: 1 }), [500, 200], r)!;
+      const m = tracker.step(scene([...left, shelf], { seed: 2 }), [632, 200], 130, 0, 130, others, { from: [625, 200], max: 50 });
+      expect(m.found).toBe(false);
+      expect(m.left).toBe(true);
+      expect(m.taken).toBeFalsy();
+    }
+  });
+
+  it('looks further for an object that bounced by the edge when the nearest match is a look-alike out of reach', () => {
+    const r = 15;
+    const ball = (x: number, y: number): Ball => ({ x, y, r, rgb: RED });
+    const tracker = createTracker(scene([ball(500, 200)], { seed: 1 }), [500, 200], r)!;
+    // Predicted at (610, 200); it is at (610, 270), beyond the first search, and the look-alike is inside it.
+    const m = tracker.step(scene([ball(610, 270), ball(560, 200)], { seed: 2 }), [610, 200], 52, 0, 52, [], { from: [630, 240], max: 65 });
+    expect(m.found).toBe(true);
+    expect(m.uncertain).toBe(true);
+    expect(Math.hypot(m.x - 610, m.y - 270)).toBeLessThan(3);
+  });
+
+  it('takes an object hidden for a moment by the edge as missed, not gone, when a weak look-alike is out of reach', () => {
+    const r = 15;
+    const tracker = createTracker(scene([{ x: 580, y: 200, r, rgb: RED }], { seed: 1 }), [580, 200], r)!;
+    for (const size of [10, 11, 12, 13]) {
+      const m = tracker.step(scene([{ x: 490, y: 200, r: size, rgb: RED }], { seed: 2 }), [600, 200], 130, 0, 130, [], { from: [590, 200], max: 60 });
+      expect(m.found).toBe(false);
+      if (m.score < 0.8) expect(m.left).toBeFalsy();
+    }
+  });
+
+  it('keeps a spinning ball by the edge, not a slightly better weak match out of reach', () => {
+    const r = 14;
+    const spinning = (x: number, y: number, spin: number): Ball => ({ x, y, r, rgb: RED, spin });
+    let kept = 0;
+    for (let k = 0; k < 12; k++) {
+      const tracker = createTracker(scene([spinning(560, 200, 0)], { seed: 1 }), [560, 200], r)!;
+      const spin = 0.6 + 0.4 * k;
+      const alone = tracker.step(scene([spinning(600, 200, spin)], { seed: 2 + k, noise: 12 }), [600, 200], 130, 0, 130, [], { from: [590, 200], max: 60 });
+      const again = createTracker(scene([spinning(560, 200, 0)], { seed: 1 }), [560, 200], r)!;
+      const m = again.step(scene([spinning(600, 200, spin), spinning(500, 215, spin + 0.2)], { seed: 2 + k, noise: 12 }), [600, 200], 130, 0, 130, [], { from: [590, 200], max: 60 });
+      if (!alone.found) continue;
+      kept++;
+      expect(m.found).toBe(true);
+      expect(Math.hypot(m.x - 600, m.y - 200)).toBeLessThan(6);
+    }
+    expect(kept).toBeGreaterThan(6);
+  });
+
+  it('is an overlap, not gone, when another track has the object at the prediction and a look-alike is out of reach', () => {
+    // Small red patches all over the background: the object's colour does not find it.
+    const r = 15;
+    const patchy = (x: number, y: number): [number, number, number] => ((Math.floor(x / 10) + Math.floor(y / 10)) % 2 ? [205, 70, 50] : [120, 130, 110]);
+    const ball = (x: number): Ball => ({ x, y: 200, r, rgb: RED });
+    const tracker = createTracker(scene([ball(580)], { seed: 1, background: patchy }), [580, 200], r)!;
+    const m = tracker.step(scene([ball(600), ball(500)], { seed: 2, background: patchy }), [600, 200], 130, 0, 130, [[600, 200]], { from: [590, 200], max: 60 });
+    expect(m.found).toBe(false);
+    expect(m.left).toBeFalsy();
+    expect(m.taken).toBe(true);
+  });
+
+  it('takes the ball at the prediction, not an identical one touching it, with a third out of reach', () => {
+    const r = 15;
+    const ball = (x: number, y: number): Ball => ({ x, y, r, rgb: RED });
+    for (let seed = 2; seed < 12; seed++) {
+      const tracker = createTracker(scene([ball(500, 200)], { seed: 1 }), [500, 200], r)!;
+      const m = tracker.step(scene([ball(600, 200), ball(600, 231), ball(490, 200)], { seed }), [600, 200], 130, 0, 130, [], { from: [590, 200], max: 62 });
+      expect(m.found).toBe(true);
+      expect(Math.hypot(m.x - 600, m.y - 200)).toBeLessThan(4);
+    }
+  });
+
+  it('keeps to a match at the prediction over a slightly better one far from it, with a look-alike out of reach', () => {
+    const r = 15;
+    const ball = (x: number, y: number, size: number): Ball => ({ x, y, r: size, rgb: RED });
+    const tracker = createTracker(scene([ball(500, 200, r)], { seed: 1 }), [500, 200], r)!;
+    // The object at the prediction matches less well than the ball 70 px below; the look-alike is exact.
+    const m = tracker.step(scene([ball(600, 200, 12), ball(600, 270, 13), ball(520, 200, r)], { seed: 2 }), [600, 200], 130, 0, 130, [], { from: [610, 230], max: 60 });
+    expect(m.found).toBe(true);
+    expect(m.uncertain).toBe(true);
+    expect(Math.hypot(m.x - 600, m.y - 200)).toBeLessThan(4);
+  });
+
   it('follows an object struck from rest beside the edge of the view, which is not leaving it', async () => {
     // Its centre 16 px from the left edge (within 1.5 radii) at rest for 4 frames, then struck away
     // from the edge at 30 px a frame.

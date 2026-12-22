@@ -22,7 +22,7 @@ This SRS specifies a browser-based, offline-first video motion-analysis app for 
 | Step | One analysed frame within a clip |
 | Track | A named object with one mark per step, e.g. "ball" |
 | Mark | An (x, y) position placed on a step, stored in image pixels |
-| World coordinates | Metres and seconds, after calibration and axes are applied |
+| World coordinates | Positions in the calibration stick's unit (pixels until it is set), after calibration and axes are applied |
 | PTS | Presentation timestamp of a decoded video frame |
 | PWA | Installable web app that works offline through a service worker |
 | OPFS | Origin Private File System: browser-managed file storage for large media |

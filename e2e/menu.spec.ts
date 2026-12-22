@@ -43,7 +43,7 @@ test('every screen has the Kinemat menu in the centre of its top bar', async ({ 
 test('Send feedback opens an email to hello@kinemat.app with the version filled in (FR-SET-06)', async ({ page }) => {
   await page.goto('/#/settings');
   await page.getByRole('button', { name: 'Kinemat menu' }).click();
-  const link = page.getByRole('dialog', { name: 'Kinemat menu' }).getByRole('link', { name: /^Send feedback/ });
+  const link = page.getByRole('dialog', { name: 'Kinemat menu' }).getByRole('link', { name: 'Send feedback hello@kinemat.app', exact: true }); // a space between, for a screen reader
   await expect(link).toContainText('hello@kinemat.app'); // shown, for a device with no mail app
   await expect(link).toBeVisible();
   expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);

@@ -21,6 +21,8 @@ describe('feedbackMail', () => {
     expect(body).toContain('Kinemat 0.3.3, testing version');
     expect(body).toContain('Browser: TestBrowser/1');
     expect(body).toMatch(/student videos/);
+    // Plain ASCII apart from the browser's name: some Windows mail apps garble a curly apostrophe.
+    expect(body.replace('TestBrowser/1', '')).toMatch(/^[\x00-\x7f]*$/);
     expect(new URL(feedbackMail('0.3.3', false, 'B')).searchParams.get('subject')).toBe('Kinemat feedback (0.3.3)');
   });
 });

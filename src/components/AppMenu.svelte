@@ -55,7 +55,7 @@
   <a class="mi" href={feedback} onclick={() => (open = false)}>
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3.5 6.5l8.5 6.5 8.5-6.5" /></svg>
     <!-- The address shows too: a device with no mail app (a school Chromebook) opens nothing. -->
-    <span class="grow">{t('menu.feedback')}<span class="sub">{FEEDBACK_EMAIL}</span></span>
+    <span class="grow">{t('menu.feedback')} <span class="sub">{FEEDBACK_EMAIL}</span></span>
   </a>
   <UpdateItems onclose={() => (open = false)} />
   <button type="button" class="btn-2" data-sheet-close onclick={() => (open = false)}>{t('menu.close')}</button>

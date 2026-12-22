@@ -4,6 +4,7 @@
    *  the tab is hidden or closed (FR-PRJ-02). Undo and redo (FR-PRJ-03, UX-06) cover the clip,
    *  stick, axes and marks; Z undoes and Shift+Z redoes (UX-07). */
   import { onDestroy } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
   import AppMenu from '../components/AppMenu.svelte';
   import AxesOverlay from '../components/AxesOverlay.svelte';
   import FrameBar from '../components/FrameBar.svelte';
@@ -264,16 +265,18 @@
   });
 
   function undo() {
-    if (!project || step === 'export') return;
+    if (!project || step === 'export' || !history.canUndo) return;
     stopAuto();
+    dropCentring();
     const r = history.undo(editable());
     if (!r) return;
     restore(forgetChanged(r.state));
     toast(t('history.undid', { what: r.label }));
   }
   function redo() {
-    if (!project || step === 'export') return;
+    if (!project || step === 'export' || !history.canRedo) return;
     stopAuto();
+    dropCentring();
     const r = history.redo(editable());
     if (!r) return;
     restore(forgetChanged(r.state));
@@ -426,6 +429,9 @@
       if (r !== undefined) {
         trackerR = { ...trackerR, [id]: Math.min(80, Math.max(3, Math.round(r))) };
         sizeChosen.add(id);
+        // A drawn circle is never moved: the centring of an earlier tap is dropped.
+        centrings.delete(id);
+        centring.delete(id);
       } else centreTracker(id, f, p);
       return true;
     }
@@ -436,28 +442,43 @@
    *  (FR-TRK-09): a tap is never exactly on the centre, and a template off the centre holds more
    *  background and can slip to a look-alike. Its own undo step, so Undo puts the mark back where it
    *  was tapped (the tracker size it set stays: it fits the object). Only while the tracker is still
-   *  being placed: the mark is the tapped one, Autotrack is on and no run has started. Unless the
-   *  student has chosen a size for this track, the same frame read sets the tracker size from the
-   *  object (in place of the size effect's own read). */
+   *  being placed: this is the track's latest placement, the mark is the tapped one, Autotrack is on
+   *  and no run has started. Unless the student has chosen a size for this track, the same frame read
+   *  sets the tracker size from the object (in place of the size effect's own read). */
   function centreTracker(id: string, f: number, p: Point) {
-    if (!source) return;
-    const sized = !sizeChosen.has(id);
+    const src = source;
+    if (!src) return;
     centring.add(id);
-    frameReader(source)(f)
+    // After the tapped mark is painted: the frame read and centreObject take a while on a low-end
+    // device, and the tap itself must show at once (NFR-PERF-02).
+    const done = new Promise<void>((go) => requestAnimationFrame(() => setTimeout(go)))
+      .then(() => frameReader(src)(f))
       .then((fr) => {
+        if (centrings.get(id) !== done) return; // placed again since (a tap, or a drawn circle)
         const now = project?.tracks.find((x) => x.id === id);
         const m = now && getMark(now, f);
         if (auto || destroyed || !trackerOn || step !== 'track' || !m || m[0] !== p[0] || m[1] !== p[1]) return;
         const c = centreObject(fr, p);
         const moved = !!c && Math.hypot(c.at[0] - p[0], c.at[1] - p[1]) >= 0.5; // else already on the centre
-        if (sized) trackerR = { ...trackerR, [id]: Math.min(80, Math.max(3, Math.round(c ? c.r : estimateRadius(fr, p)))) };
+        // A size the student chose meanwhile (slider or box corner) stays. So does one found from a
+        // round object when this tap finds none (tapping a faint ball again where a run lost it must
+        // not shrink the box); a size that was only an estimate is estimated again.
+        if (c) sizedRound.add(id);
+        if (!sizeChosen.has(id) && (c || !sizedRound.has(id))) trackerR = { ...trackerR, [id]: Math.min(80, Math.max(3, Math.round(c ? c.r : estimateRadius(fr, p)))) };
         if (!moved) return;
         edit(t('edit.centreMark', { n: f }), () => updateTrack(id, (tr) => dropCheck(setMark(tr, f, c!.at), f)));
         if (selected === id) cursor = c!.at;
         toast(t('auto.centred'), undoIfLatest());
       })
       .catch(() => undefined) // left where it was tapped; the tracker estimates its size when it starts
-      .finally(() => centring.delete(id));
+      .finally(() => {
+        // Only the latest tap's centring ends it: an earlier one ending first would let the size
+        // effect estimate a size the latest one then replaces.
+        if (centrings.get(id) !== done) return;
+        centrings.delete(id);
+        centring.delete(id);
+      });
+    centrings.set(id, done);
   }
   const moveMark = (p: Point) => {
     const id = selTrack?.id;
@@ -570,7 +591,17 @@
   }
   function stopAuto() {
     if (auto) auto.stop = true;
+    waiting = null;
   }
+  /** Undo and redo: a tap still being centred is not centred, even if the mark they bring back is on
+   *  the same spot. */
+  function dropCentring() {
+    centrings.clear();
+    centring.clear();
+  }
+  /** Step or All pressed while the tracker is still being centred: the run waiting to start. Undo,
+   *  redo and Stop cancel it. */
+  let waiting: object | null = null;
   let autoTrackId: string | null = null;
   /**
    * Autotrack, Step and All (FR-TRK-09, Simon): Autotrack places the tracker, a mark on this frame
@@ -590,8 +621,14 @@
   /** Tracks whose tracker size the student chose (slider, box corner or a circle drawn round the
    *  object): placing the tracker again keeps it. */
   const sizeChosen = new Set<string>();
-  /** Tracks whose tracker placement is being centred (`centreTracker` sizes it too). */
-  const centring = new Set<string>();
+  /** Tracks whose tracker size came from a round object: a later tap that finds none keeps it. */
+  const sizedRound = new Set<string>();
+  /** Tracks whose tracker placement is being centred (`centreTracker` sizes it too). Reactive, so
+   *  the size effect below runs again if the centring ends without setting a size. */
+  const centring = new SvelteSet<string>();
+  /** The latest centring of each track, which Step and All wait for, so that a run starts from the
+   *  centred mark and its size. */
+  const centrings = new Map<string, Promise<void>>();
   const trackerMark = $derived(trackerOn && step === 'track' && selTrack && project ? (getMark(selTrack, nearestStep(project.clip, index)) ?? null) : null);
   const trackerSize = $derived(selTrack ? trackerR[selTrack.id] : undefined);
   /** The box the tracker will match, as the tracker clamps it near the frame edge. */
@@ -629,6 +666,17 @@
   async function runAutotrack(mode: 'step' | 'all') {
     if (!project || !source || auto) return;
     if (playing) frameBar?.togglePlay();
+    if (centrings.size) {
+      // The run is for the track and frame showing when the button was pressed: if the student has
+      // moved on while the tracker was being centred, it does not start.
+      const [was, on, wasOn] = [selected, index, trackerOn];
+      const mine = (waiting = {}); // in place of an earlier press still waiting
+      // Every track's: a run drops one that ends during it. A later tap has its own: wait for that too.
+      while (waiting === mine && centrings.size) await Promise.all(centrings.values());
+      if (waiting !== mine) return;
+      waiting = null;
+      if (destroyed || !project || !source || auto || playing || step !== 'track' || selected !== was || index !== on || trackerOn !== wasOn) return;
+    }
     const tr = selTrack;
     const from = nearestStep(project.clip, index);
     const at = tr && getMark(tr, from);
@@ -645,7 +693,8 @@
     const run = (auto = { stop: false, frame: from, marked: 0 });
     const mine = autoMarks.get(id) ?? new Set<number>();
     autoMarks.set(id, mine);
-    // Earlier flags stay unless this run searches their step again (see runChecks).
+    // Earlier flags stay unless this run marks their step again (see runChecks): a step it searched
+    // but did not mark keeps the mark and the flag it had.
     const searched = new Set<number>();
     const unsure = new Set<number>();
     const frames = clipFrames(project.clip);
@@ -697,6 +746,7 @@
               }
               updateTrack(id, (x) => setMark(x, f, [m.x, m.y]));
               mine.add(f);
+              searched.add(f);
               if (m.uncertain) unsure.add(f);
               run.marked++;
               span[0] = Math.min(span[0]!, f);
@@ -704,7 +754,6 @@
               changed();
             },
             onstep: (f) => {
-              searched.add(f);
               run.frame = f;
               index = f; // the video follows the run
             },

@@ -72,7 +72,7 @@ export const enAU = {
   'about.issues': 'Report a problem on GitHub',
   'feedback.subject': 'Kinemat feedback ({v})',
   'feedback.testing': '{v}, testing version',
-  'feedback.body': 'What were you doing, and what happened? Or what would you like Kinemat to do?\n\n\n\nPlease do not attach student videos or include students’ names.\n\nKinemat {v}\nBrowser: {browser}\n',
+  'feedback.body': "What were you doing, and what happened? Or what would you like Kinemat to do?\n\n\n\nPlease do not attach student videos or include students' names.\n\nKinemat {v}\nBrowser: {browser}\n",
   'about.inspired': 'Inspired by',
   'about.trackerLink': 'Tracker (Open Source Physics)',
   'about.scopeTitle': 'What it does, and what it does not',

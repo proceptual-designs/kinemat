@@ -119,8 +119,9 @@ export async function autotrack(o: RunOptions): Promise<RunResult> {
     const fr = await o.frame(f);
     if (o.stopped()) return { end: 'stopped', frame: last, marked, uncertain, radius: r };
     if (p.x < -r || p.y < -r || p.x > fr.width + r || p.y > fr.height + r) return { end: 'left', frame: last, marked, uncertain, radius: r };
-    // Going out of the view: the prediction is within 1.5 radii of the frame's edge and the object
-    // is moving towards that edge (over its last few marks; one at rest by the edge, or moving along
+    // Going out of the view: the prediction is within 1.5 radii of an edge of the frame and the object
+    // is moving towards that edge, which need not be the nearest one (a ball rolling along the bottom
+    // and out of the side) (over its last few marks; one at rest by the edge, or moving along
     // it, is not leaving). From then on, until a sure match shows it in view again or it is marked
     // well inside the frame, a good match further from where it went out than it could have moved
     // since (at that speed, or as far as the prediction has gone, and 3 radii more) is not the
@@ -133,9 +134,8 @@ export async function autotrack(o: RunOptions): Promise<RunResult> {
     const vx = lt > at ? (lx - ax) / (lt - at) : 0;
     const vy = lt > at ? (ly - ay) / (lt - at) : 0;
     const edges = [p.x, p.y, fr.width - p.x, fr.height - p.y];
-    const side = edges.indexOf(Math.min(...edges));
-    const outward = [-vx, -vy, vx, vy][side]!;
-    if (edges[side]! < 1.5 * r && outward > 0.1 * r) exit = { t: lt, at: [lx, ly], speed: Math.hypot(vx, vy) };
+    const outward = [-vx, -vy, vx, vy];
+    if (edges.some((d, i) => d < 1.5 * r && outward[i]! > 0.1 * r)) exit = { t: lt, at: [lx, ly], speed: Math.hypot(vx, vy) };
     // Marked well inside the frame again (more than 3 radii from every edge): not leaving.
     else if (Math.min(lx, ly, fr.width - lx, fr.height - ly) > 3 * r) exit = null;
     const leaving = exit ? { from: exit.at, max: Math.max(exit.speed * (t(f) - exit.t), Math.hypot(p.x - exit.at[0], p.y - exit.at[1])) + 3 * r } : undefined;
