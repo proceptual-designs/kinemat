@@ -135,12 +135,9 @@ cures the Pixel 6's hardware decoder is not checked.
 
 ### Known gaps to fix in the step that touches them
 
-- **Autotracker gaps** (from review, 2026-12-22; read from the code, not reproduced): (1) with two identical objects
-  touching near an edge, about equally far from the prediction, and a third out of reach, it takes one (only the first
-  mark is flagged) instead of stopping as ambiguous; (2) a run can end early as left the view when the object is
-  hidden for a frame by an edge with weak look-alikes both near and out of reach; (3) tapping a ball, then a different
-  object that is not round on the same track, keeps the ball's tracker size; (4) on a slow device, a tap that corrects
-  a run still going may not be centred.
+- **Autotracker and shadow:** an object that passes suddenly into shadow is lost (a gap) when its match is under 0.8 and
+  its colour more than 50 (RGB) from its first and latest, even where the motion expects it (the 2026-12-09 colour
+  check in DECISIONS). A review reproduced it with synthetic scenes (2026-12-23); no bench clip shows it.
 - **Video layer gaps:** WebM and fragmented MP4 use the approximate fallback (a WebM demuxer, or Mediabunny, could
   give them exact times); edit lists are ignored; wide layouts are not built.
 - **Step 4 leftovers:** grid opacity is fixed (FR-CAL-04 asks for adjustable; needs a schema field, ask first).

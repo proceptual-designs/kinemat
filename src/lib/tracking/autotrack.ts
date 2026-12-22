@@ -552,8 +552,8 @@ export function ringDiff(a: number[], b: number[]): number {
   return t / a.length;
 }
 
-/** The centre of the blob of the object's colour nearest (px, py), within `rad`; null if none of a plausible size. */
-function findByColour(f: Frame, col: Colour, px: number, py: number, rad: number, area: number): Point | null {
+/** The centre of the blob of the object's colour nearest (px, py), within `rad`, that `ok` accepts; null if none of a plausible size. */
+function findByColour(f: Frame, col: Colour, px: number, py: number, rad: number, area: number, ok: (c: Point) => boolean = () => true): Point | null {
   const R = Math.ceil(rad);
   const p = readPlanes(f, Math.round(px) - R, Math.round(py) - R, Math.round(px) + R + 1, Math.round(py) + R + 1);
   if (!p) return null;
@@ -593,7 +593,7 @@ function findByColour(f: Frame, col: Colour, px: number, py: number, rad: number
     if (n < 0.15 * area || n > 4 * area) continue;
     const c: Point = [p.x + sx / n + 0.5, p.y + sy / n + 0.5];
     const d = Math.hypot(c[0] - px, c[1] - py);
-    if (d < bd) {
+    if (d < bd && ok(c)) {
       bd = d;
       best = c;
     }
@@ -858,6 +858,27 @@ export function centreObject(f: Frame, at: Point): { at: Point; r: number } | nu
   return { at: [o.x, o.y], r };
 }
 
+/** A round object a tracker size came from: the frame it was found on, its centre and radius. */
+export interface RoundSize {
+  frame: number;
+  at: Point;
+  r: number;
+}
+
+/**
+ * Whether a tap at `at` on `frame` that finds no round object keeps the size found from one before
+ * (FR-TRK-09). A faint or blurred ball tapped again where a run lost it does, since only a rougher
+ * estimate is to be had there; a tap on something else does not. On the same frame, one off the round
+ * object is on something else. On another frame, the track still follows that object if its mark there
+ * (`mark`: the track's on the round object's frame) is still on it. Something on the object (a
+ * sticker on a wheel) keeps the object's size: it cannot be told from a ball's own markings.
+ */
+export function keepsRoundSize(round: RoundSize | undefined, frame: number, at: Point, mark: Point | undefined): boolean {
+  if (!round) return false;
+  const p = frame === round.frame ? at : mark;
+  return !!p && Math.hypot(p[0] - round.at[0], p[1] - round.at[1]) <= round.r;
+}
+
 // ---------------------------------------------------------------- the tracker
 
 export interface Tracker {
@@ -1112,10 +1133,16 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
       /** Near the prediction, and good enough to be the object when the best match is out of reach. */
       const nearAlt = (a: Found | null): a is Found => !!a && !far(a) && (ringMatch(a) || (a.score >= FOUND && reach(a) && !taken(a) && looksRight(fr, [a.x, a.y])));
       /** With the best match out of reach: the object where the motion expects it, searched for there
-       *  (the runner-up of a wide search may be something else again). Of two, the nearer. */
+       *  (the runner-up of a wide search may be something else again). Of two, the nearer, unless
+       *  only the other would pass the colour check at the end. */
       const near = gone(m) ? best(fr, pred, 3 * r) : null;
       const peaks = near ? [near, near.alt] : [];
-      const close = peaks.filter(nearAlt).sort((a, b) => from(a) - from(b))[0] ?? null;
+      const holds = (q: Found) => q.score < FOUND || q.score >= SURE || holdsColour(fr, [q.x, q.y]);
+      const [close = null, beside = null] = peaks.filter(nearAlt).sort((a, b) => Number(holds(b)) - Number(holds(a)) || from(a) - from(b));
+      /** The best match says at once that the object has gone: a sure match of its look and colour that
+       *  it could not have reached, with the object expected by the edge. After a weaker one it may be
+       *  hidden for a moment, so that is a miss, and the run ends after a few of them. */
+      const saysLeft = gone(m) && m.score >= SURE && looksRight(fr, [m.x, m.y]) && sameColour(fr, [m.x, m.y]) && Math.min(pred[0], pred[1], fr.width - pred[0], fr.height - pred[1]) < 3 * r;
       // Nothing there but another track's object: an overlap with it.
       if (!close && peaks.some((q) => !!q && q.score >= FOUND && !far(q) && !gone(q) && taken(q))) takenSeen = true;
       let heldNear = false;
@@ -1128,7 +1155,7 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
         // at a fast spinning ball's bounce the background elsewhere can score a little higher, and
         // whether it does turned on a pixel of where the student tapped.
         const keepNear = wide.score < FOUND && far(wide) && ringMatch(m);
-        const takeWide = (gone(m) ? wide.score >= FOUND && (!close || (far(wide) && wide.score >= close.score + CLEARLY)) : wide.score > m.score + 0.05) && reach(wide) && !taken(wide) && looksRight(fr, [wide.x, wide.y]) && sameColour(fr, [wide.x, wide.y]) && (!nearOk || !far(wide) || wide.score >= m.score + CLEARLY);
+        const takeWide = (gone(m) ? wide.score >= FOUND && (!close || (holds(close) ? far(wide) && wide.score >= close.score + CLEARLY : holds(wide))) : wide.score > m.score + 0.05) && reach(wide) && !taken(wide) && looksRight(fr, [wide.x, wide.y]) && sameColour(fr, [wide.x, wide.y]) && (!nearOk || !far(wide) || wide.score >= m.score + CLEARLY);
         // Kept over a peak elsewhere that would have been taken: the student checks it.
         if (keepNear && takeWide) heldNear = true;
         if (!keepNear && takeWide) {
@@ -1141,10 +1168,11 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
       /** The look has changed (new background, blur): find the object by its colour near the
        *  prediction, and start a new template there. No template matched there, so its score is -1:
        *  m's is of something else, and must not count as a sure match of the object.
-       *  `whole`: not if it is cut by the frame's edge (its centre would be a guess). */
-      const byColour = (whole = false) => {
+       *  `whole`: not if it is cut by the frame's edge (its centre would be a guess).
+       *  `held`: only if it would pass the colour check at the end. */
+      const byColour = (whole = false, held = false) => {
         if (!distinct || !fromBlob) return null;
-        const b = findByColour(fr, col!, pred[0] - fromBlob[0], pred[1] - fromBlob[1], Math.max(first, 3 * r), area);
+        const b = findByColour(fr, col!, pred[0] - fromBlob[0], pred[1] - fromBlob[1], Math.max(first, 3 * r), area, held ? (c) => holdsColour(fr, [c[0] + fromBlob[0], c[1] + fromBlob[1]]) : undefined);
         const bq = b && { x: b[0] + fromBlob[0], y: b[1] + fromBlob[1] };
         // Out of reach, another track's object is not an overlap with this one.
         if (bq && taken(bq)) takenSeen ||= !gone(bq);
@@ -1168,17 +1196,16 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
       // same on another track's mark: that object is out of reach, so this is not an overlap with it.
       let fellBack = false;
       if (gone(m) && close) {
-        m = { ...m, x: close.x, y: close.y, score: close.score, alt: null };
+        // The other one there, if any, is a look-alike like any other: the rules below choose, or stop.
+        m = { ...m, x: close.x, y: close.y, score: close.score, alt: beside && { x: beside.x, y: beside.y, score: beside.score } };
         fellBack = true;
       } else if (gone(m)) {
         if (m.score >= FOUND && right) {
           // Not the sliver left of an object nearly out: a mark there would pull the prediction back in.
           const b = byColour(true);
           if (b) return b;
-          // Its colour is there but on another track's mark: an overlap, not gone. Only a sure match on
-          // something else says at once that the object has gone; after a weaker one it may be hidden for
-          // a moment, so that is a miss, and the run ends after a few of them.
-          if (!takenSeen && m.score >= SURE && sameColour(fr, [m.x, m.y]) && Math.min(pred[0], pred[1], fr.width - pred[0], fr.height - pred[1]) < 3 * r) return { x: m.x, y: m.y, score: m.score, found: false, uncertain: false, left: true };
+          // Its colour is there but on another track's mark: an overlap, not gone.
+          if (!takenSeen && saysLeft) return { x: m.x, y: m.y, score: m.score, found: false, uncertain: false, left: true };
         }
         m = { ...m, score: -1 };
       }
@@ -1196,7 +1223,9 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
       if (!found) return { x: m.x, y: m.y, score: m.score, found, uncertain: false, taken: takenSeen || ((m.score >= FOUND || ringable) && taken(m)) };
       /** Where the ring test found the object: a look-alike taken instead below is not a ring match. */
       const ringAt = ringed ? [m.x, m.y] : null;
-      const rival = (q: Found | null): q is Found => !!q && q.score >= FOUND && q.score >= m.score - LOOKALIKE && Math.hypot(q.x - m.x, q.y - m.y) > r && reach(q) && !taken(q);
+      // Taken as the object leaves the view, a match does not give way to one the colour check would refuse,
+      // nor a spinning ball the ring test took to a better score (a ring match's is weak by nature).
+      const rival = (q: Found | null): q is Found => !!q && q.score >= FOUND && q.score >= m.score - LOOKALIKE && Math.hypot(q.x - m.x, q.y - m.y) > r && reach(q) && !taken(q) && (!fellBack || (!ringed && holds(q)));
       if (!altWide && !rival(m.alt)) {
         // A look-alike touching the object is 2 radii from it: look within 3 radii of the match (a
         // sure match skipped that search), so that one at rest is known when the object leaves it.
@@ -1254,7 +1283,9 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
         } else if (stayed(alt) !== stayed(m)) {
           if (stayed(m)) m = { ...m, ...alt, alt: null };
           chosen = true;
-        } else if (Math.abs(m.score - alt.score) > LOOKALIKE / 3) {
+          // As it leaves the view, a better score says little (part of the object may be out of view or
+          // hidden, and the other one whole): the run stops.
+        } else if (!fellBack && Math.abs(m.score - alt.score) > LOOKALIKE / 3) {
           if (alt.score > m.score) m = { ...m, ...alt, alt: null };
           chosen = true;
         } else return { x: m.x, y: m.y, score: m.score, found: false, uncertain: false, ambiguous: true };
@@ -1266,13 +1297,16 @@ export function createTracker(f: Frame, at: Point, radius?: number, opts: TrackO
       // and was marked unflagged for 70 frames, never sure enough to raise a doubt. Then it is only
       // a miss, before anything is learnt from it.
       // A ring match is exempt: the ring test already holds it to the start mark's colours. A
-      // runner-up taken as the object leaving the view that fails is the object gone, by the edge.
+      // runner-up taken as the object leaving the view that fails is the object gone, if the match it
+      // replaced said so.
       const ringKept = !!ringAt && ringAt[0] === m.x && ringAt[1] === m.y;
       if (m.score < SURE && !ringKept && !holdsColour(fr, [m.x, m.y])) {
+        // It was not the object, which its colour may still show there (blurred).
+        const b = fellBack ? byColour(true, true) : null;
+        if (b) return b;
         lookalikes = before;
-        const byEdge = Math.min(pred[0], pred[1], fr.width - pred[0], fr.height - pred[1]) < 3 * r;
         // A runner-up taken in place of another track's object that fails is still an overlap.
-        return { x: m.x, y: m.y, score: m.score, found: false, uncertain: false, ...(switched ? { taken: true } : {}), ...(fellBack && byEdge ? { left: true } : {}) };
+        return { x: m.x, y: m.y, score: m.score, found: false, uncertain: false, ...(switched || takenSeen ? { taken: true } : {}), ...(fellBack && saysLeft && !takenSeen ? { left: true } : {}) };
       }
       // A runner-up taken as the object leaves the view is not learnt from (not even which template
       // matched): it is flagged, and may be only part of the object.

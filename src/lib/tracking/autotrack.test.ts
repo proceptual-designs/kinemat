@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { polyfit } from '../analysis/fit';
 import type { Point } from '../project/schema';
-import { centreObject, createTracker, estimateRadius, outlineAt, polygonCentroid, predict, ringDiff, ringProfile, runnerUp, searchRadius, standsOut, type TrackOptions } from './autotrack';
+import { centreObject, createTracker, estimateRadius, keepsRoundSize, outlineAt, polygonCentroid, predict, ringDiff, ringProfile, runnerUp, searchRadius, standsOut, type TrackOptions } from './autotrack';
 import { autotrack, MAX_MISSES, type RunOptions } from './run';
 import { scene, type Ball } from './testing/scene';
 
@@ -56,6 +56,20 @@ describe('ringProfile', () => {
     const onRed = scene([{ x: 200, y: 150, r: 14, rgb: RED }], { seed: 1, background: plain });
     expect(standsOut(onTexture, [200, 150], 14)).toBe(true);
     expect(standsOut(onRed, [200, 150], 14)).toBe(false);
+  });
+});
+
+describe('keepsRoundSize', () => {
+  const round = { frame: 5, at: [100, 100] as Point, r: 12 };
+  it('keeps the size for the same object: tapped again on its frame, or on another while its mark is there', () => {
+    expect(keepsRoundSize(round, 5, [106, 95], [106, 95])).toBe(true);
+    expect(keepsRoundSize(round, 9, [300, 40], [100, 100])).toBe(true);
+  });
+  it('does not for something else: off the object on its frame, or with its mark gone or moved off it', () => {
+    expect(keepsRoundSize(round, 5, [130, 100], [130, 100])).toBe(false);
+    expect(keepsRoundSize(round, 9, [300, 40], undefined)).toBe(false);
+    expect(keepsRoundSize(round, 9, [300, 40], [130, 100])).toBe(false);
+    expect(keepsRoundSize(undefined, 9, [300, 40], [100, 100])).toBe(false);
   });
 });
 
@@ -605,6 +619,124 @@ describe('autotrack on synthetic video', { timeout: 30_000 }, () => {
       expect(m.found).toBe(true);
       expect(Math.hypot(m.x - 600, m.y - 200)).toBeLessThan(4);
     }
+  });
+
+  it('stops as ambiguous between two identical balls about as near the prediction, with a third out of reach', () => {
+    const r = 15;
+    const ball = (x: number, y: number): Ball => ({ x, y, r, rgb: RED });
+    for (let seed = 2; seed < 12; seed++) {
+      const tracker = createTracker(scene([ball(500, 200)], { seed: 1 }), [500, 200], r)!;
+      const m = tracker.step(scene([ball(600, 184), ball(600, 216), ball(490, 200)], { seed }), [600, 200], 130, 0, 130, [], { from: [590, 200], max: 62 });
+      expect(m.found).toBe(false);
+      expect(m.ambiguous).toBe(true);
+    }
+  });
+
+  it('keeps the object by the edge over a better match beside it of the wrong colour, with a look-alike out of reach', () => {
+    const r = 15;
+    let kept = 0;
+    for (const size of [10, 11, 12])
+      for (const rgb of [[180, 95, 80], [175, 100, 85]] as Ball['rgb'][])
+        for (const dy of [15, 16, 17]) {
+          // The object (small: a weak match) and the other are about as far from the prediction.
+          const object: Ball = { x: 600, y: 200 - dy, r: size, rgb: RED };
+          const shelf: Ball = { x: 490, y: 200, r, rgb: RED };
+          const step = (balls: Ball[]) => createTracker(scene([{ x: 500, y: 200, r, rgb: RED }], { seed: 1 }), [500, 200], r)!.step(scene(balls, { seed: 2 }), [600, 200], 130, 0, 130, [], { from: [590, 200], max: 60 });
+          const alone = step([object, shelf]);
+          if (!alone.found || alone.score < 0.6) continue;
+          kept++;
+          const m = step([object, { x: 600, y: 200 + dy, r: size + 1, rgb }, shelf]);
+          expect(m.left).toBeFalsy();
+          expect(m.found).toBe(true);
+          expect(Math.hypot(m.x - object.x, m.y - object.y)).toBeLessThan(6);
+        }
+    expect(kept).toBeGreaterThan(3);
+  });
+
+  it('stops rather than switch, on score alone, to an identical ball a little further off as the object leaves the view', () => {
+    const r = 12;
+    const ball = (x: number, y: number, size: number): Ball => ({ x, y, r: size, rgb: RED });
+    for (let seed = 2; seed < 12; seed++) {
+      const tracker = createTracker(scene([ball(500, 200, r)], { seed: 1 }), [500, 200], r)!;
+      // The object is partly hidden or turned (10 px, a weaker match); the other is whole.
+      const m = tracker.step(scene([ball(590, 198, 10), ball(615, 195, 12), ball(480, 200, r)], { seed }), [600, 200], 130, 0, 130, [], { from: [590, 200], max: 60 });
+      expect(m.found).toBe(false);
+      expect(m.ambiguous).toBe(true);
+    }
+  });
+
+  it('finds a blurred object by its colour by the edge, though a look-alike of another colour beside it is refused', () => {
+    const r = 15;
+    const rgb: Ball['rgb'] = [200, 40, 40];
+    const shelf: Ball = { x: 490, y: 200, r, rgb };
+    const beside: Ball = { x: 598, y: 228, r: 13, rgb: [180, 95, 80] };
+    // Smeared along x, by balls drawn over each other.
+    for (const long of [17, 18, 19]) {
+      const smear: Ball[] = [-1, -0.5, 0, 0.5, 1].map((k) => ({ x: 604 + k * long, y: 190, r: 8, rgb }));
+      const tracker = createTracker(scene([{ x: 500, y: 200, r, rgb }], { seed: 1 }), [500, 200], r)!;
+      const m = tracker.step(scene([beside, ...smear, shelf], { seed: 2 }), [600, 200], 130, 0, 130, [], { from: [590, 200], max: 60 });
+      expect(m.left).toBeFalsy();
+      expect(m.found).toBe(true);
+      expect(m.uncertain).toBe(true);
+      expect(Math.hypot(m.x - 604, m.y - 190)).toBeLessThan(4);
+    }
+  });
+
+  it.each([
+    ['nearer than the object', [598, 208], [604, 178], undefined],
+    ['with the object on another track’s mark', [598, 228], [604, 190], [604, 190]],
+  ] as [string, Point, Point, Point | undefined][])('looks past a refused look-alike %s for a blurred object by the edge', (_, by, at, other) => {
+    const r = 15;
+    const rgb: Ball['rgb'] = [200, 40, 40];
+    const smear: Ball[] = [-1, -0.5, 0, 0.5, 1].map((k) => ({ x: at[0] + k * 18, y: at[1], r: 8, rgb }));
+    const tracker = createTracker(scene([{ x: 500, y: 200, r, rgb }], { seed: 1 }), [500, 200], r)!;
+    const m = tracker.step(scene([{ x: by[0], y: by[1], r: 13, rgb: [180, 95, 80] }, ...smear, { x: 490, y: 200, r, rgb }], { seed: 2 }), [600, 200], 130, 0, 130, other ? [other] : [], { from: [590, 200], max: 60 });
+    expect(m.left).toBeFalsy();
+    expect(m.found).toBe(!other);
+    if (other) expect(m.taken).toBe(true); // an overlap
+    else expect(Math.hypot(m.x - at[0], m.y - at[1])).toBeLessThan(4);
+  });
+
+  it('takes the object a little further off over a look-alike of another colour at the prediction, by the edge', () => {
+    const r = 15;
+    const tracker = createTracker(scene([{ x: 500, y: 200, r, rgb: RED }], { seed: 1 }), [500, 200], r)!;
+    const m = tracker.step(scene([{ x: 602, y: 205, r: 12, rgb: [180, 95, 80] }, { x: 604, y: 150, r: 12, rgb: RED }, { x: 490, y: 200, r, rgb: RED }], { seed: 2 }), [600, 200], 130, 0, 130, [], { from: [590, 200], max: 60 });
+    expect(m.found).toBe(true);
+    expect(m.uncertain).toBe(true);
+    expect(Math.hypot(m.x - 604, m.y - 150)).toBeLessThan(4);
+  });
+
+  it('keeps a spinning ball the ring test takes by the edge over a better score a little further off, with a look-alike out of reach', () => {
+    const r = 14;
+    const ball = (x: number, y: number, spin: number, size = r): Ball => ({ x, y, r: size, rgb: RED, spin });
+    let kept = 0;
+    for (let k = 0; k < 12; k++) {
+      const step = (balls: Ball[]) => createTracker(scene([ball(500, 200, 0)], { seed: 1 }), [500, 200], r)!.step(scene(balls, { seed: 2 + k }), [600, 200], 130, 0, 130, [], { from: [590, 200], max: 60 });
+      const object = ball(600, 189, 0.6 + 0.4 * k);
+      const shelf = ball(490, 200, 0);
+      const alone = step([object, shelf]);
+      if (!alone.found || !alone.ringed) continue;
+      kept++;
+      const m = step([object, ball(600, 217, 0.15, 13), shelf]);
+      expect(m.found).toBe(true);
+      expect(Math.hypot(m.x - object.x, m.y - object.y)).toBeLessThan(6);
+    }
+    expect(kept).toBeGreaterThan(2);
+  });
+
+  it('takes an object hidden by the edge as missed, not gone, with weak look-alikes both near and out of reach', () => {
+    // The near one matches (ZNCC ignores each channel's level) but its colour is too far off to be the object.
+    const r = 15;
+    let refused = 0;
+    for (const rgb of [[180, 95, 80], [185, 90, 75], [175, 100, 85], [190, 95, 80]] as Ball['rgb'][])
+      for (const size of [11, 12, 13]) {
+        const tracker = createTracker(scene([{ x: 580, y: 200, r, rgb: RED }], { seed: 1 }), [580, 200], r)!;
+        const m = tracker.step(scene([{ x: 602, y: 200, r: size - 1, rgb }, { x: 490, y: 200, r: size, rgb: RED }], { seed: 2 }), [600, 200], 130, 0, 130, [], { from: [590, 200], max: 60 });
+        if (m.found || m.score < 0.6 || m.score >= 0.8 || Math.hypot(m.x - 602, m.y - 200) > 10) continue;
+        refused++;
+        expect(m.left).toBeFalsy();
+      }
+    expect(refused).toBeGreaterThan(0);
   });
 
   it('keeps to a match at the prediction over a slightly better one far from it, with a look-alike out of reach', () => {
