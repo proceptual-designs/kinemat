@@ -1,9 +1,7 @@
 # Video tracking software
 
-Other software for video motion analysis in physics, and how Kinemat compares. Kinemat shares no code with any of
-them. Gathered from public web pages, app stores and teacher forums in December 2026. Prices and versions change,
-so check with the maker before you buy. "Not stated" means we could not find it. "Autotrack" means the software can
-follow an object from frame to frame by itself.
+Other software for video motion analysis in physics, and how Kinemat compares. 
+"Autotrack" means the software can follow an object from frame to frame by itself.
 
 ## Current software
 
@@ -11,12 +9,12 @@ follow an object from frame to frame by itself.
 |---|---|---|---|---|---|---|
 | [Tracker](https://opensourcephysics.github.io/tracker-website/) (Open Source Physics) | Windows, Mac, Linux | Free; GPL-3.0 | Yes | Fits, including your own formula; kinematic and dynamic particle models | Both | 6.3.5, June 2026 |
 | [Kinemat](https://kinemat.app) | Browser (phones, tablets, Chromebooks, computers); works offline, no account | Free; MIT | Yes | Polynomial fits with uncertainties, R² and residuals | No (planned) | Active |
-| [Sigmund](https://noragulfa.com/sigmund/) | Browser (laptops, Chromebooks; not phones) | Free; GPL-3.0 | No | None (graphs in the separate nPlot) | No | 2.17 |
-| [Pixel2Path](https://www.learningforge.com.au/pixel2path) (Learning Forge) | Browser on a computer (not laid out for phones); loads its video library from the web each time, no account | Free; CC BY-NC 4.0 | Yes, one object | None (copies t, x and y to the clipboard as tab-separated text) | No | Active (2026) |
-| [Tracker Online](https://opensourcephysics.github.io/tracker-online/) | Browser (computers, Chromebooks; limited on phones); offline after the first visit | Free; GPL-3.0 | Yes (as Tracker) | As Tracker | As Tracker | Active; does not save your work automatically |
-| [Tracker Student Mobile](https://iwant2study.org/) (iwant2study) | Phone and tablet browser | Free; open source, licence not stated | Not stated | Tracker models | Not stated | Build of August 2026 |
-| [Vernier Video Analysis](https://www.vernier.com/product/video-analysis/) | Browser, Windows, Mac, ChromeOS, iOS, Android | About US$225 a year for a school (now quote only); AU$410 a year for a school or AU$29 for one person from an Australian dealer; proprietary, subscription | Sources disagree | Linear and proportional fits; more with Graphical Analysis Pro | Not stated | 3.0, June 2024 |
-| [Coach 7](https://cma-science.nl/) (CMA) | Windows, Mac; iPad app | £158.40 for one device for five years (UK dealer); school licences on request; proprietary | Yes, up to 8 objects | Fits and system-dynamics models | Perspective | Active |
+| [Sigmund](https://noragulfa.com/sigmund/) (Geoff Nunes)| Browser (laptops, Chromebooks; not phones) | Free; GPL-3.0 | No | None (graphs in the separate nPlot) | No | 2.17 |
+| [Pixel2Path](https://www.learningforge.com.au/pixel2path) (Learning Forge) | Browser on a computer (not laid out for phones) | Free; CC BY-NC 4.0 | Yes, one object | None (copies t, x and y to the clipboard as tab-separated text) | No | Active (2026) |
+| [Tracker Online](https://opensourcephysics.github.io/tracker-online/) (OSP) | Browser (computers, Chromebooks; limited on phones); offline after the first visit | Free; GPL-3.0 | Yes (as Tracker) | As Tracker | As Tracker | Active; does not save your work automatically |
+| [Tracker Student Mobile](https://iwant2study.org/) (iwant2study) | Phone and tablet browser | Free; open source, licence not stated | Yes (as Tracker) | Tracker models | Not stated | Build of August 2026 |
+| [Vernier Video Analysis](https://www.vernier.com/product/video-analysis/) | Browser, Windows, Mac, ChromeOS, iOS, Android | About A$400 a year for a school or A$30 for one person; proprietary, subscription | Sources disagree | Linear and proportional fits; more with Graphical Analysis Pro | Not stated | 3.0, June 2024 |
+| [Coach 7](https://cma-science.nl/) (CMA) | Windows, Mac; iPad app | About €200 for one device; school licences on request; proprietary | Yes, up to 8 objects | Fits and system-dynamics models | Perspective | Active |
 | [PASCO Capstone](https://www.pasco.com/products/software/capstone) | Windows, Mac | CA$291 single, CA$1,320 site (Canadian dealer); US price on request; proprietary, one-off | No | Capstone's curve fits | Not stated | 2.14 |
 | [PHYWE measure Dynamics](https://www.phywe.com/) | Windows | On request; proprietary, site licence | Yes, several objects | Guided modelling | Not stated | Current |
 | [FizziQ](https://www.fizziq.org/en/) and FizziQ Web | iOS, Android, browser | Free, no account; proprietary freeware | No (manual) | Linear, polynomial, exponential, power, sine | No | Active (2026) |
