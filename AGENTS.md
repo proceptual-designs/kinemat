@@ -97,32 +97,8 @@ Before finishing any task:
 
 ## 5. Repository layout
 
-```
-src/main.ts               mounts App
-src/App.svelte            app shell and hash router (Home, New project, Recently deleted, Workspace)
-src/app.css               global tokens (--tap, --brand, theme colours) and base mobile-first styles
-src/lib/analysis/         pure maths: calibration, kinematics (estimators), fit (polyfit), columns; with tests
-src/lib/project/          schema.ts (SCHEMA_VERSION = 1), migration, clip, tracks, undo history
-src/lib/storage/          IndexedDB projects, OPFS media, bin rules, autosave, rescue copy
-src/lib/video/            FrameSource: demux, frame table, frame cache, WebCodecs worker, element fallback
-src/lib/export/           CSV, graph and frame images, .kinemat ZIP files
-src/lib/app/              library state, samples, PWA status
-src/lib/ui/               routing, view (zoom and pan), loupe placement, theme
-src/lib/i18n/             en-AU string table and t()
-src/screens/, src/steps/, src/components/   Svelte UI
-public/sample-clips/      the shipped animated samples and their truth files (CC0 1.0)
-scripts/sample-clips/     the sample-clip generator (npm run samples:make)
-public/beta/              icons for testing builds, with a BETA band (npm run icons:beta; favicon.svg by hand)
-e2e/                      Playwright tests
-public/_headers           Cloudflare Pages CSP and cache headers
-docs/SRS.md               requirements (source of truth)
-docs/DECISIONS.md         stack and decisions log
-docs/DEVICE-TESTING.md    real-device checklist
-docs/wiki/                user guide, the source of the GitHub wiki (`npm run wiki:publish`); keep it true to the app
-```
-
-Planned homes for new code: `src/lib/storage/` (IndexedDB, OPFS), `src/lib/video/` (FrameSource, workers),
-`src/lib/i18n/` (strings), `src/components/` (Svelte UI), `src/screens/` (Home, Workspace, Settings).
+`docs/wiki/` is the source of the GitHub wiki (the user guide): keep it true to the app.
+`npm run icons:beta` remakes `public/beta/` except `favicon.svg`, which is made by hand.
 Workers live next to their module as `*.worker.ts` and are loaded with
 `new Worker(new URL('./x.worker.ts', import.meta.url), { type: 'module' })`.
 
@@ -134,22 +110,14 @@ except the real-device checks in `docs/DEVICE-TESTING.md`. Released as 0.2.0, 0.
 `v<version>`). On 2026-12-01 `check` (0 errors, 0 warnings), `test` (all passed), `build` and `test:e2e` (the
 rest skipped by design) were green; the e2e suite runs about 120 tests in about 3 minutes.
 
-| Area | State |
-|---|---|
-| Calibration and axes maths | `src/lib/analysis/calibration.ts`: pixels per unit (m, cm, mm, in, ft or a named unit; results stay in the stick's unit, not converted to metres), image to world and back, angles, snap, grid spacing; tested, including AT-04 |
-| Velocity and acceleration estimators | Done, tested (quadratic, uneven times, gaps, pendulum) |
-| Polynomial least squares | Coefficients, parameter uncertainties (scaled covariance), R squared, residuals, residual runs test and ± formatting, tested (`src/lib/analysis/fit.ts`). Table columns and 5-point estimator in `columns.ts` and `kinematics.ts`; AT-03 tested |
-| Project schema | Matches the SRS section 5 entity table plus media identity (name, bytes, type, duration, sha256). `migrateProject` keeps unknown fields (DM-03) and validates (NFR-SEC-03); tested |
-| Storage | IndexedDB project store (`src/lib/storage/projectStore.ts`), OPFS media store by SHA-256 (`mediaStore.ts`, streaming hash in `sha256.ts`), bin and shared-media rules (`rules.ts`), autosave debouncer (`autosave.ts`), persistence and quota (`persist.ts`). Pure parts unit tested; IndexedDB and OPFS covered by `e2e/library.spec.ts` in Chromium |
-| Screens | Home (project list, menu: open, rename, duplicate, delete with Undo; storage meter; iOS hint; offline badge), Recently deleted (restore, delete now, empty with confirm), storage-full dialog. Hash router (`src/lib/ui/route.ts`) |
-| New project | The S2 New project screen (`src/screens/NewProject.svelte`, `#/new`): choose a video (or drop a video or `.kinemat` file anywhere on the screen, UX-11, `src/lib/app/dropped.ts`) (probed with an HTMLVideoElement in `src/lib/video/probe.ts`: size, duration, thumbnail; stored and opened after Create project, with an optional name whose placeholder is the video's name), open a project file, or start from one of five samples (`src/lib/app/samples.ts`) |
-| i18n | Typed en-AU string table (`src/lib/i18n/`); all new UI text goes through `t()` |
-| Themes and Settings | Colour tokens for light, dark and high contrast in `src/app.css`. Settings (`src/screens/Settings.svelte`, `#/settings`, from the Kinemat menu): appearance (System, Light, Dark, High contrast), video decoder (Default, Software, Hardware; `chooseDecoder`) Show the autotracker, text size (Standard, Large, Larger: the root font size; every font size is in rem), table values (automatic, decimal places or significant figures; `src/lib/analysis/format.ts`) and Show hints again, kept in localStorage (`src/lib/app/settings.ts`, `src/lib/ui/theme.ts`; `public/theme.js` applies theme and text size before the first paint). Use rem, not px, for any new font size |
-| PWA and app menu | The Kinemat menu (`src/components/AppMenu.svelte`: About, Help and guides on the wiki, Check for updates, Install where the browser offers it, and Your projects off Home) is Home's title button and a hamburger in the centre of every other screen's top bar (global `.topbar` grid in `app.css`, UX-10); the Ready offline chip opens the same update and install items and turns into Update now when a version is waiting; no banners. Version on Home. About screen (credits, licence, privacy, disclaimers, third-party notices built by `scripts/thirdPartyNotices.ts`). Updates (`src/lib/app/pwa.svelte.ts`, rules in `updatePolicy.ts`, manual check in `manualCheck.ts`): checks only on Home, installs at a launch. Install: `install.svelte.ts`. `e2e/update.spec.ts` serves a changing, slow or failing sw.js from a test server. First visit: the chip shows the offline download's percentage (`firstLoad.ts`) |
-| Video layer | `src/lib/video/`: demux (`demux.ts`, mp4box, reads only ftyp and moov), frame table with B-frame reordering (`frameTable.ts`), byte-capped LRU cache (`frameCache.ts`), WebCodecs worker (`video.worker.ts`, `webcodecsSource.ts`), element fallback with approximate timing (`elementSource.ts`), chooser with plain-English errors (`open.ts`). Pure parts unit tested; `e2e/video.spec.ts` checks every frame of a burned-in-counter H.264 clip in Chromium (AT-02 style), the WebM fallback badge and a non-video file (AT-11) |
-| Workspace | Header with save status, six-step `Stepper`, `VideoCanvas` (upright frame, timing badge, arrow keys, Space plays), autosave via `createAutosaver` (flushes on pagehide and when hidden). **Clip step** (`src/steps/ClipStep.svelte`): playhead plus start and end handles, hold-to-repeat stepping, playback 0.1x to 1x, clip settings sheet (nudge, type or use the current frame for each end, step size, real frame rate, t = 0, speed). Time model in `src/lib/project/clip.ts`, tested. **Scale step** (`ScaleStep.svelte`, `ScaleOverlay.svelte`): draggable stick ends, length and unit (m, cm, mm, in, ft, Other… for a named unit), scale readout, plane-of-motion reminder. **Axes step** (`AxesStep.svelte`, `AxesOverlay.svelte`): draggable origin, round turn handle that stays where it is dropped along +x (so the axis can run through two points of a line in the frame), typed or nudged angle, snap to 5 degrees, grid. Handles (`Handle.svelte`) drag and move by keyboard. **Track step** (`TrackStep.svelte`, `TrackOverlay.svelte`, `Loupe.svelte`): tap with loupe, click, or keyboard cursor to mark; auto-advance; drag or nudge a mark; up to 8 tracks with colour and shape; trail, velocity and acceleration overlays; mark strip; Delete mark, Go to gap, Fill gaps. Track logic in `src/lib/project/tracks.ts`, tested. **Undo and redo** (`src/lib/project/history.ts`, AT-06 tested) for clip, stick, axes and marks; header buttons and Z / Shift+Z. **Zoom and pan** (`src/lib/ui/view.ts`): pinch, wheel, keys, Hand toggle. **Rescue copy** on page hide (`src/lib/storage/rescue.ts`, AT-07). **Analyse step** (`AnalyseStep.svelte`, `Graph.svelte`, `FrameThumb.svelte`): status line (pixels warning, approximate timing) only when needed; Show chips (which tracks the graph draws and fits); Analyse row (object, y vs x shared by the graph, a model per object, Residuals); one graph with every shown track and its fit in its colour, one shared fit range (drag or handles), pan and zoom (pinch, wheel, Shift-drag, buttons, + - 0; saved as `graph.view`; `src/lib/analysis/graphView.ts`, tested); fit card with uncertainties, R squared and residuals for the analysed object, and a comparison of every shown fit; tap any point to seek and see its frame (thumbnail, values, Adjust, Delete); table with columns and estimator. Model in `src/lib/analysis/graphModel.ts` (tested), shared with the graph exports. **Export step** (`ExportStep.svelte`, `src/lib/export/`): CSV and clipboard, graph PNG and SVG, frame PNG, whole-project and analysis-only `.kinemat` files via share or download. **Import** on Home ("Open a project file") and attaching the video to an analysis-only project (AT-05 tested end to end) |
-| Autotracker (P2) | `src/lib/tracking/`: colour ZNCC template tracker with prediction, wider and colour re-search, gaps not guesses (`autotrack.ts`), the run loop (`run.ts`), frames read from the video (`frames.ts`); unit tested on synthetic scenes (`testing/scene.ts`). Autotrack and Check buttons on the Track step; the dashed tracker box is sized by the Tracker size slider or its corner handle, which moves to a corner on the video near the right or bottom edge (`src/lib/ui/trackerCorner.ts`); near an edge the box is drawn smaller than the chosen size and the slider says so; e2e on the Thrown ball and both Colliding carts. Research and the comparison with learned trackers: branch `spike/autotracking` |
-| Git | `main` tracks `origin` (github.com/proceptual-designs/kinemat, public; its wiki is the user guide). `release` is Cloudflare's production branch (see Working style) |
+Rules that came out of the finished steps:
+
+- All new UI text goes through `t()` (`src/lib/i18n/`). Use rem, not px, for any new font size.
+- Results stay in the calibration stick's unit, not converted to metres.
+- App updates are checked only on Home and installed at a launch; no banners.
+- `migrateProject` keeps unknown fields (DM-03).
+- The autotracker leaves gaps, not guesses. Its research and the comparison with learned trackers are on the branch
+  `spike/autotracking`.
 
 **Not verified:** real iPhone, iPad and Chromebook behaviour; Safari's OPFS writable streams (Playwright's
 WebKit on Windows cannot open OPFS at all, so the app shows its "cannot store videos" message there); quota
@@ -167,6 +135,9 @@ cures the Pixel 6's hardware decoder is not checked.
 
 ### Known gaps to fix in the step that touches them
 
+- **Autotracker and shadow:** an object that passes suddenly into shadow is lost (a gap) when its match is under 0.8 and
+  its colour more than 50 (RGB) from its first and latest, even where the motion expects it (the 2026-12-09 colour
+  check in DECISIONS). A review reproduced it with synthetic scenes (2026-12-23); no bench clip shows it.
 - **Video layer gaps:** WebM and fragmented MP4 use the approximate fallback (a WebM demuxer, or Mediabunny, could
   give them exact times); edit lists are ignored; wide layouts are not built.
 - **Step 4 leftovers:** grid opacity is fixed (FR-CAL-04 asks for adjustable; needs a schema field, ask first).
@@ -195,27 +166,7 @@ cures the Pixel 6's hardware decoder is not checked.
 
 ## 7. Build order
 
-P1 first. Do **one step per session** and commit after each. Plan first: list the SRS IDs and files, then build.
-
-1. **Storage and project list.** IndexedDB project store, OPFS media store, `navigator.storage.persist()`, quota
-   handling, Home screen with New project and an empty state, autosave (FR-PRJ-01, -02, FR-MED-06, DM-01..03, S1, S2).
-   Also add i18n, DM-03 migrations and unknown-field preservation. Follow the step 1 decisions in
-   `docs/DECISIONS.md` (recently deleted bin, media shared by content hash, samples open as copies).
-2. **Video layer.** `FrameSource` over WebCodecs in a worker, byte-capped frame cache, codec check with
-   `VideoDecoder.isConfigSupported()`, a plain-English error for unsupported video (FR-MED-02, AT-11), rotation
-   (FR-MED-04), PTS timing (FR-MED-05), and the fallback path with the timing badge.
-3. **Clip step.** Scrubber, frame stepping (buttons at least 56 px, repeat on hold), start and end frames, step size,
-   true frame-rate override stored separately, t = 0, zoom and pan (FR-CLP-*).
-4. **Scale and axes.** Calibration stick, origin and angle handles, unit entry, +y 90 degrees anticlockwise from +x
-   (FR-CAL-*). Pure transform functions in `src/lib/analysis/` with an AT-04 test (scale by k).
-5. **Track.** Tap to mark with the loupe (UX-01), keyboard placement (UX-07), auto-advance, undo and redo of at
-   least 50 steps (FR-PRJ-03, AT-06), track list, overlays (FR-TRK-01..07).
-6. **Analyse.** Table, graphs linked to the video (UX-04), range selection (UX-05), polynomial fits with parameter
-   uncertainties from the scaled covariance matrix, R squared and a residual plot (FR-ANL-*). AT-03 test.
-7. **Export.** CSV and clipboard, graph image, frame image, project bundle and analysis-only export, both as
-   `.kinemat` files (FR-EXP-*, FR-PRJ-04, -05, DM-04), import on another device (AT-05), three offline sample projects (FR-PRJ-06).
-8. **Hardening.** Airplane-mode test (AT-01), WCAG 2.2 AA pass (AT-09), NFR-PERF checks on a low-end Chromebook and
-   an iPhone (AT-12), Safari B-frame order (AT-13).
+Steps 1 to 8 (P1) are done; section 6 lists them and what is left over.
 
 **P2 and later: do not start without asking.** The autotracker (FR-TRK-09) was started at Simon's request on
 2026-11-29. The rest covers image sequences, sinusoidal and
@@ -230,8 +181,8 @@ stabilisation (automatic or from user-marked fixed points).
 Throw `Error` with a plain-English message for programmer errors; return typed results for user-facing failures.
 Comments explain why and cite SRS IDs where relevant.
 
-**Maths.** Units are SI internally (m, s, kg). Time is integer microseconds in storage, seconds in analysis. Missing
-marks are `NaN` in analysis arrays; never invent values across a gap (FR-TRK-06). Test exact recovery for
+**Maths.** Marks are stored in image pixels. Analysis works in the calibration stick's unit (pixels until it is set)
+and seconds, never converted to metres. Time is integer microseconds in storage, seconds in analysis. Missing marks are `NaN` in analysis arrays; never invent values across a gap (FR-TRK-06). Test exact recovery for
 polynomial motion with `toBeCloseTo(value, 9)`, and noisy cases with explicit tolerances.
 
 **CSS.** Plain CSS, mobile first, using the tokens in `src/app.css`. Component styles go in the Svelte `<style>`

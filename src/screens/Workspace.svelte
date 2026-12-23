@@ -4,6 +4,7 @@
    *  the tab is hidden or closed (FR-PRJ-02). Undo and redo (FR-PRJ-03, UX-06) cover the clip,
    *  stick, axes and marks; Z undoes and Shift+Z redoes (UX-07). */
   import { onDestroy } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
   import AppMenu from '../components/AppMenu.svelte';
   import AxesOverlay from '../components/AxesOverlay.svelte';
   import FrameBar from '../components/FrameBar.svelte';
@@ -27,7 +28,7 @@
   import { frameReader } from '../lib/tracking/frames';
   import { runSummary } from '../lib/tracking/summary';
   import { hiddenHints, hideHint, storedShowAutotrack } from '../lib/app/settings';
-  import { estimateRadius, fittedRadius, templateHalf } from '../lib/tracking/autotrack';
+  import { centreObject, estimateRadius, fittedRadius, keepsRoundSize, templateHalf, type RoundSize } from '../lib/tracking/autotrack';
   import { diag } from '../lib/app/diag.svelte';
   import { createAutosaver } from '../lib/storage/autosave';
   import { clearRescue, takeRescue, writeRescue } from '../lib/storage/rescue';
@@ -212,7 +213,10 @@
   }
 
   // Undo and redo. Each entry is the editable state before a change; one drag is one entry.
-  type Editable = Pick<Project, 'clip' | 'calibration' | 'axes' | 'tracks'>;
+  /** With the autotracker's sizes at the time (for the session, not saved in the project), so that
+   *  undoing a mis-tap also takes back the size of what it landed on. Undefined while a tap is still
+   *  being centred: coming back to that state, the size is estimated from the mark. */
+  type Editable = Pick<Project, 'clip' | 'calibration' | 'axes' | 'tracks'> & { sizes: Record<string, { r: number; round: RoundSize | undefined } | undefined> };
   const history = new History<Editable>();
   let historyTick = $state(0); // History is a plain object: bump this so the buttons update
   let editSeq = 0; // a toast's Undo only applies if nothing was edited since
@@ -223,7 +227,12 @@
 
   function editable(): Editable {
     const p = project!;
-    return $state.snapshot({ clip: p.clip, calibration: p.calibration, axes: p.axes, tracks: p.tracks }) as Editable;
+    const sizes: Editable['sizes'] = {};
+    for (const { id } of p.tracks) {
+      const r = trackerR[id];
+      sizes[id] = r === undefined || centring.has(id) ? undefined : { r, round: sizedRound.get(id) };
+    }
+    return $state.snapshot({ clip: p.clip, calibration: p.calibration, axes: p.axes, tracks: p.tracks, sizes }) as Editable;
   }
   const historyRecord = (e: Editable, label: string) => history.record(e, label);
   function edit(label: string, mutate: () => void, key?: string) {
@@ -245,6 +254,17 @@
     else delete p.calibration;
     p.axes = e.axes;
     p.tracks = e.tracks;
+    // A size the student chose stays; one with none is estimated again from its mark (an effect).
+    const radii = { ...trackerR };
+    for (const { id } of e.tracks) {
+      if (sizeChosen.has(id)) continue;
+      const was = e.sizes[id];
+      if (was) radii[id] = was.r;
+      else delete radii[id];
+      if (was?.round) sizedRound.set(id, was.round);
+      else sizedRound.delete(id);
+    }
+    trackerR = radii;
     index = Math.max(0, Math.min(ptsUs.length - 1, index));
     // Undo and redo can change the time base, scale or axes too: then re-base the fit range and the
     // zoom; a mark undone or redone keeps them (the mark-edit rule).
@@ -264,17 +284,21 @@
   });
 
   function undo() {
-    if (!project || step === 'export') return;
+    if (!project || step === 'export' || !history.canUndo) return;
     stopAuto();
-    const r = history.undo(editable());
+    const now = editable(); // before dropCentring: a size still being found is not kept
+    dropCentring();
+    const r = history.undo(now);
     if (!r) return;
     restore(forgetChanged(r.state));
     toast(t('history.undid', { what: r.label }));
   }
   function redo() {
-    if (!project || step === 'export') return;
+    if (!project || step === 'export' || !history.canRedo) return;
     stopAuto();
-    const r = history.redo(editable());
+    const now = editable();
+    dropCentring();
+    const r = history.redo(now);
     if (!r) return;
     restore(forgetChanged(r.state));
     toast(t('history.redid', { what: r.label }));
@@ -423,11 +447,66 @@
     cursor = p;
     // Placing the tracker: stay on this frame, ready for Step or All.
     if (trackerOn) {
-      if (r !== undefined) trackerR = { ...trackerR, [id]: Math.min(80, Math.max(3, Math.round(r))) };
+      if (r !== undefined) {
+        trackerR = { ...trackerR, [id]: Math.min(80, Math.max(3, Math.round(r))) };
+        sizeChosen.add(id);
+        // A drawn circle is never moved: the centring of an earlier tap is dropped.
+        centrings.delete(id);
+        centring.delete(id);
+      } else centreTracker(id, f, p);
       return true;
     }
     if (autoAdvance && f + clip.step <= lastStepFrame) index = f + clip.step; // FR-TRK-02
     return true;
+  }
+  /** A tap that places the tracker on a round object (a ball, a bob) moves it to the object's centre
+   *  (FR-TRK-09): a tap is never exactly on the centre, and a template off the centre holds more
+   *  background and can slip to a look-alike. Its own undo step, so Undo puts the mark back where it
+   *  was tapped (the tracker size it set stays: it fits the object). Only while the tracker is still
+   *  being placed: this is the track's latest placement, the mark is the tapped one and Autotrack is on
+   *  (a run waits for it to start, and it waits for a run the tap stopped). Unless the student has
+   *  chosen a size for this track, the same frame read sets the tracker size from the object (in
+   *  place of the size effect's own read). */
+  function centreTracker(id: string, f: number, p: Point) {
+    const src = source;
+    if (!src) return;
+    centring.add(id);
+    // After the tapped mark is painted: the frame read and centreObject take a while on a low-end
+    // device, and the tap itself must show at once (NFR-PERF-02).
+    const done = new Promise<void>((go) => requestAnimationFrame(() => setTimeout(go)))
+      .then(() => frameReader(src)(f))
+      .then(async (fr) => {
+        // A tap that corrects a run still going stops it, but only once the frame it is reading has come.
+        while (auto) await runEnded;
+        if (centrings.get(id) !== done) return; // placed again since (a tap, or a drawn circle)
+        const now = project?.tracks.find((x) => x.id === id);
+        const m = now && getMark(now, f);
+        if (destroyed || !trackerOn || step !== 'track' || !m || m[0] !== p[0] || m[1] !== p[1]) return;
+        const c = centreObject(fr, p);
+        const moved = !!c && Math.hypot(c.at[0] - p[0], c.at[1] - p[1]) >= 0.5; // else already on the centre
+        // A size the student chose meanwhile (slider or box corner) stays. So does one found from a
+        // round object when this tap finds none but is still on that object (tapping a faint ball
+        // again where a run lost it must not shrink the box); else it is estimated again.
+        const round = sizedRound.get(id);
+        const keep = !c && keepsRoundSize(round, f, p, round && getMark(now, round.frame));
+        if (c) sizedRound.set(id, { frame: f, at: c.at, r: c.r });
+        else if (!keep) sizedRound.delete(id);
+        if (!sizeChosen.has(id) && !keep) trackerR = { ...trackerR, [id]: Math.min(80, Math.max(3, Math.round(c ? c.r : estimateRadius(fr, p)))) };
+        centring.delete(id); // sized: undoing the centring keeps that size
+        if (!moved) return;
+        edit(t('edit.centreMark', { n: f }), () => updateTrack(id, (tr) => dropCheck(setMark(tr, f, c!.at), f)));
+        if (selected === id) cursor = c!.at;
+        toast(t('auto.centred'), undoIfLatest());
+      })
+      .catch(() => undefined) // left where it was tapped; the tracker estimates its size when it starts
+      .finally(() => {
+        // Only the latest tap's centring ends it: an earlier one ending first would let the size
+        // effect estimate a size the latest one then replaces.
+        if (centrings.get(id) !== done) return;
+        centrings.delete(id);
+        centring.delete(id);
+      });
+    centrings.set(id, done);
   }
   const moveMark = (p: Point) => {
     const id = selTrack?.id;
@@ -480,6 +559,8 @@
   // The whole run is one undo step. Which marks a run placed is known for this session only (not
   // saved): a later run may replace a run's marks but stops at the student's own (and at every mark
   // after a reload). The marks to check are saved with the track, so they survive a reload.
+  /** Settles when the current run has ended and said how it went. */
+  let runEnded: Promise<void> = Promise.resolve();
   let auto = $state<{ stop: boolean; frame: number; marked: number } | null>(null);
   const autoMarks = new Map<string, Set<number>>();
   /** Marks to check, by track: found again after losing the object, or a sudden drop in match
@@ -540,7 +621,17 @@
   }
   function stopAuto() {
     if (auto) auto.stop = true;
+    waiting = null;
   }
+  /** Undo and redo: a tap still being centred is not centred, even if the mark they bring back is on
+   *  the same spot. */
+  function dropCentring() {
+    centrings.clear();
+    centring.clear();
+  }
+  /** Step or All pressed while the tracker is still being centred: the run waiting to start. Undo,
+   *  redo and Stop cancel it. */
+  let waiting: object | null = null;
   let autoTrackId: string | null = null;
   /**
    * Autotrack, Step and All (FR-TRK-09, Simon): Autotrack places the tracker, a mark on this frame
@@ -557,6 +648,17 @@
   const trackerOn = $derived(autoAllowed && trackMode === 'auto');
   /** Tracker radius per track for this session: estimated when first placed, then the student's. */
   let trackerR = $state<Record<string, number>>({});
+  /** Tracks whose tracker size the student chose (slider, box corner or a circle drawn round the
+   *  object): placing the tracker again keeps it. */
+  const sizeChosen = new Set<string>();
+  /** The round object each track's tracker size came from: a later tap on it that finds none keeps it. */
+  const sizedRound = new Map<string, RoundSize>();
+  /** Tracks whose tracker placement is being centred (`centreTracker` sizes it too). Reactive, so
+   *  the size effect below runs again if the centring ends without setting a size. */
+  const centring = new SvelteSet<string>();
+  /** The latest centring of each track, which Step and All wait for, so that a run starts from the
+   *  centred mark and its size. */
+  const centrings = new Map<string, Promise<void>>();
   const trackerMark = $derived(trackerOn && step === 'track' && selTrack && project ? (getMark(selTrack, nearestStep(project.clip, index)) ?? null) : null);
   const trackerSize = $derived(selTrack ? trackerR[selTrack.id] : undefined);
   /** The box the tracker will match, as the tracker clamps it near the frame edge. */
@@ -568,14 +670,17 @@
     const id = selTrack?.id;
     const at = trackerMark;
     const f = project ? nearestStep(project.clip, index) : index;
-    if (!id || !at || trackerSize || !source) return;
+    if (!id || !at || trackerSize || !source || centring.has(id)) return;
     frameReader(source)(f)
       .then((fr) => {
-        if (!trackerR[id]) trackerR = { ...trackerR, [id]: Math.max(3, Math.round(estimateRadius(fr, at))) };
+        // Not if the mark has changed since (undo, another tap): then its own estimate is on its way.
+        if (trackerR[id] || centring.has(id) || trackerMark?.[0] !== at[0] || trackerMark?.[1] !== at[1]) return;
+        trackerR = { ...trackerR, [id]: Math.max(3, Math.round(estimateRadius(fr, at))) };
       })
       .catch(() => undefined); // no estimate: the tracker estimates when it starts
   });
   function setTrackerSize(r: number) {
+    if (selTrack) sizeChosen.add(selTrack.id);
     if (selTrack) trackerR = { ...trackerR, [selTrack.id]: r };
   }
   /** From the box's corner handle: a half side in image pixels, as the Tracker size slider's radius
@@ -593,6 +698,17 @@
   async function runAutotrack(mode: 'step' | 'all') {
     if (!project || !source || auto) return;
     if (playing) frameBar?.togglePlay();
+    if (centrings.size) {
+      // The run is for the track and frame showing when the button was pressed: if the student has
+      // moved on while the tracker was being centred, it does not start.
+      const [was, on, wasOn] = [selected, index, trackerOn];
+      const mine = (waiting = {}); // in place of an earlier press still waiting
+      // Every track's: a run drops one that ends during it. A later tap has its own: wait for that too.
+      while (waiting === mine && centrings.size) await Promise.all(centrings.values());
+      if (waiting !== mine) return;
+      waiting = null;
+      if (destroyed || !project || !source || auto || playing || step !== 'track' || selected !== was || index !== on || trackerOn !== wasOn) return;
+    }
     const tr = selTrack;
     const from = nearestStep(project.clip, index);
     const at = tr && getMark(tr, from);
@@ -607,9 +723,12 @@
     const radius = trackerOn ? trackerR[id] : undefined;
     autoTrackId = id;
     const run = (auto = { stop: false, frame: from, marked: 0 });
+    let ended = () => {};
+    runEnded = new Promise((go) => (ended = go));
     const mine = autoMarks.get(id) ?? new Set<number>();
     autoMarks.set(id, mine);
-    // Earlier flags stay unless this run searches their step again (see runChecks).
+    // Earlier flags stay unless this run marks their step again (see runChecks): a step it searched
+    // but did not mark keeps the mark and the flag it had.
     const searched = new Set<number>();
     const unsure = new Set<number>();
     const frames = clipFrames(project.clip);
@@ -661,6 +780,7 @@
               }
               updateTrack(id, (x) => setMark(x, f, [m.x, m.y]));
               mine.add(f);
+              searched.add(f);
               if (m.uncertain) unsure.add(f);
               run.marked++;
               span[0] = Math.min(span[0]!, f);
@@ -668,7 +788,6 @@
               changed();
             },
             onstep: (f) => {
-              searched.add(f);
               run.frame = f;
               index = f; // the video follows the run
             },
@@ -685,6 +804,7 @@
       failed = e instanceof Error ? e.message : String(e);
     } finally {
       auto = null;
+      ended(); // those waiting go on after the rest of this function, which does not wait
     }
     if (destroyed) return; // left the project: its marks are saved; nothing to say
     // Flags on marks still the run's (an undo during the run may have taken them away; a mark it

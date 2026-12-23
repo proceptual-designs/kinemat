@@ -3,7 +3,8 @@
   import AppMenu from '../components/AppMenu.svelte';
   import AppIcon from '../components/AppIcon.svelte';
   import { APP_BETA, APP_VERSION } from '../lib/app/pwa.svelte';
-  import { HELP_URL, NOT_URL, RELEASE_URL, ROADMAP_URL, SOURCE_URL, TRACKER_URL } from '../lib/app/links';
+  import { feedbackMail } from '../lib/app/feedback';
+  import { FEEDBACK_EMAIL, HELP_URL, ISSUES_URL, NOT_URL, RELEASE_URL, ROADMAP_URL, SOURCE_URL, TRACKER_URL } from '../lib/app/links';
   import { t } from '../lib/i18n';
   import { routeHref } from '../lib/ui/route';
 
@@ -49,6 +50,8 @@
     <p>{t('about.made')}</p>
     <p>{t('about.inspired')} <a href={TRACKER_URL} target="_blank" rel="noopener noreferrer">{t('about.trackerLink')}</a></p>
     <p><a href={HELP_URL} target="_blank" rel="noopener noreferrer">{t('menu.help')}</a></p>
+    <p>{t('about.feedback')} <a href={feedbackMail(APP_VERSION, APP_BETA, navigator.userAgent)}>{FEEDBACK_EMAIL}</a></p>
+    <p><a href={ISSUES_URL} target="_blank" rel="noopener noreferrer">{t('about.issues')}</a></p>
 
     <section aria-labelledby="h-scope">
       <h2 id="h-scope">{t('about.scopeTitle')}</h2>

@@ -188,6 +188,201 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     await expect.poll(side).toBeLessThan(n1);
   });
 
+  test('Thrown ball at phone size: a tap off the ball’s centre places the tracker on its centre (FR-TRK-09); Undo puts it back', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    const { truth: t } = clip('projectile');
+    await openSample(page, 'Thrown ball');
+    await page.getByRole('button', { name: /^4\. Track/ }).click();
+    await page.getByRole('radio', { name: 'Autotrack' }).click();
+    // Frame 0: the ball at rest. A tap 5 px (image pixels) off its centre, as a finger lands.
+    const [x, y] = t.positions[0]!;
+    const [sx, sy] = await toScreen(page, t, [x + 4, y - 3]);
+    await page.mouse.click(sx, sy);
+    await expect(page.getByText('Tracker moved to the centre of the round object.')).toBeVisible();
+    await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+    // Back to the tapped mark: one undo step, which Redo can apply again.
+    await expect(page.getByRole('button', { name: 'Redo: centre the tracker on frame 0' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Undo: mark on frame 0' })).toBeVisible();
+    // Marking by hand is never moved.
+    await page.getByRole('radio', { name: 'Mark by hand' }).click();
+    const [hx, hy] = await toScreen(page, t, [x + 4, y - 3]);
+    await page.mouse.click(hx, hy);
+    await expect(page.getByRole('button', { name: 'Undo: mark on frame 0' })).toBeVisible();
+    // Time for a frame read (well over what centring the tap took above): still the hand mark, no message.
+    await page.waitForTimeout(1500);
+    await expect(page.getByRole('button', { name: 'Undo: mark on frame 0' })).toBeVisible();
+    await expect(page.getByText('Tracker moved to the centre of the round object.')).toHaveCount(0);
+  });
+
+  test('Thrown ball: a tap on something else after the ball sizes the tracker again (FR-TRK-09)', async ({ page }) => {
+    const { truth: t } = clip('projectile');
+    await openSample(page, 'Thrown ball');
+    await page.getByRole('button', { name: /^4\. Track/ }).click();
+    await page.getByRole('radio', { name: 'Autotrack' }).click();
+    const [x, y] = t.positions[0]!;
+    const [bx, by] = await toScreen(page, t, [x + 4, y - 3]);
+    await page.mouse.click(bx, by);
+    await expect(page.getByText('Tracker moved to the centre of the round object.')).toBeVisible();
+    const size = page.getByRole('slider', { name: 'Tracker size' });
+    const ball = await size.inputValue();
+    // The background, well away from the ball: not round, and not the ball's size.
+    const [tx, ty] = await toScreen(page, t, [x + 120, y - 90]);
+    await page.mouse.click(tx, ty);
+    await expect.poll(() => size.inputValue()).not.toBe(ball);
+    const other = await size.inputValue();
+    // A mis-tap undone: the ball's size comes back with its mark; Redo, the other's.
+    await page.getByRole('button', { name: /^Undo: / }).click();
+    await expect.poll(() => size.inputValue()).toBe(ball);
+    await page.getByRole('button', { name: /^Redo: / }).click();
+    await expect.poll(() => size.inputValue()).toBe(other);
+    // Undone before it is centred and sized, then redone: sized from where it is, not left at the ball's.
+    await page.getByRole('button', { name: /^Undo: / }).click();
+    await expect.poll(() => size.inputValue()).toBe(ball);
+    await page.evaluate(() => {
+      const w = window as unknown as { raf: typeof requestAnimationFrame };
+      w.raf = window.requestAnimationFrame;
+      window.requestAnimationFrame = () => 0; // centring never starts
+    });
+    await page.mouse.click(tx, ty);
+    await page.getByRole('button', { name: /^Undo: / }).click();
+    await page.evaluate(() => void (window.requestAnimationFrame = (window as unknown as { raf: typeof requestAnimationFrame }).raf));
+    await page.getByRole('button', { name: /^Redo: / }).click();
+    await expect.poll(() => size.inputValue()).toBe(other);
+  });
+
+  test('Thrown ball marked by hand: undoing a mis-tap of the tracker takes back its size too (FR-TRK-09)', async ({ page }) => {
+    const { truth: t } = clip('projectile');
+    await openSample(page, 'Thrown ball');
+    await page.getByRole('button', { name: /^4\. Track/ }).click();
+    await markFrames(page, t.positions, 0, 1, t);
+    await page.getByRole('button', { name: 'Previous frame' }).click(); // it moved on
+    await page.getByRole('radio', { name: 'Autotrack' }).click();
+    const size = page.getByRole('slider', { name: 'Tracker size' });
+    await expect(size).toBeVisible();
+    const ball = await size.inputValue();
+    const [tx, ty] = await toScreen(page, t, [t.positions[0]![0] + 120, t.positions[0]![1] - 90]);
+    await page.mouse.click(tx, ty);
+    await expect.poll(() => size.inputValue()).not.toBe(ball);
+    await page.getByRole('button', { name: /^Undo: / }).click();
+    await expect.poll(() => size.inputValue()).toBe(ball);
+  });
+
+  test('Thrown ball: a tap on the ball that corrects a run still reading a frame is centred once the run has stopped (FR-TRK-09)', async ({ page }) => {
+    // Hold back requests to the video worker, so the run waits for a frame: a slow device.
+    await page.addInitScript(() => {
+      const w = window as unknown as { holdWorker: boolean; releaseWorker: () => void };
+      const post = Worker.prototype.postMessage as (this: Worker, ...a: unknown[]) => void;
+      let held: (() => void)[] = [];
+      w.holdWorker = false;
+      Worker.prototype.postMessage = function (this: Worker, ...a: unknown[]) {
+        if (w.holdWorker) held.push(() => post.apply(this, a));
+        else post.apply(this, a);
+      };
+      w.releaseWorker = () => {
+        w.holdWorker = false;
+        held.forEach((go) => go());
+        held = [];
+      };
+    });
+    const { truth: t } = clip('projectile');
+    await openSample(page, 'Thrown ball');
+    await page.getByRole('button', { name: /^4\. Track/ }).click();
+    await page.getByRole('radio', { name: 'Autotrack' }).click();
+    // The tracker on the ruler's end, not the ball; All runs until it needs a frame not read yet.
+    const [tx, ty] = await toScreen(page, t, t.stick.a);
+    await page.mouse.click(tx, ty);
+    await expect(page.getByRole('slider', { name: 'Tracker size' })).toBeVisible();
+    await page.waitForTimeout(500);
+    await page.evaluate(() => void ((window as unknown as { holdWorker: boolean }).holdWorker = true));
+    await page.getByRole('button', { name: /^All/ }).click();
+    const video = page.getByRole('slider', { name: /Video/ });
+    await page.waitForTimeout(1000);
+    const on = Number(await video.getAttribute('aria-valuenow'));
+    await expect(page.getByRole('button', { name: /^Stop/ })).toBeVisible(); // still going
+    // The student taps the ball instead, off its centre.
+    const [bx, by] = await toScreen(page, t, [t.positions[on]![0] + 4, t.positions[on]![1] - 3]);
+    await page.mouse.click(bx, by);
+    await page.waitForTimeout(1000); // well over what centring takes
+    await page.evaluate(() => (window as unknown as { releaseWorker: () => void }).releaseWorker());
+    await expect(page.getByRole('button', { name: `Undo: centre the tracker on frame ${on}` })).toBeVisible();
+  });
+
+  test('Thrown ball: while a tap is still being centred, a drawn circle stays where it was drawn, and All does not start on another frame (FR-TRK-09)', async ({ page }) => {
+    // Hold back animation frames on request, which the centring waits for: a slow device.
+    await page.addInitScript(() => {
+      const w = window as unknown as { holdFrames: boolean; releaseFrames: () => void };
+      const raf = window.requestAnimationFrame.bind(window);
+      let held: FrameRequestCallback[] = [];
+      w.holdFrames = false;
+      window.requestAnimationFrame = (cb) => (w.holdFrames ? held.push(cb) : raf(cb));
+      w.releaseFrames = () => {
+        w.holdFrames = false;
+        held.forEach((cb) => raf(cb));
+        held = [];
+      };
+    });
+    const hold = () => page.evaluate(() => void ((window as unknown as { holdFrames: boolean }).holdFrames = true));
+    const release = () => page.evaluate(() => (window as unknown as { releaseFrames: () => void }).releaseFrames());
+    const { truth: t } = clip('projectile');
+    await openSample(page, 'Thrown ball');
+    await page.getByRole('button', { name: /^4\. Track/ }).click();
+    await page.getByRole('radio', { name: 'Autotrack' }).click();
+    const [x, y] = t.positions[0]!;
+    const moved = page.getByText('Tracker moved to the centre of the round object.');
+    const [sx, sy] = await toScreen(page, t, [x + 4, y - 3]);
+    const [ex, ey] = await toScreen(page, t, [x + 22, y - 3]);
+
+    // A tap off the centre, then at once a circle drawn from that mark.
+    await hold();
+    await page.mouse.click(sx, sy);
+    await page.mouse.move(sx, sy);
+    await page.mouse.down();
+    await page.mouse.move(ex, ey, { steps: 6 });
+    await page.mouse.up();
+    await release();
+    const size = page.getByRole('slider', { name: 'Tracker size' });
+    await expect.poll(async () => Math.abs(Number(await size.inputValue()) - 18)).toBeLessThanOrEqual(1);
+    await page.waitForTimeout(1500); // well over what centring takes
+    await expect(moved).toHaveCount(0);
+
+    // A tap, All, then Undo before the centring ends: nothing runs, and nothing is said.
+    await page.getByRole('button', { name: /^Undo: / }).click(); // the circle's mark
+    await hold();
+    await page.mouse.click(sx, sy);
+    await page.getByRole('button', { name: /^All/ }).click();
+    await page.getByRole('button', { name: /^Undo: / }).click();
+    await release();
+    await page.waitForTimeout(1500);
+    await expect(moved).toHaveCount(0);
+    await expect(page.getByText('Place the tracker first: tap the object on this frame.')).toHaveCount(0);
+
+    // A tap, All, then another frame before the centring ends: the run does not start there.
+    await hold();
+    await page.mouse.click(sx, sy);
+    await page.getByRole('button', { name: /^All/ }).click();
+    await page.getByRole('button', { name: 'Next frame' }).click();
+    await release();
+    await expect(moved).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(page.getByText('Place the tracker first: tap the object on this frame.')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Undo: centre the tracker on frame 0' })).toBeVisible(); // no autotrack step
+
+    // A tap that misses the ball, Step, then a tap on the ball: the run waits for the second tap's
+    // centring, and starts from it.
+    await page.getByRole('button', { name: 'Previous frame' }).click();
+    await page.getByRole('button', { name: 'Delete mark' }).click(); // a tap beside a mark takes hold of it
+    const [tx, ty] = await toScreen(page, t, [x + 120, y - 90]);
+    await hold();
+    await page.mouse.click(tx, ty);
+    await page.getByRole('button', { name: /^Step/ }).click();
+    const [bx, by] = await toScreen(page, t, [x + 4, y - 3]); // the page has scrolled to Step
+    await page.mouse.click(bx, by);
+    await release();
+    await expect(page.getByRole('button', { name: /^Undo: autotrack/ })).toBeVisible();
+    await page.getByRole('button', { name: /^Undo: / }).click();
+    await expect(page.getByRole('button', { name: 'Undo: centre the tracker on frame 0' })).toBeVisible();
+  });
+
   test('Thrown ball, autotracked both ways from one mark in mid-flight (FR-TRK-09): g from the flight; one undo takes it back', async ({ page }) => {
     test.setTimeout(120_000);
     const { truth: t } = clip('projectile');
@@ -452,7 +647,7 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     // The tracker follows: its box is on the new mark, still sized.
     await expect(page.getByRole('slider', { name: 'Tracker size' })).toBeVisible();
     // Each Step is its own undo step.
-    await page.getByRole('button', { name: /^Undo/ }).click();
+    await page.getByRole('button', { name: /^Undo: / }).click();
     await expect(page.getByRole('button', { name: 'Object 1, 3', exact: true })).toBeVisible();
   });
 

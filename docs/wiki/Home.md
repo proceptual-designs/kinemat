@@ -7,10 +7,13 @@ visit. Your videos never leave your device.
 
 - **Open it:** https://kinemat.app
 - **The Kinemat menu:** the ☰ button at the top of every screen (with the word *Kinemat* on Home). It holds
-  Settings, About, this guide and *Check for updates*.
+  Settings, About, this guide, *Send feedback* and *Check for updates*.
 - **Install it (optional):** choose *Install Kinemat as an app* in the **Kinemat** menu, or use your browser's *Add to
   Home Screen*. It then opens like an app.
 - **About, privacy and licence:** open the **Kinemat** menu, then *About Kinemat*.
+- **Questions, problems or ideas:** email [hello@kinemat.app](mailto:hello@kinemat.app) (or choose *Send feedback* in the
+  **Kinemat** menu), or [report a problem on GitHub](https://github.com/proceptual-designs/kinemat/issues). Please do not
+  send student videos or students' names.
 
 ## Pages
 
