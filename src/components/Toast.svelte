@@ -112,7 +112,7 @@
     transition: transform 0.15s ease-out, opacity 0.15s ease-out;
   }
   .toast.dragging { transition: none; }
-  .text { flex: 1; }
+  .text { flex: 1; padding: 8px 0; } /* a message of several lines stays clear of the edges */
   button {
     border: 0;
     border-radius: 10px;

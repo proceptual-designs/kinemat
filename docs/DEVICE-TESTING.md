@@ -114,6 +114,22 @@ on the samples, whose truth files give the true positions.
 Not checked on this phone: pinch (adb has one finger), a real HEVC or 1080p phone video, the share
 sheet, TalkBack, and a cold start of the installed app from closed.
 
+### Pixel 6, Chrome 159, installed beta app, commit 213a32b (2026-12-23)
+
+The autotracker and feedback changes released in 0.4.0. Driven over USB as above (adb touches, the page read with
+Chrome DevTools), on the samples, against their truth files.
+
+| Check | Result |
+|---|---|
+| Tap a ball off its centre (FR-TRK-09) | Tapped 5 px off: the tracker moved to within 0.7 px of the centre; Undo took it back to the tapped spot |
+| Tap the background after the ball, then Undo (FR-TRK-09) | The mark and the tracker size both went back to the ball's |
+| Thrown ball, All, out of the view (FR-TRK-06) | Frames 0 to 89 marked in about 5 s, mean error 0.64 px, then stopped; no jump to anything else. Only the last mark, with the ball partly out of view, was over 3 px (8 px), and it was listed to check |
+| Colliding carts, All for each (FR-TRK-06) | Cart 1, 139 marks, mean 0.37 px; cart 2, 147 marks, mean 0.29 px. Only cart 2's last mark was over 3 px (4 px), and it was listed to check |
+| Tap the ball during All (FR-TRK-09) | The run stopped and the tracker centred within 0.1 px |
+| Send feedback (FR-SET-06) | Android offered the mail apps; the link holds the address, version and starter message. Cancelled there: the draft was not seen in a mail app |
+
+Not checked: filmed clips, look-alikes near the edge, and pinch.
+
 ### ZTE P501, Android 11 Go, Chrome 131, 0.3.1 and the fixes after it (2026-12-02)
 
 A low-end phone: Unisoc SC9832E, 1 GB (Chrome reports 1), 480 x 960 screen (320 x 544 CSS px in Chrome).

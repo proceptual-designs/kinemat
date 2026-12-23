@@ -199,6 +199,14 @@ test.describe('sample projects (FR-PRJ-06)', () => {
     const [sx, sy] = await toScreen(page, t, [x + 4, y - 3]);
     await page.mouse.click(sx, sy);
     await expect(page.getByText('Tracker moved to the centre of the round object.')).toBeVisible();
+    // A message of two lines or more keeps clear of the top and bottom of its box.
+    const gap = await page.locator('.toast').evaluate((box) => {
+      const text = document.createRange();
+      text.selectNodeContents(box.querySelector('.text')!);
+      const [t, b] = [text.getBoundingClientRect(), box.getBoundingClientRect()];
+      return Math.min(t.top - b.top, b.bottom - t.bottom);
+    });
+    expect(gap).toBeGreaterThanOrEqual(8);
     await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
     // Back to the tapped mark: one undo step, which Redo can apply again.
     await expect(page.getByRole('button', { name: 'Redo: centre the tracker on frame 0' })).toBeVisible();
